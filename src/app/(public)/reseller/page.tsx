@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import React from "react";
 
 import FinalCTA from "@/components/reseller/final-cta";
@@ -6,41 +7,25 @@ import ResellerBenefit from "@/components/reseller/reseller-benefit";
 import ResellingTypes from "@/components/reseller/reselling-types";
 import WhiteLabelOportunity from "@/components/reseller/white-label-oportunity";
 import WhyTrustUs from "@/components/reseller/why-trust-us";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { UserPlus } from "lucide-react";
-import SingleBanner from "@/components/common/single-banner";
+import PageTitle from "@/components/site/page-title";
+import { WA_RESELLER, waLink } from "@/lib/helpers/storefront";
+
+export const metadata: Metadata = { title: "Reseller program" };
 
 export default function ResellerPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
       {/* Hero Section */}
-      <SingleBanner page="reseller-program">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              Reseller
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold">
-              Become Our{" "}
-              <span className="text-primary">Exclusive Reseller</span>
-              <br />
-            </h1>
-            <p className="text-lg lg:text-xl">
-              Join our growing family of trusted partners bringing quality pet
-              clothing & accessories worldwide.
-            </p>
-            <Button
-              size="lg"
-              className="inline-flex items-center gap-3 bg-white text-primary px-8 py-6 rounded-lg cursor-pointer text-base font-semibold hover:bg-white/95 transform hover:scale-105 transition-all duration-300 shadow-xl hover:shadow-2xl"
-            >
-              <UserPlus size={26} />
-              Join Now
-            </Button>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="Reseller program" eyebrow="Up to 30% off · from 10 pcs">
+        <a
+          href={waLink("Hi Pawship, I'd like to join the reseller program", WA_RESELLER)}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex h-12 items-center rounded-full bg-coral px-6 text-[15px] font-bold text-white"
+        >
+          Join now
+        </a>
+      </PageTitle>
 
       {/* Why Trust Us? */}
       <WhyTrustUs />

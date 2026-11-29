@@ -29,6 +29,8 @@ import { ProductData } from "@/lib/types/product";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useSession } from "next-auth/react";
 import LoadingPage from "@/components/loading";
+import BottomSheet from "@/components/site/bottom-sheet";
+import { waLink } from "@/lib/helpers/storefront";
 import {
   IShippingAddress,
   IOrderDetail,
@@ -136,6 +138,9 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   });
 
   const router = useRouter();
+
+  /** Friendly sign-in step at checkout for guests (UI-001, open question O-1). */
+  const [signInOpen, setSignInOpen] = useState(false);
 
   /** Set once the order is created, so the empty basket left behind is not
    *  mistaken for "the customer landed here with nothing". */
@@ -354,13 +359,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   const handleCheckout = async () => {
     // Check if user is logged in
     if (!session || status !== "authenticated") {
-      const result = await showConfirmAlert(
-        "You need to log in to complete your order. Would you like to log in now?",
-        "Yes, Log In",
-      );
-      if (result.isConfirmed) {
-        router.push("/login");
-      }
+      setSignInOpen(true);
       return;
     }
 
@@ -832,13 +831,10 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   if (formData.orderDetails.length === 0) {
     return (
       <main className="container mx-auto px-4 py-10">
-        <div className="mb-8 space-y-2">
-          <h1 className="text-xl md:text-2xl lg:text-3xl font-bold text-foreground">
-            Cart Product
+        <div className="mb-6">
+          <h1 className="font-display text-2xl font-extrabold text-ink lg:text-[32px]">
+            Your cart
           </h1>
-          <p className="text-medium lg:text-lg text-muted-foreground">
-            All the products you have selected to purchase
-          </p>
         </div>
 
         <div className="text-center py-16 bg-white rounded-lg border border-gray-200">
@@ -863,6 +859,9 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   return (
     <div className="bg-secondary min-h-screen">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <h1 className="mb-4 font-display text-2xl font-extrabold text-ink lg:text-[32px]">
+          {isBuyNow ? "Checkout" : "Your cart"}
+        </h1>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
           {/* Cart Items */}
           <div className="lg:col-span-2 space-y-6 lg:space-y-8">
@@ -1748,6 +1747,46 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
         onApply={handleApplyPromotion}
         availableEndpoint="/api/public/promotions/available"
       />
+
+      <BottomSheet
+        open={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        title="Sign in to save your order"
+        desktop="modal"
+        labelledBy="checkout-signin-title"
+        footer={
+          <div className="grid gap-2">
+            <Link
+              href={`/login?callbackUrl=${isBuyNow ? "/buy-now" : "/cart"}`}
+              className="inline-flex h-12 items-center justify-center rounded-full bg-coral text-[15px] font-bold text-white"
+            >
+              Sign in
+            </Link>
+            <a
+              href={waLink(
+                `Hi Pawship, I'd like to order:\n${formData.orderDetails
+                  .map((i: any) => `- ${i.productName}${i.variantName ? ` (${i.variantName})` : ""} x${i.quantity}`)
+                  .join("\n")}\n\nTotal: ${format(total)}`,
+              )}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex h-12 items-center justify-center rounded-full bg-[#25D366] text-[15px] font-bold text-white"
+            >
+              Order via WhatsApp
+            </a>
+            <Link
+              href="/register"
+              className="inline-flex h-11 items-center justify-center text-sm font-semibold text-coral-dark"
+            >
+              New here? Create an account
+            </Link>
+          </div>
+        }
+      >
+        <p className="pb-2 text-sm text-ink-2">
+          Your cart is kept. Sign in so you can track this order, or send it to us on WhatsApp and we&apos;ll confirm it there.
+        </p>
+      </BottomSheet>
     </div>
   );
 }

@@ -1,10 +1,9 @@
 "use client";
-import SingleBanner from "@/components/common/single-banner";
+import PageTitle from "@/components/site/page-title";
 import CTAForm from "@/components/reseller/cta-form";
 import StepCard from "@/components/reseller/step-card";
 import FinalCTA from "@/components/reseller/white-labeling/final-cta";
 import Testimonial from "@/components/reseller/white-labeling/testimonial";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
@@ -107,39 +106,15 @@ export default function WhiteLabellingPage() {
   return (
     <>
       {/* Hero Section */}
-      <SingleBanner page="reseller-whitelabeling">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        {/* Overlay hitam */}
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              White Labeling
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold  mb-6">
-              <span className="inline-flex items-center">
-                <Sparkles className="w-8 h-8 lg:w-12 lg:h-12 text-white mr-4" />
-                Build Your Own Pet Brand
-                <Sparkles className="w-8 h-8 lg:w-12 lg:h-12 text-white ml-4" />
-              </span>
-              <br />
-              <span className="text-primary">with Us</span>
-            </h1>
-            <p className="text-lg lg:text-xl">
-              Turn your vision into reality with our exclusive white-label
-              service. Customize our premium pet clothing & accessories with
-              your own brand identity.
-            </p>
-            <Button
-              onClick={() => handleJoinNow()}
-              size="lg"
-              className="inline-flex items-center gap-3 bg-white text-primary px-8 py-6 rounded-lg cursor-pointer text-base font-semibold hover:bg-white/95 transform hover:scale-105 transition-all duration-300 shadow-xl hover:shadow-2xl"
-            >
-              <ArrowRight className="w-5 h-5 mr-2" />
-              Book a Consultation
-            </Button>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="White label" eyebrow="Build your own pet brand with us">
+        <button
+          type="button"
+          onClick={() => handleJoinNow()}
+          className="inline-flex h-12 items-center rounded-full bg-coral px-6 text-[15px] font-bold text-white"
+        >
+          Book a consultation
+        </button>
+      </PageTitle>
 
       {/* Why White-Label with us? */}
       <section className="py-16">

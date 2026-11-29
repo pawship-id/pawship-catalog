@@ -6,18 +6,8 @@ export async function middleware(req: NextRequest) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   const { pathname } = req.nextUrl;
 
-  // if the user has not logged in
-  if (!token) {
-    if (
-      pathname.startsWith("/wishlist") ||
-      pathname.startsWith("/cart") ||
-      pathname.startsWith("/buy-now")
-    ) {
-      return NextResponse.redirect(
-        new URL(`/login?callbackUrl=${pathname}`, req.url)
-      );
-    }
-  }
+  // Guests may browse, keep a cart and a wishlist (UI-001). Sign-in is only
+  // asked for at the checkout step (open question O-1), never as a redirect.
 
   // if the user is already logged in and tries to access the login page, redirect to the homepage
   if (token) {
@@ -53,9 +43,6 @@ export const config = {
     "/register",
     "/forgot-password",
     "/reset-password",
-    "/wishlist",
-    "/cart",
-    "/buy-now",
     "/dashboard/:path*",
   ],
 };

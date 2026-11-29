@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "../globals.css";
 import NavigationHeader from "@/components/navigation-header";
 import { Footer } from "@/components/footer";
@@ -7,32 +7,31 @@ import { Providers } from "@/components/providers";
 import FloatingButtonWA from "@/components/floating-button-wa";
 import BuyNowCleanup from "@/components/cart/buy-now-cleanup";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// UI-013: only these two fonts load.
+const display = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
+  weight: ["600", "800"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const text = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
+
+const DESCRIPTION =
+  "Handmade dog and cat outfits from Indonesia, shipped worldwide. Your Pawfriends Deserve the Best.";
 
 export const metadata: Metadata = {
   title: {
-    default:
-      "Pawship - Dog & Cat Clothing Store | Comfortable & Stylish Pet Wear",
-    template: "%s | Pawship",
+    default: "Pawship · Handmade Dog & Cat Outfits",
+    template: "%s · Pawship",
   },
-  description:
-    "Explore a wide selection of dog and cat clothing made with pet-friendly materials. Perfect for daily wear, photoshoots, and special moments.",
-  keywords: [
-    "pawship",
-    "pet clothing",
-    "pet fashion",
-    "pet accessories",
-    "pet equipment",
-    "pet shop",
-  ],
+  description: DESCRIPTION,
+  keywords: ["pawship", "pet clothing", "pet fashion", "dog clothes", "cat clothes", "pet costume"],
   authors: [{ name: "Pawship" }],
   creator: "Pawship",
   publisher: "Pawship",
@@ -49,28 +48,24 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    locale: "id_ID",
+    locale: "en_US",
     url: "https://pawship.id",
     siteName: "Pawship",
-    title:
-      "Pawship - Dog & Cat Clothing Store | Comfortable & Stylish Pet Wear",
-    description:
-      "Explore a wide selection of dog and cat clothing made with pet-friendly materials. Perfect for daily wear, photoshoots, and special moments.",
+    title: "Pawship · Handmade Dog & Cat Outfits",
+    description: DESCRIPTION,
     images: [
       {
         url: "https://pawship.id/images/transparent-logo.png",
         width: 2123,
         height: 1756,
-        alt: "Pawship - Dog & Cat Clothing Store | Comfortable & Stylish Pet Wear",
+        alt: "Pawship",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title:
-      "Pawship - Dog & Cat Clothing Store | Comfortable & Stylish Pet Wear",
-    description:
-      "Explore a wide selection of dog and cat clothing made with pet-friendly materials. Perfect for daily wear, photoshoots, and special moments.",
+    title: "Pawship · Handmade Dog & Cat Outfits",
+    description: DESCRIPTION,
     images: ["https://pawship.id/images/transparent-logo.png"],
   },
   metadataBase: new URL("https://pawship.id"),
@@ -82,10 +77,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen`}
-      >
+    // Font variables sit on <html> so the --font-display token (defined on
+    // :root by Tailwind's @theme) can resolve them.
+    <html lang="en" className={`h-full ${display.variable} ${text.variable}`}>
+      <body className="site antialiased flex flex-col min-h-screen overflow-x-clip">
         <Providers>
           <BuyNowCleanup />
           <NavigationHeader />

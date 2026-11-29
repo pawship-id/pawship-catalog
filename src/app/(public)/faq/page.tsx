@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import React from "react";
 import {
   Accordion,
@@ -5,15 +6,16 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
 import { MessageCircle } from "lucide-react";
 import Link from "next/link";
-import SingleBanner from "@/components/common/single-banner";
+import PageTitle from "@/components/site/page-title";
+
+export const metadata: Metadata = { title: "FAQ" };
 
 export default function FAQPage() {
   const faqSections = [
     {
-      title: "🛍️ Orders & Checkout",
+      title: "Orders & Checkout",
       items: [
         {
           question: "How do I place an order?",
@@ -33,7 +35,7 @@ export default function FAQPage() {
       ],
     },
     {
-      title: "🚚 Shipping & Delivery",
+      title: "Shipping & Delivery",
       items: [
         {
           question: "Do you ship internationally?",
@@ -53,7 +55,7 @@ export default function FAQPage() {
       ],
     },
     {
-      title: "📏 Products & Sizing",
+      title: "Products & Sizing",
       items: [
         {
           question: "Do you offer custom sizing?",
@@ -73,7 +75,7 @@ export default function FAQPage() {
       ],
     },
     {
-      title: "🔄 Returns & Exchanges",
+      title: "Returns & Exchanges",
       items: [
         {
           question: "Do you accept returns or exchanges?",
@@ -88,7 +90,7 @@ export default function FAQPage() {
       ],
     },
     {
-      title: "🤝 Reseller & White Label",
+      title: "Reseller & White Label",
       items: [
         {
           question: "How do I become a reseller?",
@@ -136,22 +138,7 @@ export default function FAQPage() {
   return (
     <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50">
       {/* Hero Section with Banner */}
-      <SingleBanner page="faq">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              Help Center
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold mb-6">
-              Frequently Asked <span className="text-primary">Questions</span>
-            </h1>
-            <p className="text-lg lg:text-xl">
-              Find answers to common questions about orders, shipping, products, and more.
-            </p>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="FAQ" />
 
       {/* FAQ Content */}
       <div className="container mx-auto px-4 py-12 md:py-16">
@@ -189,17 +176,17 @@ export default function FAQPage() {
                 </div>
               </div>
               <h3 className="text-2xl md:text-3xl font-bold text-foreground">
-                💬 Need Help?
+                Need help?
               </h3>
               <p className="text-lg text-gray-700 max-w-2xl mx-auto">
                 Still have questions?
               </p>
               <p className="text-lg text-gray-700 max-w-2xl mx-auto">
-                👉 <strong>Chat with us on WhatsApp</strong> — we're always
-                happy to help you and your pawfriends 🐾💛
+                <strong>Chat with us on WhatsApp</strong> — we&apos;re always
+                happy to help you and your pawfriends.
               </p>
               <Link
-                href="https://wa.me/628158843760"
+                href="https://wa.me/6281231351150"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-semibold px-8 py-4 rounded-lg transition-colors"

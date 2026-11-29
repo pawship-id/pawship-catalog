@@ -1,30 +1,16 @@
-import SingleBanner from "@/components/common/single-banner";
-import { Badge } from "@/components/ui/badge";
+import type { Metadata } from "next";
+import PageTitle from "@/components/site/page-title";
+import { Clock, MapPin, Phone, Store } from "lucide-react";
 import React from "react";
 import Image from "next/image";
+
+export const metadata: Metadata = { title: "Stores" };
 
 export default function StorePage() {
   return (
     <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50">
       {/* Hero Section */}
-      <SingleBanner page="stores">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        {/* Overlay hitam */}
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              Our Store
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold mb-6">
-              Visit <span className="text-primary">Pawship</span> In-Store
-            </h1>
-            <p className="text-lg lg:text-xl">
-              Experience our products in person, try them on your pawfriends,
-              and enjoy exclusive in-store perks.
-            </p>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="Stores" />
 
       <section className="py-20">
         <div className="container mx-auto px-4">
@@ -68,7 +54,7 @@ export default function StorePage() {
             <div className="space-y-8">
               <div className="text-left">
                 <h2 className="text-3xl lg:text-4xl font-bold text-foreground mb-4">
-                  Our Flagship Store 🐾
+                  Our flagship store
                 </h2>
               </div>
 
@@ -81,7 +67,7 @@ export default function StorePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="flex items-start space-x-4">
                     <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-white text-lg">🏪</span>
+                      <Store className="size-5 text-white" strokeWidth={1.8} aria-hidden />
                     </div>
                     <div>
                       <h4 className="font-semibold text-foreground mb-1">
@@ -95,7 +81,7 @@ export default function StorePage() {
 
                   <div className="flex items-start space-x-4">
                     <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-white text-lg">📍</span>
+                      <MapPin className="size-5 text-white" strokeWidth={1.8} aria-hidden />
                     </div>
                     <div>
                       <h4 className="font-semibold text-foreground mb-1">
@@ -115,7 +101,7 @@ export default function StorePage() {
 
                   <div className="flex items-start space-x-4">
                     <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-white text-lg">🕒</span>
+                      <Clock className="size-5 text-white" strokeWidth={1.8} aria-hidden />
                     </div>
                     <div>
                       <h4 className="font-semibold text-foreground mb-1">
@@ -129,7 +115,7 @@ export default function StorePage() {
 
                   <div className="flex items-start space-x-4">
                     <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-white text-lg">📞</span>
+                      <Phone className="size-5 text-white" strokeWidth={1.8} aria-hidden />
                     </div>
                     <div>
                       <h4 className="font-semibold text-foreground mb-1">

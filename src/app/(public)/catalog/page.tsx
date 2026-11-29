@@ -1,149 +1,58 @@
-"use client";
-import React, { Suspense, useEffect, useState } from "react";
-import { ProductData } from "@/lib/types/product";
-import { useSearchParams } from "next/navigation";
-import MainContent from "@/components/catalog/main-content";
-import Loading from "@/components/loading";
-import ErrorPublicPage from "@/components/error-public-page";
-import { useCurrency } from "@/context/CurrencyContext";
-import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
+import CatalogView, { CatalogSkeleton } from "@/components/catalog/catalog-view";
+import {
+  getAllProducts,
+  getCollectionProducts,
+  shelfForLegacyCategorySlug,
+  getTypeIndex,
+} from "@/lib/data/storefront";
+import { THEME_SHELVES, normaliseName, shelfHref } from "@/lib/etalase";
 
-interface CatalogData {
-  products: ProductData[];
-  pageTitle: string;
-  pageDescription: string;
-  banner?: {
-    desktop: string;
-    mobile: string;
-  };
-}
+// Rendered per request; the data itself is cached for 5 minutes
+// (unstable_cache in lib/data/storefront), so pages stay fast without
+// touching the database at build time.
+export const dynamic = "force-dynamic";
 
-function CatalogContent() {
-  const [catalogData, setCatalogData] = useState<CatalogData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const searchParams = useSearchParams();
-  const [filterCategoryTab, setFilterCategoryTab] = useState(true);
-  const { userCountry } = useCurrency();
+export const metadata: Metadata = { title: "All products" };
 
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      setError(null);
+type SP = Promise<Record<string, string | string[] | undefined>>;
 
-      // Build query string from search params
-      const queryParams = new URLSearchParams();
-      const filter = searchParams.get("filter");
-      const category = searchParams.get("category");
-      const collection = searchParams.get("collection");
+/**
+ * /catalog — all products (UI-006). Old query links are sent to the etalase
+ * shelf URLs (UI-002): ?filter=new-arrivals, ?category=…, ?collection=….
+ */
+export default async function CatalogPage({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
 
-      // Set filterCategoryTab: false if filtering by category, true otherwise
-      setFilterCategoryTab(!category);
+  if (one("filter") === "new-arrivals") permanentRedirect("/shop/new");
 
-      if (filter) queryParams.append("filter", filter);
-      if (category) queryParams.append("category", category);
-      if (collection) queryParams.append("collection", collection);
+  const category = one("category");
+  if (category) {
+    const shelf = await shelfForLegacyCategorySlug(category);
+    if (shelf) permanentRedirect(shelfHref(shelf));
+  }
 
-      const queryString = queryParams.toString();
-      const url = `/api/public/catalog/products${
-        queryString ? `?${queryString}` : ""
-      }`;
-
-      const response = await fetch(url);
-      const result = await response.json();
-
-      if (result.success && result.data) {
-        // Filter products by user's country
-        const filteredProducts = filterProductsByCountry(
-          result.data.products,
-          userCountry
-        );
-
-        setCatalogData({
-          ...result.data,
-          products: filteredProducts,
-        });
-      } else {
-        setError(result.message || "Failed to fetch products");
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+  const collection = one("collection");
+  if (collection) {
+    const theme = THEME_SHELVES.find((s) => s.slug === collection || s.collections?.includes(normaliseName(collection)));
+    if (theme) permanentRedirect(shelfHref(theme));
+    const col = await getCollectionProducts(collection);
+    if (col) {
+      return (
+        <Suspense fallback={<CatalogSkeleton />}>
+          <CatalogView title={col.name} products={col.products} typeIndex={await getTypeIndex()} />
+        </Suspense>
+      );
     }
-  };
+  }
 
-  useEffect(() => {
-    fetchProducts();
-  }, [searchParams, userCountry]); // Re-fetch when country changes
-
-  // Determine banner image based on screen size
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
-  const bannerImage = catalogData?.banner
-    ? isMobile
-      ? catalogData.banner.mobile
-      : catalogData.banner.desktop
-    : "https://i.pinimg.com/1200x/c1/74/db/c174db6e709294bb56551b985a94d5cc.jpg";
-
+  const products = await getAllProducts();
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
-      {/* Hero Section */}
-      <section
-        className="relative h-[60vh] overflow-hidden bg-cover bg-center"
-        style={{
-          backgroundImage: `url('${bannerImage}')`,
-        }}
-      >
-        {/* <div className="absolute inset-0 bg-black opacity-50"></div> */}
-        {/* Overlay hitam */}
-        {/* <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              {catalogData?.pageTitle || "Our Collections"}
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold">
-              {catalogData?.pageDescription ||
-                "Happy Picks for Your Pet's Happiness"}
-            </h1>
-          </div>
-        </div> */}
-      </section>
-      {loading ? (
-        <Loading />
-      ) : error ? (
-        <ErrorPublicPage errorMessage={error || "Page Not Found"} />
-      ) : !catalogData || !catalogData.products.length ? (
-        <div className="text-center py-16">
-          <div className="text-6xl mb-4">🐾</div>
-          <h3 className="text-xl font-semibold text-foreground mb-2">
-            No products found
-          </h3>
-          <p className="text-muted-foreground">
-            Try adjusting your search or filters
-          </p>
-        </div>
-      ) : (
-        <MainContent
-          filterCategory={filterCategoryTab}
-          products={catalogData.products}
-        />
-      )}
-    </div>
-  );
-}
-
-export default function CatalogProductPage() {
-  return (
-    <Suspense fallback={<Loading />}>
-      <CatalogContent />
+    <Suspense fallback={<CatalogSkeleton />}>
+      <CatalogView title="All products" products={products} typeIndex={await getTypeIndex()} />
     </Suspense>
   );
 }

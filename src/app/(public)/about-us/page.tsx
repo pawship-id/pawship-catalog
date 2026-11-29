@@ -1,11 +1,13 @@
-import { Badge } from "@/components/ui/badge";
-import { ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
+import { ArrowRight, Globe, Heart, PawPrint, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
-import SingleBanner from "@/components/common/single-banner";
+import PageTitle from "@/components/site/page-title";
+
+export const metadata: Metadata = { title: "About" };
 
 export default function AboutUsPage() {
   const whyPawshipContent = [
@@ -13,50 +15,33 @@ export default function AboutUsPage() {
       id: 1,
       title: "Designed for All Breeds",
       description: "Clothes that fit comfortably across sizes and shapes.",
-      icon: "🐾",
+      icon: PawPrint,
     },
     {
       id: 2,
       title: "Ethically Handmade",
       description: "Crafted with love and care from Indonesia",
-      icon: "✨",
+      icon: Sparkles,
     },
     {
       id: 3,
       title: "Friendship First",
       description:
         "Celebrating the unbreakable bond between pawrents and pawfriends.",
-      icon: "🌍",
+      icon: Globe,
     },
     {
       id: 4,
       title: "Wellbeing Matters",
       description: "Every piece prioritizes your pet's comfort and happiness.",
-      icon: "❤️",
+      icon: Heart,
     },
   ];
 
   return (
     <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50">
       {/* Hero Section */}
-      <SingleBanner page="about-us">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        {/* Overlay hitam */}
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              About Us
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold mb-6">
-              Pawship - Where <span className="text-primary">Paws</span> Meet{" "}
-              <span className="text-primary">Friendship</span>
-            </h1>
-            <p className="text-lg lg:text-xl">
-              Your Pawfriends Deserve the Best
-            </p>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="About Pawship" eyebrow="Handmade in Indonesia" />
 
       {/* Our Story */}
       <section className="py-20">
@@ -91,11 +76,11 @@ export default function AboutUsPage() {
                   heart of everything we do.
                 </p>
                 <p className="md:text-lg text-gray-700">
-                  Our promise is simple: ✨{" "}
+                  Our promise is simple:{" "}
                   <span className="font-semibold">
                     Your Pawfriends Deserve the Best.
                   </span>{" "}
-                  ✨ That's why every piece is{" "}
+                  That's why every piece is{" "}
                   <span className="font-semibold">ethically handmade</span>,
                   with fabrics and designs that keep pets feeling safe,
                   comfortable, and stylish.
@@ -138,7 +123,7 @@ export default function AboutUsPage() {
                   >
                     <CardHeader>
                       <CardTitle className="flex flex-col items-center space-y-3 text-center">
-                        <span className="text-4xl">{item.icon}</span>
+                        <item.icon className="size-9 text-coral" strokeWidth={1.8} aria-hidden />
                         <span className="text-lg">{item.title}</span>
                       </CardTitle>
                     </CardHeader>
@@ -262,7 +247,7 @@ export default function AboutUsPage() {
                 className="px-8 py-6 text-base group cursor-pointer bg-primary/90 hover:bg-primary"
               >
                 <Link href={"/catalog"}>
-                  🛍️ Shop Now
+                  Shop now
                   <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
               </Button>
@@ -273,7 +258,7 @@ export default function AboutUsPage() {
                 className="px-8 py-6 text-lg group cursor-pointer hover:bg-primary/90 hover:text-white"
               >
                 <Link href={"/reseller"}>
-                  🤝 Become a Reseller
+                  Become a reseller
                   <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
               </Button>
