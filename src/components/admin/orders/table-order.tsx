@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { OrderData } from "@/lib/types/order";
-import { currencyFormat } from "@/lib/helpers";
+import { calculateOrderPayable, currencyFormat } from "@/lib/helpers";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -78,7 +78,19 @@ export default function TableOrder({
                 <TableCell className="font-medium">
                   {item.invoiceNumber}
                 </TableCell>
-                <TableCell>{item.shippingAddress.fullName}</TableCell>
+                <TableCell>
+                  <div className="flex flex-col gap-1">
+                    <span>{item.shippingAddress.fullName}</span>
+                    {item.isPickup && (
+                      <Badge
+                        variant="outline"
+                        className="w-fit text-xs font-normal"
+                      >
+                        Pickup
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
                 <TableCell>{item.shippingAddress.phone}</TableCell>
                 <TableCell className="text-muted-foreground">
                   <Badge variant="outline">{item.orderType}</Badge>
@@ -86,8 +98,7 @@ export default function TableOrder({
                 <TableCell>
                   <span className="capitalize">
                     {currencyFormat(
-                      item.totalAmount +
-                        (item.shippingCost - item.discountShipping),
+                      calculateOrderPayable(item),
                       item.currency
                     )}
                   </span>

@@ -1,6 +1,5 @@
 "use client";
-import SingleBanner from "@/components/common/single-banner";
-import { Badge } from "@/components/ui/badge";
+import PageTitle from "@/components/site/page-title";
 import { Instagram, Mail, MessageCircle, Send } from "lucide-react";
 import React, { useState } from "react";
 
@@ -32,20 +31,7 @@ export default function ContactUsPage() {
   return (
     <div>
       {/* Hero Section */}
-      <SingleBanner page="contact-us">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        {/* Overlay hitam */}
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              Get in Touch
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold">
-              We're Here to <span className="text-primary">Help</span>
-            </h1>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="Contact" />
 
       {/* Contact Form & Info */}
       <section className="py-16">

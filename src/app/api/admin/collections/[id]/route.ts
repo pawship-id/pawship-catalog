@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import Collection from "@/lib/models/Collection";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import {
   uploadFileToCloudinary,
   deleteFileFromCloudinary,
@@ -229,21 +229,24 @@ export async function DELETE(req: NextRequest, { params }: Context) {
 
     await dbConnect();
 
-    const deletedCollection = await Collection.findByIdAndUpdate(
-      id,
-      {
-        deleted: true,
-        deletedAt: new Date(),
-      },
-      { new: true }
-    );
+    const collection = await Collection.findById(id);
 
-    if (deletedCollection.deletedCount === 0) {
+    if (!collection) {
       return NextResponse.json(
         { message: "Collection not found" },
         { status: 404 }
       );
     }
+
+    const deletedCollection = await Collection.findByIdAndUpdate(
+      id,
+      {
+        deleted: true,
+        deletedAt: new Date(),
+        slug: `deleted-${id}-${collection.slug}`,
+      },
+      { new: true }
+    );
 
     return NextResponse.json(
       {

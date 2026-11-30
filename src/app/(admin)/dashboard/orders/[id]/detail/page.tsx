@@ -3,10 +3,12 @@
 import ErrorPage from "@/components/admin/error-page";
 import LoadingPage from "@/components/admin/loading-page";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { getById } from "@/lib/apiService";
 import { currencyFormat } from "@/lib/helpers";
 import { OrderData } from "@/lib/types/order";
 import { UploadPaymentProofModal } from "@/components/orders/upload-payment-proof-modal";
+import { OverrideBaseRupiahModal } from "@/components/orders/override-base-rupiah-modal";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -26,6 +28,7 @@ import {
   User,
   Trash2,
   BanknoteArrowDown,
+  Coins,
   Download,
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
@@ -43,6 +46,7 @@ export default function DetailProduct() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showOverrideModal, setShowOverrideModal] = useState(false);
   console.log(order, "<<<<");
 
   const getOrderTypeBadge = (type: string) => {
@@ -193,10 +197,15 @@ export default function DetailProduct() {
     doc.setFontSize(9);
     doc.text(order.shippingAddress.fullName, 120, 75);
 
-    // Address
-    const fullAddress = `${order.shippingAddress.address}${
-      order.shippingAddress.address ? ", " + order.shippingAddress.district : ""
-    }, ${order.shippingAddress.city}, ${order.shippingAddress.country} ${order.shippingAddress.zipCode}`;
+    // Address. A pickup order has no street-level fields, so the usual template
+    // would print a line of stray commas — say what it actually is instead.
+    const fullAddress = order.isPickup
+      ? `PICKUP AT STORE (${order.shippingAddress.country})`
+      : `${order.shippingAddress.address}${
+          order.shippingAddress.address
+            ? ", " + order.shippingAddress.district
+            : ""
+        }, ${order.shippingAddress.city}, ${order.shippingAddress.country} ${order.shippingAddress.zipCode}`;
     const addressLines = doc.splitTextToSize(fullAddress, 75);
     let addressY = 81;
     addressLines.forEach((line: string) => {
@@ -377,6 +386,19 @@ export default function DetailProduct() {
 
     summaryY += 6;
 
+    // Promotion discount
+    if ((order.promotionDiscount || 0) > 0) {
+      doc.setFont("helvetica", "normal");
+      doc.text("Promotion Discount", summaryX, summaryY);
+      doc.text(
+        `- ${currencyFormat(order.promotionDiscount || 0, order.currency)}`,
+        196,
+        summaryY,
+        { align: "right" },
+      );
+      summaryY += 6;
+    }
+
     // Tax
     doc.setFont("helvetica", "bold");
     doc.text("Tax", summaryX, summaryY);
@@ -390,7 +412,10 @@ export default function DetailProduct() {
     doc.setFontSize(10);
     doc.text("TOTAL", summaryX, summaryY);
     const finalTotal =
-      order.totalAmount + order.shippingCost - (order.discountShipping || 0);
+      order.totalAmount +
+      order.shippingCost -
+      (order.discountShipping || 0) -
+      (order.promotionDiscount || 0);
     doc.text(currencyFormat(finalTotal, order.currency), 196, summaryY, {
       align: "right",
     });
@@ -454,6 +479,15 @@ export default function DetailProduct() {
             <Button
               size="sm"
               className="cursor-pointer"
+              onClick={() => setShowOverrideModal(true)}
+            >
+              <Coins className="h-4 w-4 mr-2" />
+              Override Base Rupiah
+            </Button>
+
+            <Button
+              size="sm"
+              className="cursor-pointer"
               onClick={() => router.push(`/dashboard/orders/${order._id}/edit`)}
             >
               <Edit className="h-4 w-4 mr-2" />
@@ -469,6 +503,19 @@ export default function DetailProduct() {
           isOpen={showUploadModal}
           onClose={() => setShowUploadModal(false)}
           orderId={id}
+          onSuccess={fetchOrder}
+        />
+      )}
+
+      {/* Override Base Rupiah Modal */}
+      {id && order && (
+        <OverrideBaseRupiahModal
+          isOpen={showOverrideModal}
+          onClose={() => setShowOverrideModal(false)}
+          orderId={id}
+          currency={order.currency}
+          currentBaseRupiah={order.baseRupiah}
+          snapshootBaseRupiah={order.snapshoot_baserupiah}
           onSuccess={fetchOrder}
         />
       )}
@@ -533,8 +580,34 @@ export default function DetailProduct() {
                   </div>
                   <span className="text-xs mb-2">(convert rupiah amount)</span>
                   <p className="text-lg font-semibold text-foreground">
-                    {currencyFormat(order.revenue || 0, "IDR")}
+                    {currencyFormat(
+                      order.netRevenue ?? order.revenue ?? 0,
+                      "IDR"
+                    )}
                   </p>
+                </div>
+
+                <div>
+                  <div className="flex items-center space-x-2 text-gray-600">
+                    <Coins className="w-4 h-4" />
+                    <span className="text-sm font-medium">Base Rupiah</span>
+                  </div>
+                  <span className="text-xs mb-2">(rate berlaku saat ini)</span>
+                  <p className="text-lg font-semibold text-foreground">
+                    {order.baseRupiah != null
+                      ? `${currencyFormat(
+                          order.baseRupiah,
+                          "IDR"
+                        )} / ${order.currency.toUpperCase()}`
+                      : "-"}
+                  </p>
+                  {order.snapshoot_baserupiah != null && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Rupiah saat beli:{" "}
+                      {currencyFormat(order.snapshoot_baserupiah, "IDR")} /{" "}
+                      {order.currency.toUpperCase()}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -545,8 +618,13 @@ export default function DetailProduct() {
                 <div className="flex items-center space-x-2 mb-4">
                   <MapPin className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-semibold text-gray-900">
-                    Shipping Address
+                    {order.isPickup
+                      ? "Contact & Pickup Info"
+                      : "Shipping Address"}
                   </h2>
+                  <Badge variant="outline">
+                    {order.isPickup ? "Pickup at store" : "Delivery"}
+                  </Badge>
                 </div>
 
                 <div className="space-y-4">
@@ -591,42 +669,56 @@ export default function DetailProduct() {
                       </p>
                     </div>
 
-                    <div>
-                      <div className="text-gray-600 mb-1 text-sm font-medium">
-                        City
-                      </div>
-                      <p className="text-gray-900 font-medium">
-                        {order.shippingAddress.city}
-                      </p>
-                    </div>
+                    {/* A pickup order has no street-level fields to show. */}
+                    {!order.isPickup && (
+                      <>
+                        <div>
+                          <div className="text-gray-600 mb-1 text-sm font-medium">
+                            City
+                          </div>
+                          <p className="text-gray-900 font-medium">
+                            {order.shippingAddress.city}
+                          </p>
+                        </div>
 
-                    <div>
-                      <div className="text-gray-600 mb-1 text-sm font-medium">
-                        District
-                      </div>
-                      <p className="text-gray-900 font-medium">
-                        {order.shippingAddress.district}
-                      </p>
-                    </div>
+                        <div>
+                          <div className="text-gray-600 mb-1 text-sm font-medium">
+                            District
+                          </div>
+                          <p className="text-gray-900 font-medium">
+                            {order.shippingAddress.district}
+                          </p>
+                        </div>
 
-                    <div>
-                      <div className="text-gray-600 mb-1 text-sm font-medium">
-                        Zip Code
-                      </div>
-                      <p className="text-gray-900 font-medium">
-                        {order.shippingAddress.zipCode}
-                      </p>
-                    </div>
+                        <div>
+                          <div className="text-gray-600 mb-1 text-sm font-medium">
+                            Zip Code
+                          </div>
+                          <p className="text-gray-900 font-medium">
+                            {order.shippingAddress.zipCode}
+                          </p>
+                        </div>
+                      </>
+                    )}
                   </div>
 
-                  <div>
-                    <div className="text-gray-600 mb-1 text-sm font-medium">
-                      Street Address
+                  {order.isPickup ? (
+                    <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
+                      <p className="text-sm text-gray-600">
+                        The customer collects this order at the store — no
+                        delivery address was provided.
+                      </p>
                     </div>
-                    <p className="text-gray-900 font-medium">
-                      {order.shippingAddress.address}
-                    </p>
-                  </div>
+                  ) : (
+                    <div>
+                      <div className="text-gray-600 mb-1 text-sm font-medium">
+                        Street Address
+                      </div>
+                      <p className="text-gray-900 font-medium">
+                        {order.shippingAddress.address}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -664,6 +756,38 @@ export default function DetailProduct() {
                     </div>
                   )}
 
+                  {(order.appliedPromotions?.length ?? 0) > 0 && (
+                    <div className="pb-3 border-b border-gray-200 space-y-2">
+                      <span className="text-gray-600">Promotions</span>
+                      {order.appliedPromotions!.map((ap) => (
+                        <div key={ap.code} className="text-sm">
+                          <div className="flex justify-between">
+                            <span className="font-medium">
+                              {ap.name}{" "}
+                              <span className="font-mono text-xs text-gray-500">
+                                ({ap.code})
+                              </span>
+                            </span>
+                            <span className="text-red-600">
+                              -{" "}
+                              {currencyFormat(
+                                (ap.productDiscount || 0) +
+                                  (ap.shippingDiscount || 0),
+                                order.currency,
+                              )}
+                            </span>
+                          </div>
+                          {ap.freeGift && (
+                            <p className="text-xs text-green-700">
+                              Free gift: {ap.freeGift.variantName || "item"} ×{" "}
+                              {ap.freeGift.quantity}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="flex justify-between items-center pt-2">
                     <span className="text-lg font-semibold text-gray-900">
                       Total
@@ -672,7 +796,8 @@ export default function DetailProduct() {
                       {currencyFormat(
                         order.totalAmount +
                           order.shippingCost -
-                          (order.discountShipping || 0),
+                          (order.discountShipping || 0) -
+                          (order.promotionDiscount || 0),
                         order.currency,
                       )}
                     </span>

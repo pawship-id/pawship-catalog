@@ -1,173 +1,95 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Facebook,
-  Instagram,
-  Twitter,
-  Youtube,
-  Mail,
-  Phone,
-  MapPin,
-} from "lucide-react";
+import { Instagram, Mail, MapPin, Phone } from "lucide-react";
+import { INFO_LINKS, PICK_SHELVES, RESELLER_LINKS, TYPE_SHELVES, shelfHref } from "@/lib/etalase";
+import { SOCIAL_LINKS, WA_RETAIL, waLink } from "@/lib/helpers/storefront";
 
-export function Footer() {
+/** TikTok has no lucide icon; a plain line glyph in the same 1.8 stroke. */
+function TikTokIcon({ className }: { className?: string }) {
   return (
-    <footer className="bg-foreground text-background">
-      <div className="container mx-auto px-4 py-16">
-        <div className="grid lg:grid-cols-4 md:grid-cols-2 gap-8">
-          {/* Brand Section */}
-          <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <Image
-                src="/images/transparent-logo.png"
-                alt="Paw Ship Logo"
-                width={120}
-                height={72}
-                className="h-18 w-auto"
-              />
-            </div>
-            <p className="text-background/80 text-sm">
-              Premium pet products for your beloved companions. Quality
-              guaranteed, love included.
-            </p>
-            <div className="flex space-x-4">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="text-background hover:text-primary hover:bg-background/10"
-              >
-                <Facebook className="h-5 w-5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="text-background hover:text-primary hover:bg-background/10"
-              >
-                <Instagram className="h-5 w-5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="text-background hover:text-primary hover:bg-background/10"
-              >
-                <Twitter className="h-5 w-5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="text-background hover:text-primary hover:bg-background/10"
-              >
-                <Youtube className="h-5 w-5" />
-              </Button>
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" />
+      <path d="M14 3c.4 2.6 2.2 4.4 5 4.6" />
+    </svg>
+  );
+}
+
+/**
+ * Footer (UI-002, UI-012): the same shelf list as the menus, real links,
+ * automatic year, social icons that open the real accounts.
+ */
+export function Footer() {
+  const year = new Date().getFullYear();
+  const linkCls = "text-sm text-white/75 hover:text-white";
+  const headCls = "mb-3 text-xs font-bold uppercase tracking-[.08em] text-butter";
+
+  return (
+    <footer className="bg-ink text-white">
+      <div className="mx-auto max-w-[1200px] px-4 py-12 lg:px-8 lg:py-16">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+          <div className="col-span-2 space-y-4 md:col-span-1">
+            <Image src="/images/transparent-logo.png" alt="Pawship" width={120} height={72} className="h-16 w-auto" />
+            <p className="max-w-[260px] text-sm text-white/75">Handmade in Indonesia. Your Pawfriends Deserve the Best.</p>
+            <div className="flex gap-1">
+              <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener" aria-label="Pawship on Instagram" className="grid size-11 place-items-center rounded-full hover:bg-white/10">
+                <Instagram className="size-[22px]" strokeWidth={1.8} />
+              </a>
+              <a href={SOCIAL_LINKS.tiktok} target="_blank" rel="noopener" aria-label="Pawship on TikTok" className="grid size-11 place-items-center rounded-full hover:bg-white/10">
+                <TikTokIcon className="size-[22px]" />
+              </a>
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-background">
-              Quick Links
-            </h3>
+          <div>
+            <h3 className={headCls}>Shop by type</h3>
             <ul className="space-y-2">
-              {[
-                { name: "About Us", href: "/about-us" },
-                { name: "Contact Us", href: "/contact-us" },
-                { name: "FAQ", href: "/faq" },
-                { name: "Stores", href: "/stores" },
-                { name: "Payments", href: "/payments" },
-              ].map((link) => (
-                <li key={link.name}>
-                  <Link
-                    href={link.href}
-                    className="text-background/80 hover:text-primary transition-colors text-sm"
-                  >
-                    {link.name}
-                  </Link>
+              {TYPE_SHELVES.map((s) => (
+                <li key={s.slug}>
+                  <Link href={shelfHref(s)} className={linkCls}>{s.name}</Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Categories */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-background">
-              Categories
-            </h3>
+          <div>
+            <h3 className={headCls}>Shop by pick</h3>
             <ul className="space-y-2">
-              {[
-                {
-                  name: "Bibs/Collar",
-                  href: `/catalog/${encodeURIComponent("bibs/collar")}`, // encode to "bibs%2Fcollar"
-                },
-                {
-                  name: "Harness",
-                  href: "/catalog/harness",
-                },
-                {
-                  name: "Costume",
-                  href: "/catalog/custome",
-                },
-                {
-                  name: "Basic",
-                  href: "/catalog/basic",
-                },
-              ].map((link) => (
-                <li key={link.name}>
-                  <Link
-                    href={link.href}
-                    className="text-background/80 hover:text-primary transition-colors text-sm"
-                  >
-                    {link.name}
-                  </Link>
+              {PICK_SHELVES.map((s) => (
+                <li key={s.slug}>
+                  <Link href={shelfHref(s)} className={linkCls}>{s.name}</Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Contact & Newsletter */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-background">
-              Stay Connected
-            </h3>
-            <div className="space-y-3">
-              <div className="flex items-center space-x-2 text-sm text-background/80">
-                <Mail className="h-4 w-4" />
-                <span>pawship.id@gmail.com</span>
-              </div>
-              <div className="flex items-center space-x-2 text-sm text-background/80">
-                <Phone className="h-4 w-4" />
-                <span>+62 8158843760 / +62 81231351150 </span>
-              </div>
-              <div className="flex items-center space-x-2 text-sm text-background/80">
-                <MapPin className="h-4 w-4" />
-                <span>Surabaya Indonesia</span>
-              </div>
-            </div>
-
-            {/* <div className="space-y-2">
-              <p className="text-sm text-background/80">
-                Subscribe to our newsletter
-              </p>
-              <div className="flex space-x-2">
-                <Input
-                  type="email"
-                  placeholder="Enter your email"
-                  className="bg-background/10 border-background/20 text-background placeholder:text-background/60"
-                />
-                <Button variant="secondary" size="sm">
-                  Subscribe
-                </Button>
-              </div>
-            </div> */}
+          <div>
+            <h3 className={headCls}>Info</h3>
+            <ul className="space-y-2">
+              {INFO_LINKS.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className={linkCls}>{l.name}</Link>
+                </li>
+              ))}
+              {RESELLER_LINKS.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className={linkCls}>Reseller · {l.name}</Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        <div className="border-t border-background/20 mt-12 pt-8 text-center">
-          <p className="text-background/60 text-sm">
-            © 2025 Pawship. All rights reserved. | Privacy Policy | Terms of
-            Service
-          </p>
+        <div className="mt-10 flex flex-col gap-2 border-t border-white/15 pt-6 text-sm text-white/70 md:flex-row md:flex-wrap md:items-center md:gap-6">
+          <a href="mailto:pawship.id@gmail.com" className="flex items-center gap-2 hover:text-white">
+            <Mail className="size-4" strokeWidth={1.8} /> pawship.id@gmail.com
+          </a>
+          <a href={waLink("Hi Pawship, I'd like to ask about your products", WA_RETAIL)} target="_blank" rel="noopener" className="flex items-center gap-2 hover:text-white">
+            <Phone className="size-4" strokeWidth={1.8} /> +62 812 3135 1150
+          </a>
+          <span className="flex items-center gap-2">
+            <MapPin className="size-4" strokeWidth={1.8} /> Surabaya, Indonesia
+          </span>
+          <span className="md:ml-auto">© {year} Pawship. All rights reserved.</span>
         </div>
       </div>
     </footer>

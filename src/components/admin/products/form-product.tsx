@@ -102,6 +102,12 @@ export default function FormProduct({
   >([]);
   const [deleteMediaIds, setDeleteMediaIds] = useState<string[]>([]);
 
+  const [deleteVariantIds, setDeleteVariantIds] = useState<string[]>([]);
+
+  const handleDeleteVariants = (ids: string[]) => {
+    setDeleteVariantIds((prev) => [...prev, ...ids]);
+  };
+
   const [variantRows, setVariantRows] =
     useState<VariantRowForm[]>(getVariantRows());
   const [variantTypes, setVariantTypes] = useState<VariantType[]>([]);
@@ -241,10 +247,20 @@ export default function FormProduct({
         JSON.stringify(formData.variantTypes),
       );
 
-      // convert variant rows to JSON string
+      // convert variant rows to JSON string, default stock to 0 if empty
+      const sanitizedVariantRows = formData.variantRows.map((row) => ({
+        ...row,
+        stock:
+          row.stock === undefined ||
+          row.stock === null ||
+          (row.stock as unknown as string) === "" ||
+          isNaN(Number(row.stock))
+            ? 0
+            : Number(row.stock),
+      }));
       formDataToSend.append(
         "variantRows",
-        JSON.stringify(formData.variantRows),
+        JSON.stringify(sanitizedVariantRows),
       );
 
       // add marketing links as JSON string
@@ -261,6 +277,13 @@ export default function FormProduct({
       // add delete size IDs for edit mode
       if (isEditMode && deleteSizeIds.length > 0) {
         formDataToSend.append("deleteSizeIds", JSON.stringify(deleteSizeIds));
+      }
+
+      if (isEditMode && deleteVariantIds.length > 0) {
+        formDataToSend.append(
+          "deleteVariantIds",
+          JSON.stringify(deleteVariantIds),
+        );
       }
 
       let response: ApiResponse<ProductData>;
@@ -1143,6 +1166,7 @@ export default function FormProduct({
                       };
                     });
                   }}
+                  onDeleteVariants={handleDeleteVariants}
                   variantTypes={variantTypes}
                   onTypesChange={(next) => {
                     setVariantTypes(next);

@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
 import ShareButton from "./share-button";
 import { TagData } from "@/lib/types/tag";
 import { VariantRow } from "@/lib/types/product";
-import { hasTag, isNewArrival } from "@/lib/helpers/product";
+import { isNewArrival } from "@/lib/helpers/product";
+import { useFavorites } from "@/context/FavoritesContext";
+import { cn } from "@/lib/utils";
 
 interface MediaAsset {
   imageUrl: string;
@@ -17,6 +19,7 @@ interface MediaAsset {
 interface ProductGalleryProps {
   productMedia: MediaAsset[];
   product: {
+    _id?: string;
     productName: string;
     slug: string;
     tags: TagData[];
@@ -27,224 +30,183 @@ interface ProductGalleryProps {
   };
 }
 
-export function ProductGallery({
-  productMedia,
-  product,
-  selectedVariant,
-}: ProductGalleryProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isWishlisted, setIsWishlisted] = useState(false);
-  const [isViewerOpen, setIsViewerOpen] = useState(false);
+/**
+ * Product gallery (UI-008): 1:1, swipeable on phone/tablet with dots,
+ * thumbnails on desktop, tap to open the full viewer. The first photo loads
+ * eagerly (UI-003).
+ */
+export function ProductGallery({ productMedia, product, selectedVariant }: ProductGalleryProps) {
+  const [index, setIndex] = useState(0);
+  const [viewer, setViewer] = useState(false);
+  const track = useRef<HTMLDivElement>(null);
+  const { isFavorite, toggleFavorite } = useFavorites();
 
   const variantImageUrl: string | undefined =
     typeof selectedVariant?.selectedVariantDetail?.image === "string"
-      ? selectedVariant.selectedVariantDetail.image
+      ? (selectedVariant.selectedVariantDetail.image as unknown as string)
       : selectedVariant?.selectedVariantDetail?.image?.imageUrl;
 
-  // Sync selected variant image
+  const goTo = (i: number, smooth = true) => {
+    const n = productMedia.length;
+    const next = (i + n) % n;
+    setIndex(next);
+    const el = track.current;
+    if (el) el.scrollTo({ left: next * el.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  };
+
+  // jump to the chosen variant's photo
   useEffect(() => {
-    if (!variantImageUrl) {
-      setCurrentIndex(0);
-      return;
-    }
+    if (!variantImageUrl) return;
+    const i = productMedia.findIndex((m) => m.imageUrl === variantImageUrl);
+    if (i !== -1) goTo(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variantImageUrl]);
 
-    const index = productMedia.findIndex(
-      (item) => item.imageUrl === variantImageUrl,
-    );
+  useEffect(() => {
+    if (!viewer) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setViewer(false);
+      if (e.key === "ArrowRight") goTo(index + 1, false);
+      if (e.key === "ArrowLeft") goTo(index - 1, false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewer, index]);
 
-    setCurrentIndex(index !== -1 ? index : 0);
-  }, [variantImageUrl, productMedia]);
+  if (!productMedia?.length) return null;
 
-  if (!productMedia || productMedia.length === 0) return null;
+  const onScroll = () => {
+    const el = track.current;
+    if (!el) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== index) setIndex(i);
+  };
 
-  const currentAsset = productMedia[currentIndex];
-  const isVideo = currentAsset.type === "video";
-
-  const prev = () =>
-    setCurrentIndex((prev) =>
-      prev === 0 ? productMedia.length - 1 : prev - 1,
-    );
-
-  const next = () =>
-    setCurrentIndex((prev) =>
-      prev === productMedia.length - 1 ? 0 : prev + 1,
-    );
+  const fav = product._id ? isFavorite(product._id) : false;
+  const current = productMedia[index];
+  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/product/${product.slug}` : undefined;
 
   return (
-    <div className="space-y-4">
-      {/* Main Image/Video */}
-      <div className="relative aspect-square bg-muted rounded-2xl overflow-hidden group">
-        {/* Tag Label */}
-        <div className="absolute top-4 left-4 flex gap-2 z-10">
-          {isNewArrival(product.createdAt) ? (
-            <span className="bg-emerald-500 text-white text-xs px-2 py-1 rounded-full">
-              New Arrival
-            </span>
-          ) : hasTag(product.tags, "best sellers").isFound ? (
-            <span className="bg-blue-500 text-white text-xs px-2 py-1 rounded-full">
-              Best Seller
-            </span>
-          ) : (
-            ""
+    <div className="space-y-3">
+      <div className="group relative mx-3 aspect-square overflow-hidden rounded-3xl bg-sand md:mx-0">
+        <div ref={track} onScroll={onScroll} className="pw-scrollbar-none flex size-full snap-x snap-mandatory overflow-x-auto">
+          {productMedia.map((m, i) => (
+            <button
+              type="button"
+              key={m.imageUrl + i}
+              onClick={() => setViewer(true)}
+              aria-label={`Open photo ${i + 1} of ${productMedia.length}`}
+              className="relative size-full shrink-0 snap-center"
+            >
+              {m.type === "video" ? (
+                <video src={m.imageUrl} muted loop playsInline autoPlay={i === index} className="size-full object-cover" />
+              ) : (
+                <Image
+                  src={m.imageUrl}
+                  alt={i === 0 ? product.productName : ""}
+                  fill
+                  priority={i === 0}
+                  loading={i === 0 ? "eager" : "lazy"}
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className="object-cover"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+
+        {isNewArrival(product.createdAt) && (
+          <span className="pw-sticker pw-hop absolute left-3 top-3 z-10 !bg-white">New</span>
+        )}
+
+        <div className="absolute right-2 top-2 z-10 flex gap-1">
+          {product._id && (
+            <button
+              type="button"
+              onClick={() => toggleFavorite(product._id!)}
+              aria-pressed={fav}
+              aria-label={fav ? "Remove from wishlist" : "Save to wishlist"}
+              className="grid size-11 place-items-center rounded-full bg-white/85"
+            >
+              <Heart className={cn("size-5", fav ? "fill-coral stroke-coral" : "stroke-ink")} strokeWidth={1.8} />
+            </button>
           )}
+          <div className="grid size-11 place-items-center rounded-full bg-white/85">
+            <ShareButton url={shareUrl} />
+          </div>
         </div>
 
-        {/* Wishlist & Share */}
-        <div className="absolute top-4 right-4 flex gap-2 z-10">
-          <button
-            onClick={() => setIsWishlisted((s) => !s)}
-            className={`p-2 rounded-full transition ${
-              isWishlisted ? "bg-red-100 text-red-600" : "bg-white/80"
-            }`}
-          >
-            <Heart
-              className={`w-5 h-5 ${
-                isWishlisted ? "fill-current" : "text-gray-600"
-              }`}
-            />
-          </button>
-
-          <ShareButton
-            url={`${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/product/${product.slug}`}
-          />
-        </div>
-
-        {/* Asset View Clickable */}
-        <div
-          onClick={() => setIsViewerOpen(true)}
-          className="relative w-full h-full cursor-pointer"
-        >
-          {isVideo ? (
-            <video
-              src={currentAsset.imageUrl}
-              controls
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <Image
-              src={currentAsset.imageUrl}
-              alt={product.productName}
-              fill
-              className="object-cover"
-              sizes="(min-width: 768px) 50vw, 100vw"
-            />
-          )}
-        </div>
-
-        {/* Nav Controls */}
         {productMedia.length > 1 && (
           <>
+            <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5">
+              {productMedia.map((_, i) => (
+                <i key={i} className={cn("block h-1.5 rounded-[3px]", i === index ? "w-4 bg-white" : "w-1.5 bg-white/60")} />
+              ))}
+            </div>
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                prev();
-              }}
-              className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/50 hover:bg-white rounded-full opacity-0 group-hover:opacity-100"
+              type="button"
+              onClick={() => goTo(index - 1)}
+              aria-label="Previous photo"
+              className="absolute left-3 top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white/80 opacity-0 group-hover:opacity-100 lg:grid"
             >
-              <ChevronLeft />
+              <ChevronLeft className="size-5" />
             </button>
-
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                next();
-              }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/50 hover:bg-white rounded-full opacity-0 group-hover:opacity-100"
+              type="button"
+              onClick={() => goTo(index + 1)}
+              aria-label="Next photo"
+              className="absolute right-3 top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white/80 opacity-0 group-hover:opacity-100 lg:grid"
             >
-              <ChevronRight />
+              <ChevronRight className="size-5" />
             </button>
           </>
         )}
       </div>
 
-      {/* Thumbnails */}
       {productMedia.length > 1 && (
-        <div className="grid grid-cols-5 gap-2">
-          {productMedia.map((m, idx) => (
+        <div className="hidden grid-cols-6 gap-2 lg:grid">
+          {productMedia.map((m, i) => (
             <button
-              key={m.imageUrl}
-              onClick={() => setCurrentIndex(idx)}
-              className={`relative aspect-square rounded-lg overflow-hidden border-2 ${
-                idx === currentIndex
-                  ? "border-primary"
-                  : "border-transparent hover:border-muted-foreground"
-              }`}
+              type="button"
+              key={m.imageUrl + i}
+              onClick={() => goTo(i)}
+              aria-label={`Show photo ${i + 1}`}
+              className={cn(
+                "relative aspect-square overflow-hidden rounded-xl bg-sand ring-2 ring-offset-2 ring-offset-cream",
+                i === index ? "ring-coral" : "ring-transparent",
+              )}
             >
               {m.type === "video" ? (
-                <video
-                  src={m.imageUrl}
-                  className="w-full h-full object-cover"
-                  muted
-                />
+                <video src={m.imageUrl} muted className="size-full object-cover" />
               ) : (
-                <Image
-                  src={m.imageUrl}
-                  alt={product.productName}
-                  fill
-                  className="object-cover"
-                  sizes="20vw"
-                />
+                <Image src={m.imageUrl} alt="" fill sizes="96px" className="object-cover" />
               )}
             </button>
           ))}
         </div>
       )}
 
-      {/* ✅ Modal Image Viewer */}
-      {isViewerOpen && (
-        <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center">
-          <button
-            onClick={() => setIsViewerOpen(false)}
-            className="absolute top-4 right-4 text-white hover:text-gray-300 z-10"
-          >
-            <X className="w-8 h-8" />
+      {viewer && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90" role="dialog" aria-modal="true" data-sheet-open="">
+          <button type="button" onClick={() => setViewer(false)} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-11 place-items-center text-white">
+            <X className="size-7" />
           </button>
-
-          {/* Previous Button */}
           {productMedia.length > 1 && (
-            <button
-              onClick={prev}
-              className="absolute left-4 text-white hover:text-gray-300 z-10"
-            >
-              <ChevronLeft className="w-8 h-8" />
-            </button>
+            <>
+              <button type="button" onClick={() => goTo(index - 1, false)} aria-label="Previous photo" className="absolute left-2 z-10 grid size-11 place-items-center text-white">
+                <ChevronLeft className="size-8" />
+              </button>
+              <button type="button" onClick={() => goTo(index + 1, false)} aria-label="Next photo" className="absolute right-2 z-10 grid size-11 place-items-center text-white">
+                <ChevronRight className="size-8" />
+              </button>
+            </>
           )}
-
-          {/* Next Button */}
-          {productMedia.length > 1 && (
-            <button
-              onClick={next}
-              className="absolute right-4 text-white hover:text-gray-300 z-10"
-            >
-              <ChevronRight className="w-8 h-8" />
-            </button>
-          )}
-
-          <div className="max-w-4xl max-h-[80vh] w-full h-full flex items-center justify-center">
-            {isVideo ? (
-              <video
-                src={currentAsset.imageUrl}
-                controls
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="max-w-full max-h-[90vh] rounded-lg"
-              />
+          <div className="relative h-[80vh] w-full max-w-4xl">
+            {current.type === "video" ? (
+              <video src={current.imageUrl} controls autoPlay loop muted playsInline className="size-full object-contain" />
             ) : (
-              <div className="relative w-full h-full">
-                <Image
-                  src={currentAsset.imageUrl}
-                  alt={product.productName}
-                  fill
-                  className="object-contain rounded-lg"
-                  sizes="100vw"
-                />
-              </div>
+              <Image src={current.imageUrl} alt={product.productName} fill sizes="100vw" className="object-contain" />
             )}
           </div>
         </div>

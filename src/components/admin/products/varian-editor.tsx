@@ -1,7 +1,7 @@
 "use client";
 
 import type * as React from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   GripVertical,
   ImagePlus,
@@ -10,6 +10,23 @@ import {
   ChevronDown,
   Settings,
 } from "lucide-react";
+import {
+  DndContext,
+  DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -19,10 +36,13 @@ import ImageGalleryModal from "./image-gallery-modal";
 import Image from "next/image";
 import VariantPriceModal from "./variant-price-modal";
 import { compressImageIfNeeded } from "@/lib/helpers/image-compression";
+import { getAll } from "@/lib/apiService";
+import { CurrencyData } from "@/lib/types/currency";
 
 type VariantEditorProps = {
   value: VariantRowForm[];
   onChange: (rows: VariantRowForm[]) => void;
+  onDeleteVariants?: (ids: string[]) => void;
   variantTypes: VariantType[];
   onTypesChange: (types: VariantType[]) => void;
   className?: string;
@@ -30,6 +50,143 @@ type VariantEditorProps = {
 
 function makeId() {
   return Math.random().toString(36).slice(2, 9);
+}
+
+// Baris tabel hanya boleh digeser ke atas/bawah — tanpa ini baris ikut melayang
+// ke samping saat tabel di-scroll horizontal. Sama dengan modifier
+// restrictToVerticalAxis milik @dnd-kit, tapi paket modifiers-nya tidak
+// terpasang di project ini.
+function restrictToVerticalAxis({ transform }: { transform: any }) {
+  return { ...transform, x: 0 };
+}
+
+// Satu baris varian yang bisa di-drag. Listener drag sengaja hanya dipasang di
+// handle (ikon grip), supaya klik/ketik di input dalam baris tidak tertangkap
+// sebagai gesture drag.
+function SortableVariantRow({
+  id,
+  children,
+}: {
+  id: string;
+  children: (handleProps: {
+    ref: (node: HTMLElement | null) => void;
+    listeners: Record<string, any> | undefined;
+    attributes: Record<string, any>;
+  }) => React.ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  return (
+    <tr
+      ref={setNodeRef}
+      style={{
+        // Translate saja (bukan Transform) — Transform ikut membawa scale yang
+        // membuat baris tabel gepeng saat digeser.
+        transform: CSS.Translate.toString(transform),
+        transition,
+        opacity: isDragging ? 0.6 : 1,
+        position: isDragging ? "relative" : undefined,
+        zIndex: isDragging ? 1 : undefined,
+      }}
+      className="h-14 border-b align-middle bg-background"
+    >
+      {children({ ref: setActivatorNodeRef, listeners, attributes })}
+    </tr>
+  );
+}
+
+// Parse harga yang diketik admin. Mendukung pemisah ribuan + desimal ala locale
+// ID ("1.500.000,50"), US ("1,500,000.50"), maupun angka polos ("15000"). JS
+// hanya paham titik desimal, jadi kita normalisasi dulu sebelum Number().
+//
+// Aturan penentuan pemisah:
+// - Ada dua jenis pemisah  → yang muncul paling akhir = pemisah desimal,
+//   sisanya pemisah ribuan. Mis. "1.500.000,50" → 1500000.5.
+// - Satu jenis, muncul >1x → pasti ribuan. Mis. "1.000.000" → 1000000.
+// - Satu jenis, muncul 1x  → 3 digit di belakang (dan ada angka depan selain 0)
+//   dianggap ribuan ("150.000" → 150000); selain itu desimal ("5,6" → 5.6,
+//   "0.50" → 0.5).
+function parsePriceInput(raw: string | undefined): number {
+  if (raw === undefined || raw === null) return NaN;
+  let s = String(raw).trim().replace(/\s/g, "");
+  if (s === "") return NaN;
+
+  const hasComma = s.includes(",");
+  const hasDot = s.includes(".");
+
+  if (hasComma && hasDot) {
+    const decimalSep = s.lastIndexOf(",") > s.lastIndexOf(".") ? "," : ".";
+    const thousandSep = decimalSep === "," ? "." : ",";
+    s = s.split(thousandSep).join("").replace(decimalSep, ".");
+  } else if (hasComma || hasDot) {
+    const sep = hasComma ? "," : ".";
+    const parts = s.split(sep);
+    const isThousand =
+      parts.length > 2 ||
+      (parts[1]?.length === 3 && parts[0] !== "" && parts[0] !== "0");
+    s = isThousand ? parts.join("") : parts.join(".");
+  }
+
+  return Number(s);
+}
+
+// Jumlah desimal sebuah currency (IDR/JPY → 0, USD/SGD/HKD → 2). Dihitung via
+// Intl supaya aman di client — mirror currencyDecimals() di currency-helper.ts
+// yang tidak bisa diimport ke sini (file itu menarik model mongoose).
+function currencyDecimals(currency: string): number {
+  try {
+    const fmt = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: String(currency || "").toUpperCase(),
+    });
+    return fmt.resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+// Format string input harga secara live. Koma dipakai sebagai pemisah desimal,
+// dan jumlah desimal dibatasi sesuai currency (IDR tidak pakai desimal). Pemisah
+// ribuan (titik) HANYA ditambahkan bila `groupThousands` true — dipakai untuk
+// rupiah saja; currency lain tampil tanpa titik. Mis. IDR "1500000" →
+// "1.500.000", USD "1234,5" → "1234,5". Hasilnya tetap bisa diparse
+// oleh parsePriceInput().
+function formatPriceInput(
+  raw: string,
+  maxDecimals: number,
+  groupThousands: boolean,
+): string {
+  // Hanya digit & koma yang relevan; titik (pemisah ribuan lama) dibuang lalu
+  // dihitung ulang.
+  const cleaned = String(raw ?? "").replace(/[^\d,]/g, "");
+  if (cleaned === "") return "";
+
+  const commaIdx = cleaned.indexOf(",");
+  const intDigits = (
+    commaIdx === -1 ? cleaned : cleaned.slice(0, commaIdx)
+  ).replace(/,/g, "");
+  const decDigits =
+    commaIdx === -1 ? null : cleaned.slice(commaIdx + 1).replace(/,/g, "");
+
+  // buang leading zero berlebih ("007" → "7"), tapi sisakan satu "0"
+  const normalizedInt = intDigits.replace(/^0+(?=\d)/, "");
+  const groupedInt =
+    normalizedInt === "" || !groupThousands
+      ? normalizedInt
+      : normalizedInt.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+  // currency tanpa desimal (mis. IDR): abaikan koma
+  if (maxDecimals <= 0 || decDigits === null) return groupedInt;
+
+  return `${groupedInt},${decDigits.slice(0, maxDecimals)}`;
 }
 
 function buildNameFromAttrs(attrs: Record<string, string>, order: string[]) {
@@ -42,6 +199,7 @@ function buildNameFromAttrs(attrs: Record<string, string>, order: string[]) {
 export function VariantEditor({
   value,
   onChange,
+  onDeleteVariants,
   variantTypes,
   onTypesChange,
   className,
@@ -67,36 +225,86 @@ export function VariantEditor({
     variantTypes.map((t) => t.name.toLowerCase()),
   );
 
-  const [defaultStockPrice, setDefaultStockPrice] = useState({
+  // Harga bulk diinput manual per currency (bukan hasil konversi lagi), jadi
+  // simpan sebagai map { [currency]: "nilai string dari input" }.
+  const [defaultStockPrice, setDefaultStockPrice] = useState<{
+    stockDefault: number;
+    priceByCurrency: Record<string, string>;
+  }>({
     stockDefault: 0,
-    priceDefault: "",
+    priceByCurrency: {},
   });
 
-  const currencyList = [
-    {
-      currency: "IDR",
-      rate: 1,
-    },
-    {
-      currency: "USD",
-      rate: 16000,
-    },
-    {
-      currency: "SGD",
-      rate: 11000,
-    },
-    {
-      currency: "HKD",
-      rate: 2000,
-    },
-  ];
+  // Currency dikelola di Dashboard > Currencies, jangan di-hardcode di sini
+  const [currencyList, setCurrencyList] = useState<
+    { currency: string; rate: number }[]
+  >([]);
+  const [currencyError, setCurrencyError] = useState<string | null>(null);
+  const [loadingCurrencies, setLoadingCurrencies] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchCurrencies = async () => {
+      try {
+        setLoadingCurrencies(true);
+        setCurrencyError(null);
+
+        const response = await getAll<CurrencyData>("/api/admin/currencies");
+        if (cancelled) return;
+
+        const list = (response.data || []).map((item) => ({
+          currency: item.name,
+          rate: item.baseRupiah,
+        }));
+
+        // Rupiah adalah base currency dan harga default diinput dalam IDR, jadi
+        // IDR harus selalu ada walau barisnya tidak ada di database — sama
+        // seperti fallback BASE_CURRENCY di currency-helper.ts
+        if (!list.some((item) => item.currency === "IDR")) {
+          list.push({ currency: "IDR", rate: 1 });
+        }
+
+        list.sort((a, b) => {
+          if (a.currency === "IDR") return -1;
+          if (b.currency === "IDR") return 1;
+          return a.currency.localeCompare(b.currency);
+        });
+
+        setCurrencyList(list);
+      } catch (err: any) {
+        if (!cancelled) setCurrencyError(err.message);
+      } finally {
+        if (!cancelled) setLoadingCurrencies(false);
+      }
+    };
+
+    fetchCurrencies();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleApply = () => {
     const hasSelectedRows = value.some((row) => row.selected);
 
+    // Kumpulkan hanya currency yang benar-benar diisi (> 0). Input 0 / kosong
+    // berarti tidak diisi, jadi jangan menimpa harga yang sudah ada di form.
+    const priceEntries: Record<string, number> = {};
+    currencyList.forEach((el) => {
+      const num = parsePriceInput(
+        defaultStockPrice.priceByCurrency[el.currency],
+      );
+      if (Number.isFinite(num) && num > 0) {
+        priceEntries[el.currency] = num;
+      }
+    });
+    const hasPriceInput = Object.keys(priceEntries).length > 0;
+
     // Validate: at least one input must be filled
-    if (!defaultStockPrice.stockDefault && !defaultStockPrice.priceDefault) {
-      showErrorAlert(undefined, "Please input stock or price IDR");
+    if (!defaultStockPrice.stockDefault && !hasPriceInput) {
+      showErrorAlert(undefined, "Please input stock or price");
       return;
     }
 
@@ -121,20 +329,13 @@ export function VariantEditor({
         updateData.stock = defaultStockPrice.stockDefault;
       }
 
-      // Update price if provided
-      if (defaultStockPrice.priceDefault) {
-        let tempPrice: Record<string, number> = {};
-
-        currencyList.forEach((el) => {
-          if (el.currency === "IDR") {
-            tempPrice[el.currency] = Number(defaultStockPrice.priceDefault);
-          } else {
-            let price = Number(defaultStockPrice.priceDefault) / el.rate;
-            tempPrice[el.currency] = Number(price.toFixed(1));
-          }
-        });
-
-        updateData.price = tempPrice;
+      // Update price if provided — merge, jangan replace: currency yang tidak
+      // diisi tetap memakai harga yang sudah ada di row.
+      if (hasPriceInput) {
+        updateData.price = {
+          ...(item.price || {}),
+          ...priceEntries,
+        };
       }
 
       return {
@@ -147,7 +348,7 @@ export function VariantEditor({
 
     setDefaultStockPrice({
       stockDefault: 0,
-      priceDefault: "",
+      priceByCurrency: {},
     });
   };
 
@@ -157,6 +358,34 @@ export function VariantEditor({
 
   function updateRow(id: string, patch: Partial<VariantRowForm>) {
     onChange(value.map((r) => (r.codeRow === id ? { ...r, ...patch } : r)));
+  }
+
+  const dragSensors = useSensors(
+    // Butuh geser 5px dulu sebelum drag aktif, supaya klik biasa pada handle
+    // tidak langsung dianggap drag.
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = value.findIndex((r) => r.codeRow === active.id);
+    const newIndex = value.findIndex((r) => r.codeRow === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    // position dinomori ulang 1..N mengikuti urutan baru. Server juga menomori
+    // ulang saat simpan, tapi menjaga nilainya tetap benar di sini membuat
+    // state form (termasuk draft di localStorage) konsisten dengan yang tampil.
+    onChange(
+      arrayMove(value, oldIndex, newIndex).map((row, index) => ({
+        ...row,
+        position: index + 1,
+      })),
+    );
   }
 
   function removeType(name: string) {
@@ -285,6 +514,15 @@ export function VariantEditor({
 
     // wait for all Promise deletion to complete
     await Promise.all(deletionPromises);
+
+    // Report DB _id of deleted items so parent can soft-delete them
+    const deletedIds = itemsToDelete
+      .filter((item) => item._id)
+      .map((item) => item._id as string);
+
+    if (deletedIds.length > 0) {
+      onDeleteVariants?.(deletedIds);
+    }
 
     // update state: Delete rows that have 'selected: true'
     const remainingItems = value.filter((v) => !v.selected);
@@ -619,201 +857,264 @@ export function VariantEditor({
           </Button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="space-y-2">
+        <div className="flex items-end gap-2 flex-wrap">
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Stock</label>
             <Input
               placeholder="Enter stock"
               className="border-gray-300 w-30"
               value={defaultStockPrice.stockDefault}
               onChange={(e) =>
-                setDefaultStockPrice({
-                  ...defaultStockPrice,
+                setDefaultStockPrice((prev) => ({
+                  ...prev,
                   stockDefault: Number(e.target.value),
-                })
+                }))
               }
             />
           </div>
-          <div className="space-y-2">
-            <Input
-              placeholder="Enter IDR price"
-              className="border-gray-300 w-40"
-              value={defaultStockPrice.priceDefault}
-              onChange={(e) =>
-                setDefaultStockPrice({
-                  ...defaultStockPrice,
-                  priceDefault: e.target.value,
-                })
-              }
-            />
-          </div>
+
+          {/* Satu input harga per currency dari collection currencies */}
+          {currencyList.map((el) => (
+            <div key={el.currency} className="space-y-1">
+              <label className="text-xs text-muted-foreground">
+                {el.currency}
+              </label>
+              <Input
+                inputMode="decimal"
+                placeholder={`Enter ${el.currency} price`}
+                className="border-gray-300 w-40"
+                value={defaultStockPrice.priceByCurrency[el.currency] ?? ""}
+                onChange={(e) =>
+                  setDefaultStockPrice((prev) => ({
+                    ...prev,
+                    priceByCurrency: {
+                      ...prev.priceByCurrency,
+                      [el.currency]: formatPriceInput(
+                        e.target.value,
+                        currencyDecimals(el.currency),
+                        el.currency === "IDR",
+                      ),
+                    },
+                  }))
+                }
+              />
+            </div>
+          ))}
+
           <Button
             type="button"
             className="cursor-pointer"
-            disabled={value.length === 0}
+            disabled={value.length === 0 || loadingCurrencies}
             size="sm"
             onClick={handleApply}
           >
-            Apply
+            {loadingCurrencies ? "Loading..." : "Apply"}
           </Button>
+
+          {currencyError && (
+            <span className="text-sm text-destructive">
+              Failed to load currencies: {currencyError}
+            </span>
+          )}
         </div>
 
         <div className="w-full mb-2">
           <div className="min-w-max">
-            <table className="w-full text-sm border">
-              <thead>
-                <tr className="h-12 border-b">
-                  <th className="w-10 px-4 text-left">
-                    <input
-                      type="checkbox"
-                      aria-label="select all"
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        onChange(
-                          value.map((v) => ({ ...v, selected: checked })),
-                        );
-                      }}
-                    />
-                  </th>
-                  <th className="w-8 px-2"></th>
-                  <th className="w-24 px-2 text-left">Image</th>
-                  <th className="w-64 px-2 text-left">SKU Code</th>
-                  {typeNames.map((n) => (
-                    <th key={`head-${n}`} className="w-48 px-2 text-left">
-                      {n}
-                    </th>
-                  ))}
-                  <th className="w-56 px-2 text-left">Variation Name</th>
-                  <th className="w-40 px-2 text-left">Stock</th>
-                  <th className="w-40 px-2 text-left">Price</th>
-                </tr>
-              </thead>
-              <tbody>
-                {value.map((row) => (
-                  <tr key={row.codeRow} className="h-14 border-b align-middle">
-                    <td className="px-4">
+            <DndContext
+              sensors={dragSensors}
+              collisionDetection={closestCenter}
+              modifiers={[restrictToVerticalAxis]}
+              onDragEnd={handleDragEnd}
+            >
+              <table className="w-full text-sm border">
+                <thead>
+                  <tr className="h-12 border-b">
+                    <th className="w-10 px-4 text-left">
                       <input
                         type="checkbox"
-                        checked={!!row.selected}
-                        onChange={(e) =>
-                          updateRow(row.codeRow, { selected: e.target.checked })
-                        }
-                        aria-label="Pilih baris"
+                        aria-label="select all"
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          onChange(
+                            value.map((v) => ({ ...v, selected: checked })),
+                          );
+                        }}
                       />
-                    </td>
-                    <td className="px-2 text-muted-foreground">
-                      <GripVertical className="h-4 w-4" />
-                    </td>
-                    <td className="px-2">
-                      <div className="flex items-center gap-2">
-                        {row.image?.imageUrl ? (
-                          <Image
-                            src={
-                              row.image.imageUrl ||
-                              "/placeholder.svg?height=32&width=32&query=variant-image"
-                            }
-                            alt="Gambar variasi"
-                            width={32}
-                            height={32}
-                            className="rounded object-cover cursor-pointer"
-                            onClick={() => handleFilePick(row.codeRow)}
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleFilePick(row.codeRow)}
-                            className="flex h-8 w-8 items-center justify-center rounded border cursor-pointer"
-                            aria-label="Tambah gambar"
-                          >
-                            <ImagePlus className="h-4 w-4" />
-                          </button>
-                        )}
-                        <input
-                          ref={(el) => {
-                            fileInputs.current[row.codeRow] = el;
-                          }}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleFileChange(e, row.codeRow)}
-                        />
-                      </div>
-                    </td>
-                    <td className="px-2">
-                      <Input
-                        value={row.sku}
-                        onChange={(e) =>
-                          updateRow(row.codeRow, { sku: e.target.value })
-                        }
-                        className="border-gray-300"
-                        placeholder="MonaPeach:L"
-                      />
-                    </td>
-                    {typeNames.map((tName) => (
-                      <td key={`${row.codeRow}-${tName}`} className="px-2">
-                        <Input
-                          className="border-gray-300"
-                          value={row.attrs?.[tName] || ""}
-                          onChange={(e) => {
-                            const attrs = {
-                              ...(row.attrs || {}),
-                              [tName]: e.target.value,
-                            };
-                            const name = buildNameFromAttrs(attrs, typeNames);
-                            updateRow(row.codeRow, { attrs, name });
-                          }}
-                          placeholder={tName}
-                        />
-                      </td>
+                    </th>
+                    <th className="w-8 px-2"></th>
+                    <th className="w-24 px-2 text-left">Image</th>
+                    <th className="w-64 px-2 text-left">SKU Code</th>
+                    {typeNames.map((n) => (
+                      <th key={`head-${n}`} className="w-48 px-2 text-left">
+                        {n}
+                      </th>
                     ))}
-                    <td className="px-2">
-                      <Input
-                        className="border-gray-300"
-                        value={row.name}
-                        onChange={(e) =>
-                          updateRow(row.codeRow, { name: e.target.value })
-                        }
-                        placeholder="Peach-L"
-                      />
-                    </td>
-                    <td className="px-2">
-                      <Input
-                        className="border-gray-300"
-                        type="number"
-                        value={row.stock || 0}
-                        onChange={(e) =>
-                          updateRow(row.codeRow, {
-                            stock: Number(e.target.value),
-                          })
-                        }
-                        placeholder="0"
-                      />
-                    </td>
-                    <td className="px-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenPriceModal(row)}
-                        className="cursor-pointer w-full"
+                    <th className="w-56 px-2 text-left">Variation Name</th>
+                    <th className="w-40 px-2 text-left">Stock</th>
+                    <th className="w-40 px-2 text-left">Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <SortableContext
+                    items={value.map((row) => row.codeRow)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {value.map((row) => (
+                      <SortableVariantRow key={row.codeRow} id={row.codeRow}>
+                        {(handle) => (
+                          <>
+                            <td className="px-4">
+                              <input
+                                type="checkbox"
+                                checked={!!row.selected}
+                                onChange={(e) =>
+                                  updateRow(row.codeRow, {
+                                    selected: e.target.checked,
+                                  })
+                                }
+                                aria-label="Pilih baris"
+                              />
+                            </td>
+                            <td className="px-2 text-muted-foreground">
+                              <button
+                                type="button"
+                                ref={handle.ref}
+                                {...handle.attributes}
+                                {...handle.listeners}
+                                className="cursor-grab touch-none active:cursor-grabbing"
+                                aria-label={`Ubah urutan baris ${row.name || row.sku || ""}`}
+                                title="Geser untuk mengubah urutan"
+                              >
+                                <GripVertical className="h-4 w-4" />
+                              </button>
+                            </td>
+                            <td className="px-2">
+                              <div className="flex items-center gap-2">
+                                {row.image?.imageUrl ? (
+                                  <Image
+                                    src={
+                                      row.image.imageUrl ||
+                                      "/placeholder.svg?height=32&width=32&query=variant-image"
+                                    }
+                                    alt="Gambar variasi"
+                                    width={32}
+                                    height={32}
+                                    className="rounded object-cover cursor-pointer"
+                                    onClick={() => handleFilePick(row.codeRow)}
+                                  />
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleFilePick(row.codeRow)}
+                                    className="flex h-8 w-8 items-center justify-center rounded border cursor-pointer"
+                                    aria-label="Tambah gambar"
+                                  >
+                                    <ImagePlus className="h-4 w-4" />
+                                  </button>
+                                )}
+                                <input
+                                  ref={(el) => {
+                                    fileInputs.current[row.codeRow] = el;
+                                  }}
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) =>
+                                    handleFileChange(e, row.codeRow)
+                                  }
+                                />
+                              </div>
+                            </td>
+                            <td className="px-2">
+                              <Input
+                                value={row.sku}
+                                onChange={(e) =>
+                                  updateRow(row.codeRow, {
+                                    sku: e.target.value,
+                                  })
+                                }
+                                className="border-gray-300"
+                                placeholder="MonaPeach:L"
+                              />
+                            </td>
+                            {typeNames.map((tName) => (
+                              <td
+                                key={`${row.codeRow}-${tName}`}
+                                className="px-2"
+                              >
+                                <Input
+                                  className="border-gray-300"
+                                  value={row.attrs?.[tName] || ""}
+                                  onChange={(e) => {
+                                    const attrs = {
+                                      ...(row.attrs || {}),
+                                      [tName]: e.target.value,
+                                    };
+                                    const name = buildNameFromAttrs(
+                                      attrs,
+                                      typeNames,
+                                    );
+                                    updateRow(row.codeRow, { attrs, name });
+                                  }}
+                                  placeholder={tName}
+                                />
+                              </td>
+                            ))}
+                            <td className="px-2">
+                              <Input
+                                className="border-gray-300"
+                                value={row.name}
+                                onChange={(e) =>
+                                  updateRow(row.codeRow, {
+                                    name: e.target.value,
+                                  })
+                                }
+                                placeholder="Peach-L"
+                              />
+                            </td>
+                            <td className="px-2">
+                              <Input
+                                className="border-gray-300"
+                                type="number"
+                                value={row.stock || 0}
+                                onChange={(e) =>
+                                  updateRow(row.codeRow, {
+                                    stock: Number(e.target.value),
+                                  })
+                                }
+                                placeholder="0"
+                              />
+                            </td>
+                            <td className="px-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleOpenPriceModal(row)}
+                                className="cursor-pointer w-full"
+                              >
+                                <Settings className="h-4 w-4 mr-2" />
+                                Set Prices
+                              </Button>
+                            </td>
+                          </>
+                        )}
+                      </SortableVariantRow>
+                    ))}
+                  </SortableContext>
+                  {value.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={7 + typeNames.length}
+                        className="px-4 py-8 text-center text-muted-foreground"
                       >
-                        <Settings className="h-4 w-4 mr-2" />
-                        Set Prices
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-                {value.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={7 + typeNames.length}
-                      className="px-4 py-8 text-center text-muted-foreground"
-                    >
-                      There are no variations yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                        There are no variations yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </DndContext>
           </div>
         </div>
       </div>

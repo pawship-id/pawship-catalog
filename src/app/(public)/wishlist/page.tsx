@@ -1,114 +1,91 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { useFavorites } from "@/context/FavoritesContext";
-import ProductCard from "@/components/product-card";
+import ProductCard, { SkeletonCard } from "@/components/product-card";
 import { ProductData } from "@/lib/types/product";
-import { Heart } from "lucide-react";
-import LoadingPage from "@/components/loading";
+import { getById } from "@/lib/apiService";
 
-interface FavoriteData {
-  _id: string;
-  userId: string;
-  productId: ProductData;
-  createdAt: string;
-}
-
+/**
+ * Wishlist (UI-001): open for guests (saved in the browser) and for
+ * signed-in shoppers (saved to the account). Never redirects.
+ */
 export default function WishlistPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-  const { refreshFavorites } = useFavorites();
-  const [favorites, setFavorites] = useState<FavoriteData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { status } = useSession();
+  const { favorites, isGuest } = useFavorites();
+  const [products, setProducts] = useState<ProductData[] | null>(null);
+  const idsKey = [...favorites].sort().join(",");
 
   useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/login");
-      return;
-    }
-
-    if (status === "authenticated") {
-      fetchFavorites();
-    }
-  }, [status, router]);
-
-  const fetchFavorites = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch("/api/favorites");
-      const data = await response.json();
-
-      if (data.success) {
-        setFavorites(data.data);
-        refreshFavorites();
+    if (status === "loading") return;
+    let alive = true;
+    (async () => {
+      try {
+        if (!isGuest) {
+          const res = await fetch("/api/favorites");
+          const data = await res.json();
+          if (alive) setProducts(data.success ? data.data.map((f: any) => f.productId).filter(Boolean) : []);
+        } else {
+          const ids = idsKey ? idsKey.split(",") : [];
+          const list = await Promise.all(
+            ids.map((id) =>
+              getById<ProductData>("/api/public/products", id)
+                .then((r) => r.data)
+                .catch(() => null),
+            ),
+          );
+          if (alive) setProducts(list.filter(Boolean) as ProductData[]);
+        }
+      } catch {
+        if (alive) setProducts([]);
       }
-    } catch (error) {
-      console.error("Error fetching favorites:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [status, isGuest, idsKey]);
 
-  if (status === "loading" || loading) {
-    return <LoadingPage />;
-  }
+  const visible = (products || []).filter((p) => favorites.has(p._id));
 
   return (
-    <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50">
-      <main className="container mx-auto px-4 py-10">
-        {/* Page Header */}
-        <div className="mb-8 space-y-2">
-          <h1 className="text-xl md:text-2xl lg:text-3xl font-bold text-foreground">
-            Wishlist Product
-          </h1>
-          <p className="text-medium lg:text-lg text-muted-foreground">
-            Your personal list of premium pet products you love.
-          </p>
+    <div className="mx-auto max-w-[1200px] px-4 pb-24 pt-2 lg:px-8 lg:pt-6">
+      <div className="mb-4 flex items-baseline gap-2">
+        <h1 className="font-display text-2xl font-extrabold text-ink lg:text-[32px]">Wishlist</h1>
+        {products && <span className="text-sm font-semibold text-ink-3">{visible.length}</span>}
+      </div>
+
+      {isGuest && visible.length > 0 && (
+        <p className="mb-4 text-[13px] text-ink-2">
+          Saved on this device.{" "}
+          <Link href="/login?callbackUrl=/wishlist" className="font-semibold text-coral-dark">
+            Sign in
+          </Link>{" "}
+          to keep it on every device.
+        </p>
+      )}
+
+      {!products ? (
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
         </div>
-
-        {/* Product Count */}
-        {favorites.length > 0 && (
-          <div className="bg-white px-4 py-2 mb-6 rounded-lg border border-gray-200 w-fit">
-            <span className="text-sm text-gray-600">
-              You have{" "}
-              <span className="font-semibold text-gray-800">
-                {favorites.length}
-              </span>{" "}
-              product{favorites.length !== 1 ? "s" : ""} in your wishlist
-            </span>
-          </div>
-        )}
-
-        {/* Product Grid or Empty State */}
-        {favorites.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-lg border border-gray-200">
-            <Heart className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-            <h2 className="text-xl font-semibold text-gray-600 mb-2">
-              Your wishlist is empty
-            </h2>
-            <p className="text-gray-500 mb-6">
-              Start adding products to your wishlist by clicking the heart icon
-            </p>
-            <button
-              onClick={() => router.push("/catalog")}
-              className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary/90 transition-colors font-medium"
-            >
-              Browse Products
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-            {favorites.map((favorite) => (
-              <ProductCard
-                key={favorite._id}
-                product={favorite.productId}
-                onFavoriteToggle={fetchFavorites}
-              />
-            ))}
-          </div>
-        )}
-      </main>
+      ) : visible.length === 0 ? (
+        <div className="rounded-3xl bg-white px-6 py-14 text-center">
+          <h2 className="font-display text-xl font-extrabold text-ink">Nothing saved yet</h2>
+          <p className="mt-1 text-sm text-ink-2">Tap the heart on any product to keep it here.</p>
+          <Link href="/catalog" className="mt-5 inline-flex h-12 items-center rounded-full bg-coral px-6 text-[15px] font-bold text-white">
+            Browse products
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5 xl:grid-cols-5">
+          {visible.map((p) => (
+            <ProductCard key={p._id} product={p} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

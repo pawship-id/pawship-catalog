@@ -1,7 +1,18 @@
-import { calculateRevenueInIDR } from "@/lib/helpers/currency-helper";
+import {
+  resolveBaseRupiah,
+  calculateOrderRevenue,
+  normalizeOrderMoney,
+} from "@/lib/helpers/currency-helper";
+import { OrderForm } from "@/lib/types/order";
 import Order from "@/lib/models/Order";
 import ProductVariant from "@/lib/models/ProductVariant";
 import dbConnect from "@/lib/mongodb";
+import {
+  clearOrderPromotionUsages,
+  recordOrderPromotionUsages,
+  resolveAppliedPromotions,
+} from "@/lib/helpers/promotion-service";
+import type { EvaluationCart } from "@/lib/types/promotion";
 import { NextRequest, NextResponse } from "next/server";
 
 interface Context {
@@ -46,7 +57,7 @@ export async function PUT(req: NextRequest, { params }: Context) {
   await dbConnect();
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body: OrderForm = await req.json();
 
     // Get original order to compare quantities
     const originalOrder = await Order.findById(id);
@@ -55,6 +66,27 @@ export async function PUT(req: NextRequest, { params }: Context) {
         { success: false, message: "Order not found" },
         { status: 404 }
       );
+    }
+
+    // The street-level address fields are optional on the schema so that pickup
+    // orders can exist without them, which means an edit could otherwise blank
+    // out the address of an order that still has to be delivered.
+    if (!originalOrder.isPickup) {
+      const missingAddress = (
+        ["city", "district", "zipCode", "address"] as const
+      ).filter((field) => !(body.shippingAddress?.[field] ?? "").trim());
+
+      if (missingAddress.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `A delivery order requires a complete address. Missing: ${missingAddress.join(
+              ", "
+            )}`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // Calculate stock updates needed
@@ -130,12 +162,102 @@ export async function PUT(req: NextRequest, { params }: Context) {
       }
     }
 
-    // Calculate revenue
-    const revenue = calculateRevenueInIDR(
-      body.totalAmount,
-      body.shippingCost - body.discountShipping,
-      body.currency
+    // Round monetary fields to the currency's precision so what is stored is
+    // exactly what the UI displays (no 3.8949999 / 1450.8000000000002)
+    const { orderDetails, totalAmount } = normalizeOrderMoney(
+      body.orderDetails,
+      originalOrder.currency
     );
+
+    // Keep the rate this order was placed with. Orders created before the
+    // snapshot existed fall back to the current rate and get backfilled here.
+    const baseRupiah = await resolveBaseRupiah(
+      originalOrder.currency,
+      originalOrder.baseRupiah
+    );
+
+    // Re-evaluate promotions server-side from the submitted CODES only — never
+    // trust the client's discount numbers. Two edit-specific adjustments so the
+    // engine sees the world *without this order*: (1) clear this order's own
+    // usage rows first, so a limited-quota promo it already consumed isn't
+    // counted against itself; (2) exclude this order from the customer's order
+    // count, so first-purchase/new-customer rules still hold.
+    const originalApplied = (originalOrder.appliedPromotions ??
+      []) as OrderForm["appliedPromotions"];
+    await clearOrderPromotionUsages(id);
+
+    const orderCountExcludingSelf = await Order.countDocuments({
+      userId: originalOrder.userId,
+      _id: { $ne: id },
+    });
+
+    const evaluationCart: EvaluationCart = {
+      items: orderDetails.map((i: any) => ({
+        productId: i.productId,
+        variantId: i.variantId,
+        categoryId: i.categoryId,
+        quantity: i.quantity,
+        unitPrice:
+          (i.discountedPrice?.[originalOrder.currency] ??
+            i.originalPrice?.[originalOrder.currency]) || 0,
+        subTotal: i.subTotal,
+      })),
+      subtotal: totalAmount,
+      shippingCost: body.shippingCost || 0,
+    };
+    const {
+      appliedPromotions,
+      promotionDiscount,
+      invalid,
+    } = await resolveAppliedPromotions({
+      // See the public route: automatic promotions are rediscovered server-side.
+      codes: ((body as any).appliedPromotions ?? [])
+        .filter((p: any) => p?.trigger !== "AUTOMATIC")
+        .map((p: any) => p.code),
+      cart: evaluationCart,
+      customer: {
+        userId: originalOrder.userId,
+        type: originalOrder.orderType === "B2B" ? "RESELLER" : "RETAIL",
+        orderCount: orderCountExcludingSelf,
+      },
+      currency: originalOrder.currency,
+      // Re-evaluate on the channel the order was PLACED on, not on the channel
+      // the admin happens to be editing from. Otherwise editing a web order
+      // would reject its web-only promotion. Orders saved before `channel`
+      // existed are `undefined`, which evaluates without any channel filter.
+      channel: originalOrder.channel,
+    });
+    if (invalid.length > 0) {
+      // Restore the order's original usage rows before bailing out.
+      await recordOrderPromotionUsages({
+        _id: originalOrder._id,
+        userId: originalOrder.userId,
+        invoiceNumber: originalOrder.invoiceNumber,
+        currency: originalOrder.currency,
+        appliedPromotions: originalApplied,
+      });
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Promotion no longer valid: ${invalid
+            .map((i) => `${i.code} (${i.reason})`)
+            .join(", ")}`,
+          invalidCodes: invalid,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Calculate revenue from the normalized amounts
+    const { grossRevenue, netRevenue } = calculateOrderRevenue({
+      orderDetails,
+      currency: originalOrder.currency,
+      totalAmount,
+      shippingCost: body.shippingCost,
+      discountShipping: body.discountShipping,
+      baseRupiah,
+      promotionDiscount,
+    });
 
     // Update order
     const updatedOrder = await Order.findByIdAndUpdate(
@@ -145,9 +267,13 @@ export async function PUT(req: NextRequest, { params }: Context) {
         shippingCost: body.shippingCost,
         discountShipping: body.discountShipping,
         shippingAddress: body.shippingAddress,
-        orderDetails: body.orderDetails,
-        totalAmount: body.totalAmount,
-        revenue,
+        orderDetails,
+        totalAmount,
+        baseRupiah,
+        grossRevenue,
+        netRevenue,
+        promotionDiscount, // server-recomputed
+        appliedPromotions, // server-recomputed
       },
       { new: true, runValidators: true }
     );
@@ -158,6 +284,9 @@ export async function PUT(req: NextRequest, { params }: Context) {
         { status: 404 }
       );
     }
+
+    // Usage for this order was cleared above; record the fresh set.
+    await recordOrderPromotionUsages(updatedOrder);
 
     return NextResponse.json(
       {

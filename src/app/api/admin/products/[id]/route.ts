@@ -249,20 +249,40 @@ export async function PUT(req: NextRequest, { params }: Context) {
     );
     const updateVariantImages = formData.get("updateVariantImages") as string;
 
-    // Delete marked variants
+    // Soft delete marked variants and prefix their SKU
     if (deleteVariantIds.length > 0) {
-      await ProductVariant.deleteMany({ _id: { $in: deleteVariantIds } });
+      for (const variantId of deleteVariantIds) {
+        const v = await ProductVariant.findById(variantId);
+        if (v) {
+          await ProductVariant.findByIdAndUpdate(variantId, {
+            deleted: true,
+            deletedAt: new Date(),
+            sku: `deleted-${variantId}-${v.sku}`,
+          });
+        }
+      }
     }
 
-    // Update or create variants
-    for (const variant of variantRows) {
+    // Update or create variants.
+    // position selalu diturunkan dari urutan baris di form (bukan dari nilai
+    // yang dikirim client) supaya urutan yang tersimpan persis sama dengan
+    // urutan baris yang dilihat admin saat menyimpan.
+    for (const [index, variant] of variantRows.entries()) {
+      const position = index + 1;
+
       if (variant._id) {
         // Update existing variant
         const updateData: any = {
+          position,
           name: variant.name,
           sku: variant.sku,
           price: variant.price,
-          stock: variant.stock,
+          stock:
+            variant.stock === undefined ||
+            variant.stock === null ||
+            isNaN(Number(variant.stock))
+              ? 0
+              : Number(variant.stock),
           discountedPrice: variant.discountedPrice,
           attrs: variant.attrs,
         };
@@ -314,6 +334,14 @@ export async function PUT(req: NextRequest, { params }: Context) {
         // Create new variant
         await ProductVariant.create({
           ...variant,
+          position,
+          stock:
+            variant.stock === undefined ||
+            variant.stock === null ||
+            variant.stock === "" ||
+            isNaN(Number(variant.stock))
+              ? 0
+              : Number(variant.stock),
           productId: id,
         });
       }
@@ -403,6 +431,19 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     // Soft delete using mongoose-delete plugin
     // @ts-ignore
     await product.delete();
+
+    // Cascade soft delete to all active variants and prefix their SKU
+    const activeVariants = await ProductVariant.find({
+      productId: id,
+      deleted: { $ne: true },
+    });
+    for (const variant of activeVariants) {
+      await ProductVariant.findByIdAndUpdate(variant._id, {
+        deleted: true,
+        deletedAt: new Date(),
+        sku: `deleted-${variant._id}-${variant.sku}`,
+      });
+    }
 
     // Note: We don't delete images from Cloudinary on soft delete
     // Images remain in Cloudinary for potential restore

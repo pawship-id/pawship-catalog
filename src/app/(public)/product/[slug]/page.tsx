@@ -1,489 +1,526 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { ChevronRight, Download, Minus, Plus } from "lucide-react";
 import ErrorPublicPage from "@/components/error-public-page";
-import LoadingPage from "@/components/loading";
 import PricingDisplay from "@/components/product/product-pricing";
-import ProductTabs from "@/components/product/product-tabs";
 import RelatedProduct from "@/components/product/related-product";
-import VariantSelector from "@/components/product/variant-selector";
 import { ProductGallery } from "@/components/product/product-galery";
-import { Separator } from "@/components/ui/separator";
+import BottomSheet from "@/components/site/bottom-sheet";
+import SizeGuide from "@/components/site/size-guide";
 import { getById } from "@/lib/apiService";
 import { ProductData, VariantRow } from "@/lib/types/product";
-import { Download, ShoppingCart } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
 import { enrichProduct } from "@/lib/helpers/product";
 import { useCurrency } from "@/context/CurrencyContext";
-import { useSession } from "next-auth/react";
-import { showErrorAlert, showSuccessAlert } from "@/lib/helpers/sweetalert2";
-import * as XLSX from "xlsx";
+import { useCartUI } from "@/context/CartUIContext";
 import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { getQuantityInCart, readLines, writeLines } from "@/lib/helpers/cart-storage";
+import { shelfForCategory, shelfHref, sortSizes } from "@/lib/etalase";
+import { extractFacts, isCoupleProduct, titleCase, waLink } from "@/lib/helpers/storefront";
+import { cn } from "@/lib/utils";
 
+type Selected = {
+  selectedVariantTypes: Record<string, string>;
+  selectedVariantDetail: VariantRow;
+};
+
+const isSizeAttr = (name: string) => /size|ukuran/i.test(name);
+
+/**
+ * Product page (UI-001, UI-008, UI-011).
+ * Phone/tablet: sticky buy bar at the bottom. Desktop: gallery left, buy box
+ * right, sticky while the description scrolls. Guests can add to cart.
+ */
 export default function ProductDetailPage() {
   const params = useParams();
   const slug = params.slug as string;
-
   const router = useRouter();
 
   const { currency, userCountry, format } = useCurrency();
   const { data: session } = useSession();
-
-  const [selectedVariant, setSelectedVariant] = useState<{
-    selectedVariantTypes: Record<string, string>;
-    selectedVariantDetail: VariantRow;
-  }>();
+  const { notifyAdded } = useCartUI();
 
   const [product, setProduct] = useState<ProductData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [quantity, setQuantity] = useState(product?.moq || 1);
-  const [disabledAddToCart, setDisabledAddToCart] = useState(true);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [quantity, setQuantity] = useState(1);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const galleryRef = useRef<HTMLDivElement>(null);
 
-  const fetchProduct = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await getById<ProductData>("/api/public/products", slug);
-
-      if (response.data) {
-        setProduct(response.data);
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await getById<ProductData>("/api/public/products", slug);
+        if (response.data) setProduct(response.data);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
       }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+    })();
+  }, [slug]);
+
+  const variants = useMemo(() => product?.productVariantsData || [], [product]);
+  const enriched = useMemo(() => (product ? enrichProduct(product, currency) : null), [product, currency]);
+  const attributes: Record<string, string[]> = useMemo(() => {
+    const raw = enriched?.attributes || {};
+    return Object.fromEntries(
+      Object.entries(raw).map(([k, v]) => [k, isSizeAttr(k) ? sortSizes(v as string[]).map((s) => (v as string[]).find((o) => o.toUpperCase() === s) || s) : (v as string[])]),
+    );
+  }, [enriched]);
+  const attrNames = Object.keys(attributes);
+  const sizeAttr = attrNames.find(isSizeAttr);
+  const preOrder = product?.preOrder?.enabled;
+
+  const isAvailable = (attr: string, value: string) =>
+    variants.some(
+      (v) =>
+        v.attrs[attr] === value &&
+        Object.entries(picked).every(([a, val]) => a === attr || !val || v.attrs[a] === val) &&
+        (v.stock > 0 || preOrder),
+    );
+
+  const variant: VariantRow | null = useMemo(() => {
+    if (!attrNames.length) return variants[0] || null;
+    if (attrNames.some((a) => !picked[a])) return null;
+    return variants.find((v) => attrNames.every((a) => v.attrs[a] === picked[a])) || null;
+  }, [variants, picked, attrNames]);
+
+  const selected: Selected | undefined = variant ? { selectedVariantTypes: picked, selectedVariantDetail: variant } : undefined;
+
+  const pick = (attr: string, value: string) => {
+    setNotice(null);
+    setQuantity(1);
+    setPicked((prev) => {
+      const next = { ...prev };
+      if (prev[attr] === value) delete next[attr];
+      else next[attr] = value;
+      return next;
+    });
   };
 
-  useEffect(() => {
-    fetchProduct();
-  }, []);
+  if (loading) return <ProductSkeleton />;
+  if (error) return <ErrorPublicPage errorMessage={error} />;
+  if (!product || !enriched) return <ErrorPublicPage errorMessage="Page Not Found" />;
 
-  useEffect(() => {
-    let isDisabled = true;
+  const isReseller = session?.user.role === "reseller";
+  const name = titleCase(product.productName);
+  const shelf = shelfForCategory(product.categoryDetail?.name);
+  const categoryLabel = shelf?.name || titleCase(product.categoryDetail?.name);
+  const unitPrice: number = variant ? variant.price?.[currency] || 0 : enriched.minPrice;
+  const showFrom = !variant && enriched.maxPrice > enriched.minPrice;
+  const facts = extractFacts(product.productDescription);
+  const media = [...(product.productMedia || []), ...(enriched.variantImages || [])].filter(
+    (img): img is { imageUrl: string; imagePublicId: string; type: string } => !!img.imageUrl && !!img.imagePublicId && !!img.type,
+  );
+  const firstImage = media.find((m) => m.type === "image")?.imageUrl;
 
-    if (selectedVariant && product) {
-      const selectedTypeCount = Object.keys(
-        selectedVariant.selectedVariantTypes
-      ).length;
-      const selectedVariantCount = Object.keys(
-        selectedVariant.selectedVariantDetail.attrs
-      ).length;
+  const missing = attrNames.find((a) => !picked[a]);
+  const outOfStock = !!variant && !preOrder && quantity > variant.stock;
+  const disabled = !variant || outOfStock;
+  const ctaLabel = missing ? `Pick a ${missing.toLowerCase()}` : outOfStock ? "Out of stock" : "Add to cart";
+  const chosenLine = attrNames.map((a) => picked[a] && `${a === sizeAttr ? "Size " : ""}${picked[a]}`).filter(Boolean).join(" · ");
 
-      isDisabled = selectedTypeCount !== selectedVariantCount;
+  const stockLine = () => {
+    if (variant && variant.stock > 0 && quantity <= variant.stock)
+      return { dot: "bg-mint shadow-[0_0_0_3px_#E2F5EA]", text: variant.stock <= 5 ? `Only ${variant.stock} left` : "In stock · ships in 1–3 days" };
+    if (preOrder) return { dot: "bg-butter shadow-[0_0_0_3px_#FFF1CC]", text: `Pre-order · ships in ${product.preOrder.leadTime} weeks` };
+    if (variant) return { dot: "bg-coral shadow-[0_0_0_3px_#FCE9E4]", text: "Out of stock" };
+    return enriched.totalStock > 0
+      ? { dot: "bg-mint shadow-[0_0_0_3px_#E2F5EA]", text: "In stock · ships in 1–3 days" }
+      : { dot: "bg-coral shadow-[0_0_0_3px_#FCE9E4]", text: "Out of stock" };
+  };
+  const stock = stockLine();
 
-      if (
-        !product.preOrder.enabled &&
-        quantity > selectedVariant.selectedVariantDetail.stock
-      ) {
-        // if product no PO and quantity > stock
-        isDisabled = true;
-      }
-
-      // if (quantity < product.moq) {
-      //   isDisabled = true;
-      // }
+  /** Stock gate shared by both CTAs. No login needed (UI-001). */
+  const resolvePurchasable = (): VariantRow | null => {
+    if (!variant) {
+      setNotice(missing ? `Pick a ${missing.toLowerCase()} first.` : null);
+      return null;
     }
-
-    setDisabledAddToCart(isDisabled);
-  }, [selectedVariant, quantity]);
-
-  if (loading) {
-    return <LoadingPage />;
-  }
-
-  if (error) {
-    return <ErrorPublicPage errorMessage={error} />;
-  }
-
-  if (!product) {
-    return <ErrorPublicPage errorMessage="Page Not Found" />;
-  }
-
-  const handleAddToCart = async () => {
-    if (!session) {
-      router.push(`/login?callbackUrl=/product/${slug}`);
-      showErrorAlert(undefined, "Please login first");
-      return;
-    }
-
-    let cartItem = JSON.parse(localStorage.getItem("cartItem") || "[]");
-
-    if (selectedVariant) {
-      const { selectedVariantDetail } = selectedVariant;
-
-      const existingVariantIndex = cartItem.findIndex(
-        (el: any) => el.variantId === selectedVariantDetail._id
-      );
-
-      // Check stock availability including existing cart quantity (only for non-PO products)
-      if (!product.preOrder?.enabled) {
-        const existingQuantityInCart =
-          existingVariantIndex !== -1
-            ? cartItem[existingVariantIndex].quantity
-            : 0;
-
-        const totalQuantity = existingQuantityInCart + quantity;
-        const availableStock = selectedVariantDetail.stock;
-
-        // Validate against available stock
-        if (totalQuantity > availableStock) {
-          const remainingStock = availableStock - existingQuantityInCart;
-
-          if (remainingStock <= 0) {
-            showErrorAlert(
-              undefined,
-              `The product in the cart has reached the maximum stock of ${availableStock} pcs`
-            );
-          } else {
-            showErrorAlert(
-              undefined,
-              `There are already ${existingQuantityInCart} items in your cart. You can only add ${remainingStock} more.`
-            );
-          }
-          return;
-        }
+    if (!preOrder) {
+      const inCart = getQuantityInCart(variant._id);
+      if (inCart + quantity > variant.stock) {
+        const remaining = variant.stock - inCart;
+        setNotice(
+          remaining <= 0
+            ? `You already have all ${variant.stock} in your cart.`
+            : `You already have ${inCart} in your cart — you can add ${remaining} more.`,
+        );
+        return null;
       }
-
-      if (existingVariantIndex !== -1) {
-        cartItem[existingVariantIndex].quantity += quantity;
-      } else {
-        cartItem = [
-          {
-            variantId: selectedVariantDetail._id,
-            productId: product._id,
-            quantity,
-          },
-          ...cartItem,
-        ];
-      }
-
-      localStorage.setItem("cartItem", JSON.stringify(cartItem));
-
-      // Trigger event to update cart badge in header
-      window.dispatchEvent(new Event("cartUpdated"));
-
-      setQuantity(1);
-
-      showSuccessAlert(undefined, "Successfully added product to cart");
     }
+    setNotice(null);
+    return variant;
+  };
+
+  const handleAddToCart = () => {
+    const v = resolvePurchasable();
+    if (!v) return;
+    const lines = readLines("cart");
+    const existing = lines.findIndex((l) => l.variantId === v._id);
+    const qty = quantity;
+    if (existing !== -1) {
+      lines[existing].quantity += qty;
+      writeLines("cart", lines);
+    } else {
+      writeLines("cart", [{ variantId: v._id, productId: product._id, quantity: qty }, ...lines]);
+    }
+    setQuantity(1);
+    notifyAdded(
+      {
+        name,
+        image: v.image?.imageUrl || firstImage,
+        detail: `${chosenLine ? chosenLine + " · " : ""}Qty ${qty}`,
+        price: format((v.price?.[currency] || 0) * qty),
+      },
+      galleryRef.current,
+    );
+  };
+
+  const handleBuyNow = () => {
+    const v = resolvePurchasable();
+    if (!v) return;
+    writeLines("buynow", [{ productId: product._id, variantId: v._id, quantity }]);
+    router.push("/buy-now");
   };
 
   const handleDownloadBulkTemplate = async () => {
     try {
-      // Fetch all products
+      // loaded on demand: keeps ~150kB of xlsx out of the product page (UI-003)
+      const XLSX = await import("xlsx");
       const response = await fetch("/api/public/products");
       const { data: allProducts } = await response.json();
-
-      if (!allProducts || allProducts.length === 0) {
-        showErrorAlert(undefined, "No products available");
+      const list = filterProductsByCountry(allProducts || [], userCountry);
+      if (!list.length) {
+        setNotice("No products available for your country.");
         return;
       }
-
-      // Filter products by user country
-      const filteredProducts = filterProductsByCountry(
-        allProducts,
-        userCountry
-      );
-
-      if (filteredProducts.length === 0) {
-        showErrorAlert(undefined, "No products available for your country");
-        return;
-      }
-
-      // Create workbook and worksheet
       const workbook = XLSX.utils.book_new();
       const worksheet = XLSX.utils.aoa_to_sheet([]);
-
-      // Add Currency row at row 1
-      const currencyRow = ["Currency", `SGD/IDR/USD/HKD`];
-      XLSX.utils.sheet_add_aoa(worksheet, [currencyRow], { origin: "A1" });
-
-      // Row 2 is empty (blank row)
-
-      // Add headers at row 3
-      const headers = [
-        "Product Link",
-        "Product Name",
-        "Product Category",
-        "Variant",
-        "SKU",
-        `Price (before discount)`,
-        "Qty",
-      ];
-      XLSX.utils.sheet_add_aoa(worksheet, [headers], { origin: "A3" });
-
-      let currentRow = 4; // Start from row 4 (after currency, blank row, and header)
-
-      filteredProducts.forEach((prod: ProductData) => {
-        const productLink = `${window.location.origin}/product/${prod.slug}`;
-        const productName = prod.productName;
-        const productCategory = prod.categoryDetail?.name || "";
-
-        const variants = prod.productVariantsData || [];
-        const variantCount = variants.length;
-
-        variants.forEach((variant, index) => {
-          const variantAttrs = Object.entries(variant.attrs || {})
-            .map(([key, value]) => value)
-            .join(" / ");
-
-          const sku = variant.sku || "";
-
-          // Get price before discount
-          let priceBeforeDiscount = variant.price[currency] || 0;
-
-          // Add row data
-          const rowData = [
-            index === 0 ? productLink : "", // Product Link only on first row
-            index === 0 ? productName : "", // Product Name only on first row
-            index === 0 ? productCategory : "", // Category only on first row
-            variantAttrs || "-",
-            sku,
-            priceBeforeDiscount,
-            0,
-          ];
-
-          XLSX.utils.sheet_add_aoa(worksheet, [rowData], {
-            origin: `A${currentRow}`,
-          });
-
-          // Add hyperlink to Product Link cell (only on first variant row)
-          if (index === 0) {
-            const cellAddress = `A${currentRow}`;
-            if (!worksheet[cellAddress]) worksheet[cellAddress] = {};
-            worksheet[cellAddress].l = { Target: productLink };
-            worksheet[cellAddress].v = productLink;
+      XLSX.utils.sheet_add_aoa(worksheet, [["Currency", "SGD/IDR/USD/HKD"]], { origin: "A1" });
+      XLSX.utils.sheet_add_aoa(worksheet, [["Product Link", "Product Name", "Product Category", "Variant", "SKU", "Price (before discount)", "Qty"]], { origin: "A3" });
+      let row = 4;
+      list.forEach((prod: ProductData) => {
+        const link = `${window.location.origin}/product/${prod.slug}`;
+        const vs = prod.productVariantsData || [];
+        vs.forEach((v, i) => {
+          XLSX.utils.sheet_add_aoa(
+            worksheet,
+            [[i === 0 ? link : "", i === 0 ? prod.productName : "", i === 0 ? prod.categoryDetail?.name || "" : "", Object.values(v.attrs || {}).join(" / ") || "-", v.sku || "", v.price?.[currency] || 0, 0]],
+            { origin: `A${row}` },
+          );
+          if (i === 0) {
+            const cell = `A${row}`;
+            worksheet[cell] = { ...(worksheet[cell] || {}), l: { Target: link }, v: link };
           }
-
-          currentRow++;
+          row++;
         });
-
-        // Merge cells for Product Link, Name, and Category if multiple variants
-        if (variantCount > 1) {
-          const startRow = currentRow - variantCount;
-          const endRow = currentRow - 1;
-
-          // Merge Product Link column (A)
-          if (!worksheet["!merges"]) worksheet["!merges"] = [];
-          worksheet["!merges"].push({
-            s: { r: startRow - 1, c: 0 }, // start row, column A
-            e: { r: endRow - 1, c: 0 }, // end row, column A
-          });
-
-          // Merge Product Name column (B)
-          worksheet["!merges"].push({
-            s: { r: startRow - 1, c: 1 },
-            e: { r: endRow - 1, c: 1 },
-          });
-
-          // Merge Product Category column (C)
-          worksheet["!merges"].push({
-            s: { r: startRow - 1, c: 2 },
-            e: { r: endRow - 1, c: 2 },
-          });
-
-          // Set vertical alignment to center for merged cells
-          const cellAddressA = `A${startRow}`;
-          const cellAddressB = `B${startRow}`;
-          const cellAddressC = `C${startRow}`;
-
-          if (!worksheet[cellAddressA].s) worksheet[cellAddressA].s = {};
-          if (!worksheet[cellAddressB].s) worksheet[cellAddressB].s = {};
-          if (!worksheet[cellAddressC].s) worksheet[cellAddressC].s = {};
-
-          worksheet[cellAddressA].s.alignment = { vertical: "center" };
-          worksheet[cellAddressB].s.alignment = { vertical: "center" };
-          worksheet[cellAddressC].s.alignment = { vertical: "center" };
+        if (vs.length > 1) {
+          const start = row - vs.length;
+          worksheet["!merges"] = worksheet["!merges"] || [];
+          [0, 1, 2].forEach((c) => worksheet["!merges"]!.push({ s: { r: start - 1, c }, e: { r: row - 2, c } }));
         }
       });
-
+      worksheet["!cols"] = [{ wch: 50 }, { wch: 30 }, { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 10 }];
       XLSX.utils.book_append_sheet(workbook, worksheet, "Bulk Order");
-
-      // Set column widths
-      const columnWidths = [
-        { wch: 50 }, // Product Link
-        { wch: 30 }, // Product Name
-        { wch: 20 }, // Product Category
-        { wch: 20 }, // Variant
-        { wch: 15 }, // SKU
-        { wch: 25 }, // Price
-        { wch: 10 }, // Qty
-      ];
-      worksheet["!cols"] = columnWidths;
-
-      // Generate and download file
-      const fileName = `Bulk_Order_Template_${new Date().toISOString().split("T")[0]}.xlsx`;
-      XLSX.writeFile(workbook, fileName);
-
-      showSuccessAlert(undefined, "Template downloaded successfully");
-    } catch (error) {
-      console.error("Error downloading template:", error);
-      showErrorAlert(undefined, "Failed to download template");
+      XLSX.writeFile(workbook, `Bulk_Order_Template_${new Date().toISOString().split("T")[0]}.xlsx`);
+    } catch (e) {
+      console.error("Error downloading template:", e);
+      setNotice("Could not download the template. Please try again.");
     }
   };
 
-  const renderCTAButtons = () => {
-    return (
-      <div className="space-y-3">
-        {session?.user.role === "reseller" ? (
-          <button
-            className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 ${
-              disabledAddToCart
-                ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                : "bg-primary/90 hover:bg-primary text-white cursor-pointer"
-            }`}
-            onClick={handleAddToCart}
-            disabled={disabledAddToCart}
-          >
-            <ShoppingCart className="w-5 h-5" />
-            Add to Cart
-          </button>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 mt-4">
-            {/* Add to Cart */}
-            <button
-              className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 ${
-                disabledAddToCart
-                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                  : "bg-primary/90 hover:bg-primary text-white cursor-pointer"
-              }`}
-              onClick={handleAddToCart}
-              disabled={disabledAddToCart}
-            >
-              <ShoppingCart className="w-5 h-5" />
-              Add to Cart
-            </button>
-
-            {/* Buy Now */}
-            <button
-              className="w-full border-1 border-primary cursor-pointer bg-white hover:bg-secondary text-primary py-3 px-6 rounded-lg font-semibold transition-colors"
-              onClick={() => console.log("Buy now")}
-            >
-              Buy Now
-            </button>
-          </div>
-        )}
-
-        <Separator className="mb-5 mt-5" />
-
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <h3 className="font-semibold text-blue-800 mb-2">
-            Need to place a bulk order?
-          </h3>
-          <p className="text-blue-800 text-sm mb-3">
-            For orders over 100 pieces or custom requirements, download our bulk
-            order template and get personalized pricing from your account
-            manager.
-          </p>
-          <button
-            onClick={handleDownloadBulkTemplate}
-            className="flex font-semibold items-center gap-2 text-blue-800 hover:text-blue-900  text-sm cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Download Bulk Order Template
-          </button>
-        </div>
+  const qtyStepper = (
+    <div className="flex items-center justify-between">
+      <span className="text-sm font-bold text-ink">Quantity</span>
+      <div className="flex items-center rounded-full bg-white shadow-[inset_0_0_0_1px_var(--color-line)]">
+        <button type="button" aria-label="Fewer" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1} className="grid size-11 place-items-center disabled:opacity-40">
+          <Minus className="size-4" />
+        </button>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          value={quantity}
+          aria-label="Quantity"
+          onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+          className="w-10 bg-transparent text-center text-[15px] font-bold [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+        <button type="button" aria-label="More" onClick={() => setQuantity((q) => q + 1)} className="grid size-11 place-items-center">
+          <Plus className="size-4" />
+        </button>
       </div>
-    );
-  };
-
-  const enrichProductData = enrichProduct(product, currency);
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-          <div>
-            {/* Product Gallery */}
-            <ProductGallery
-              product={{
-                productName: product.productName,
-                slug: product.slug,
-                tags: product.tags || [],
-                createdAt: product.createdAt,
-              }}
-              productMedia={[
-                ...[
-                  ...(product.productMedia || []),
-                  ...(enrichProductData.variantImages || []),
-                ].filter(
-                  (
-                    img
-                  ): img is {
-                    imageUrl: string;
-                    imagePublicId: string;
-                    type: string;
-                  } => !!img.imageUrl && !!img.imagePublicId && !!img.type
-                ),
-              ]}
-              selectedVariant={selectedVariant}
-            />
-
-            <div className="hidden lg:block">
-              <ProductTabs product={product} />
-            </div>
+    <div className="pb-8" data-wa-product={name}>
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-0 md:px-4 md:pt-4 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:pt-6">
+        <div ref={galleryRef}>
+          <ProductGallery
+            product={{ _id: product._id, productName: name, slug: product.slug, tags: product.tags || [], createdAt: product.createdAt }}
+            productMedia={media}
+            selectedVariant={selected}
+          />
+          <div className="hidden lg:block">
+            <Accordions product={product} isReseller={isReseller} onBulk={handleDownloadBulkTemplate} />
           </div>
+        </div>
 
-          {/* Product Info */}
-          <div className="space-y-8">
-            {/* Header */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <h1 className="text-3xl font-bold text-gray-900">
-                  {product?.productName}
-                </h1>
+        {/* buy box (sticky on desktop) */}
+        <div className="p-4 md:px-0 lg:sticky lg:top-[124px] lg:self-start lg:p-0">
+          {shelf ? (
+            <Link href={shelfHref(shelf)} className="text-xs font-bold uppercase tracking-[.06em] text-coral-dark">
+              {categoryLabel}
+            </Link>
+          ) : (
+            <p className="text-xs font-bold uppercase tracking-[.06em] text-coral-dark">{categoryLabel}</p>
+          )}
+          <h1 className="mb-2 mt-1.5 font-display text-[26px] font-extrabold leading-[1.1] tracking-[-.01em] text-ink lg:text-[34px]">{name}</h1>
+
+          {isReseller && selected ? (
+            <PricingDisplay selectedVariant={selected} moq={product.moq} productId={product._id} resellerPricing={product.resellerPricing} />
+          ) : (
+            <div className="text-xl font-bold text-ink">
+              {showFrom && <span className="mr-1 text-sm font-semibold text-ink-3">from</span>}
+              {format(unitPrice)}
+            </div>
+          )}
+          {isCoupleProduct(product.productName, product.categoryDetail?.name) && (
+            <p className="mt-0.5 text-[13px] text-ink-2">Price for 2 sets (boy + girl)</p>
+          )}
+
+          {attrNames.map((attr) => {
+            const isSize = attr === sizeAttr;
+            return (
+              <div key={attr}>
+                <div className="mb-2 mt-[18px] flex items-center justify-between text-sm font-bold text-ink">
+                  <span className="capitalize">{attr}</span>
+                  {isSize && (
+                    <button type="button" onClick={() => setGuideOpen(true)} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-coral-dark">
+                      Size guide <ChevronRight className="size-[18px]" strokeWidth={2} />
+                    </button>
+                  )}
+                </div>
+                <div className={cn("gap-2", isSize ? "grid grid-cols-5 lg:grid-cols-6" : "flex flex-wrap")}>
+                  {attributes[attr].map((value) => {
+                    const on = picked[attr] === value;
+                    const ok = isAvailable(attr, value);
+                    return (
+                      <button
+                        type="button"
+                        key={value}
+                        disabled={!ok}
+                        aria-pressed={on}
+                        onClick={() => pick(attr, value)}
+                        className={cn(
+                          "h-11 rounded-xl px-3 text-sm font-semibold",
+                          on ? "bg-coral text-white" : "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-line)]",
+                          !ok && "cursor-not-allowed text-ink-3 line-through opacity-50",
+                        )}
+                      >
+                        {value}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+            );
+          })}
 
-              {/* category */}
-              {product.categoryDetail.name.toLowerCase() === "essential" ||
-              product.categoryDetail.name.toLowerCase() === "basic" ? (
-                <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">
-                  {product.categoryDetail.name}
-                </span>
-              ) : (
-                <span
-                  className={`bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-sm font-medium`}
-                >
-                  {product.categoryDetail.name}
-                </span>
-              )}
+          <div className="mt-3 flex items-center gap-2 text-[13px] text-ink-2">
+            <i className={cn("block size-2 rounded-full", stock.dot)} />
+            {stock.text}
+          </div>
+
+          <div className="mt-4">{qtyStepper}</div>
+
+          {facts.length >= 2 && (
+            <div className="mt-[18px] grid grid-cols-2 gap-2">
+              {facts.map((f) => (
+                <div key={f.label} className="rounded-[14px] bg-white px-3 py-2.5">
+                  <small className="block text-xs font-semibold text-ink-3">{f.label}</small>
+                  <b className="text-sm font-bold text-ink">{f.value}</b>
+                </div>
+              ))}
             </div>
+          )}
 
-            {/* Pricing Display */}
-            {selectedVariant && (
-              <PricingDisplay
-                selectedVariant={selectedVariant}
-                moq={product.moq}
-                productId={product._id}
-                resellerPricing={product.resellerPricing}
-              />
+          {/* in-page CTAs: desktop gets both, phone/tablet only "Buy now" (Add to cart lives in the buy bar) */}
+          <div className="mt-5 grid gap-2 lg:grid-cols-2">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={disabled}
+              className="hidden h-12 items-center justify-center rounded-full bg-coral px-5 text-[15px] font-bold text-white active:scale-[.97] disabled:bg-[#E9D9D5] disabled:text-ink-2 lg:inline-flex"
+            >
+              {ctaLabel}
+            </button>
+            {!isReseller && (
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={disabled}
+                className="inline-flex h-12 items-center justify-center rounded-full bg-sand px-5 text-[15px] font-bold text-ink disabled:opacity-50"
+              >
+                Buy now
+              </button>
             )}
+          </div>
+          {notice && (
+            <p role="status" className="mt-2 text-[13px] font-semibold text-coral-dark">
+              {notice}
+            </p>
+          )}
 
-            {/* Variant Selector */}
-            <VariantSelector
-              productVariant={product.productVariantsData || []}
-              quantity={quantity || 1}
-              setQuantity={setQuantity}
-              moq={product.moq || 1}
-              attributes={enrichProductData.attributes}
-              setSelectedVariant={setSelectedVariant}
-              preOrder={product.preOrder}
-            />
-
-            {/* CTA Buttons */}
-            {renderCTAButtons()}
+          <div className="lg:hidden">
+            <Accordions product={product} isReseller={isReseller} onBulk={handleDownloadBulkTemplate} />
           </div>
         </div>
+      </div>
 
-        {/* Tabs Section */}
-        <div className="lg:hidden">
-          <ProductTabs product={product} />
-        </div>
-
+      <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
         <RelatedProduct selectedProduct={product} />
+      </div>
+
+      {/* sticky buy bar — phone + tablet (UI-008) */}
+      <div data-buybar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 bg-white px-4 pt-3 shadow-[0_-8px_24px_rgba(60,30,25,.08)] [padding-bottom:max(20px,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="shrink-0">
+          <b className="block text-[17px] text-ink">{format(unitPrice * (variant ? quantity : 1))}</b>
+          <span className="text-xs text-ink-2">{chosenLine || (sizeAttr ? "Pick a size" : "")}</span>
+        </div>
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          disabled={disabled}
+          className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-coral px-5 text-[15px] font-bold text-white active:scale-[.97] disabled:bg-[#E9D9D5] disabled:text-ink-2"
+        >
+          {ctaLabel}
+        </button>
+      </div>
+      <div className="h-24 lg:hidden" aria-hidden />
+
+      <BottomSheet
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        title="Size guide"
+        desktop="modal"
+        labelledBy="size-guide-title"
+        footer={
+          <button
+            type="button"
+            onClick={() => setGuideOpen(false)}
+            className="inline-flex h-12 w-full items-center justify-center rounded-full bg-coral text-[15px] font-bold text-white"
+          >
+            {sizeAttr && picked[sizeAttr] ? `Choose ${picked[sizeAttr]}` : "Done"}
+          </button>
+        }
+      >
+        <SizeGuide
+          selected={sizeAttr ? picked[sizeAttr] : undefined}
+          sizes={sizeAttr ? attributes[sizeAttr] : undefined}
+          onPick={
+            sizeAttr
+              ? (s) => {
+                  const value = attributes[sizeAttr].find((v) => v.toUpperCase() === s);
+                  if (value && isAvailable(sizeAttr, value) && picked[sizeAttr] !== value) pick(sizeAttr, value);
+                }
+              : undefined
+          }
+        />
+      </BottomSheet>
+    </div>
+  );
+}
+
+/** Accordions (UI-008): Description · Shipping & returns · Custom size · Reseller. */
+function Accordions({ product, isReseller, onBulk }: { product: ProductData; isReseller: boolean; onBulk: () => void }) {
+  const productLink = typeof window !== "undefined" ? `${window.location.origin}/product/${product.slug}` : "";
+  const item = (title: string, body: React.ReactNode, open = false) => (
+    <details open={open} className="group border-b border-line">
+      <summary className="flex h-[52px] cursor-pointer list-none items-center justify-between text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        {title}
+        <Plus className="size-5 text-ink-3 transition-transform group-open:rotate-45" strokeWidth={2} />
+      </summary>
+      <div className="pb-4 text-sm leading-relaxed text-ink-2">{body}</div>
+    </details>
+  );
+
+  return (
+    <div className="mt-4 border-t border-line lg:mt-8">
+      {item("Description", <div className="prose prose-sm max-w-none text-ink-2" dangerouslySetInnerHTML={{ __html: product.productDescription }} />)}
+      {item(
+        "Shipping & returns",
+        <div className="space-y-1">
+          <p>Ready items ship within 1–3 days.</p>
+          <p>Pre-order items take 1–3 weeks to make.</p>
+          <p>Shipping fee is confirmed at checkout or on WhatsApp.</p>
+        </div>,
+      )}
+      {item(
+        "Custom size",
+        <div className="space-y-2">
+          <p>Between sizes or outside the chart? We can make it to measure for a small extra charge.</p>
+          <a
+            href={waLink(`Hi Pawship, I'd like a custom size for ${product.productName}.\n\n${productLink}`)}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-11 items-center font-semibold text-coral-dark"
+          >
+            Ask on WhatsApp →
+          </a>
+        </div>,
+      )}
+      {item(
+        "Reseller",
+        <div className="space-y-3">
+          <p>Ordering 100+ pieces or custom requirements? Download the bulk order template and send it to us.</p>
+          <button type="button" onClick={onBulk} className="inline-flex min-h-11 items-center gap-2 font-semibold text-coral-dark">
+            <Download className="size-4" /> Download bulk order template
+          </button>
+          <p>
+            Want your own label?{" "}
+            <Link href="/reseller/white-labeling" className="font-semibold text-coral-dark">
+              White label service
+            </Link>
+          </p>
+          {isReseller && !!product.marketingLinks?.length && (
+            <div>
+              <p className="font-semibold text-ink">Marketing kit</p>
+              {product.marketingLinks.map((href, i) => (
+                <a key={i} href={href} target="_blank" rel="noopener" className="block min-h-11 py-2 font-semibold text-coral-dark">
+                  Download marketing content {product.marketingLinks!.length > 1 ? i + 1 : ""}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>,
+      )}
+    </div>
+  );
+}
+
+function ProductSkeleton() {
+  return (
+    <div className="mx-auto grid max-w-[1200px] grid-cols-1 md:px-4 md:pt-4 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:pt-6" aria-busy="true">
+      <div className="pw-skeleton mx-3 aspect-square rounded-3xl md:mx-0" />
+      <div className="space-y-3 p-4 md:px-0">
+        <div className="h-3 w-24 rounded bg-[#F1E6E2]" />
+        <div className="h-7 w-3/4 rounded bg-[#F1E6E2]" />
+        <div className="h-5 w-20 rounded bg-[#F1E6E2]" />
+        <div className="grid grid-cols-5 gap-2 pt-4">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-11 rounded-xl bg-[#F1E6E2]" />
+          ))}
+        </div>
       </div>
     </div>
   );

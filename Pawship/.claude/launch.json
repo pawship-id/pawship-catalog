@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pawship-mockups",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Pawship\\.claude\\serve-static.ps1", "-Root", "C:\\Pawship\\UI", "-Port", "8770"],
+      "port": 8770
+    }
+  ]
+}

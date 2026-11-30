@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import {
   ArrowLeft,
   Package,
@@ -22,7 +23,7 @@ import {
 import Image from "next/image";
 import { UploadPaymentProofModal } from "@/components/orders/upload-payment-proof-modal";
 import { PaymentProofDetailModal } from "@/components/orders/payment-proof-detail-modal";
-import { currencyFormat } from "@/lib/helpers";
+import { calculateOrderPayable, currencyFormat } from "@/lib/helpers";
 
 interface PaymentProof {
   imageUrl: string;
@@ -30,6 +31,24 @@ interface PaymentProof {
   note?: string;
   uploadedAt: string;
   uploadedBy: string;
+}
+
+interface AppliedPromotion {
+  promotionId: string;
+  code: string;
+  name: string;
+  trigger?: string;
+  stackable?: boolean;
+  rewardsSummary?: string;
+  productDiscount: number;
+  shippingDiscount: number;
+  freeGift?: {
+    productId: string;
+    variantId: string;
+    variantName?: string;
+    quantity: number;
+  } | null;
+  discountCurrency: string;
 }
 
 interface OrderDetail {
@@ -40,6 +59,8 @@ interface OrderDetail {
   totalAmount: number;
   shippingCost: number;
   discountShipping: number;
+  appliedPromotions?: AppliedPromotion[];
+  promotionDiscount?: number;
   status:
     | "pending confirmation"
     | "awaiting payment"
@@ -49,6 +70,8 @@ interface OrderDetail {
   currency: string;
   orderType: "B2C" | "B2B";
   paymentProofs: PaymentProof[];
+  /** Absent on orders created before the field existed — always read as `!!`. */
+  isPickup?: boolean;
   shippingAddress: {
     fullName: string;
     email: string;
@@ -468,10 +491,13 @@ export default function OrderDetailPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <MapPin className="h-5 w-5" />
-                Shipping Address
+                {order.isPickup ? "Contact & Pickup Info" : "Shipping Address"}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
+              <Badge variant="outline" className="mb-1">
+                {order.isPickup ? "Pickup at store" : "Delivery"}
+              </Badge>
               <p className="font-semibold">{order.shippingAddress.fullName}</p>
               <p className="text-muted-foreground">
                 {order.shippingAddress.phone}
@@ -480,15 +506,26 @@ export default function OrderDetailPage() {
                 {order.shippingAddress.email}
               </p>
               <Separator className="my-2" />
-              <p className="text-muted-foreground">
-                {order.shippingAddress.address}
-              </p>
-              <p className="text-muted-foreground">
-                {order.shippingAddress.district}, {order.shippingAddress.city}
-              </p>
-              <p className="text-muted-foreground">
-                {order.shippingAddress.country}, {order.shippingAddress.zipCode}
-              </p>
+              {order.isPickup ? (
+                <p className="text-muted-foreground">
+                  You are collecting this order at our store — no delivery
+                  address needed.
+                </p>
+              ) : (
+                <>
+                  <p className="text-muted-foreground">
+                    {order.shippingAddress.address}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {order.shippingAddress.district},{" "}
+                    {order.shippingAddress.city}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {order.shippingAddress.country},{" "}
+                    {order.shippingAddress.zipCode}
+                  </p>
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -517,16 +554,42 @@ export default function OrderDetailPage() {
                   - {currencyFormat(order.discountShipping, order.currency)}
                 </span>
               </div>
+              {(order.appliedPromotions?.length ?? 0) > 0 && (
+                <div className="space-y-2 pt-1">
+                  <span className="text-muted-foreground">Promotions</span>
+                  {order.appliedPromotions!.map((ap) => (
+                    <div key={ap.code} className="space-y-0.5">
+                      <div className="flex justify-between gap-2">
+                        <span className="font-medium text-gray-800">
+                          {ap.name}{" "}
+                          <span className="font-mono text-xs text-gray-500">
+                            ({ap.code})
+                          </span>
+                        </span>
+                        <span className="whitespace-nowrap font-semibold text-red-600">
+                          -{" "}
+                          {currencyFormat(
+                            (ap.productDiscount || 0) +
+                              (ap.shippingDiscount || 0),
+                            order.currency,
+                          )}
+                        </span>
+                      </div>
+                      {ap.freeGift && (
+                        <p className="text-xs text-green-700">
+                          Free gift: {ap.freeGift.variantName || "item"} ×{" "}
+                          {ap.freeGift.quantity}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
               <Separator />
               <div className="flex justify-between text-base font-bold">
                 <span>Total</span>
                 <span className="text-primary">
-                  {currencyFormat(
-                    order.totalAmount +
-                      order.shippingCost -
-                      (order.discountShipping || 0),
-                    order.currency,
-                  )}
+                  {currencyFormat(calculateOrderPayable(order), order.currency)}
                 </span>
               </div>
             </CardContent>

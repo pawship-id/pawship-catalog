@@ -6,7 +6,13 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "seed": "node ./src/lib/seeders/productSeeder.js"
+    "seed": "node ./src/lib/seeders/productSeeder.js",
+    "seed:currency": "node ./src/lib/seeders/currencySeeder.js",
+    "backfill:revenue": "node ./src/lib/migrations/backfillOrderRevenue.js",
+    "backfill:money": "node ./src/lib/migrations/backfillOrderMoney.js",
+    "backfill:pickup": "node ./src/lib/migrations/backfillOrderPickup.js",
+    "backfill:variant-position": "node ./src/lib/migrations/backfillVariantPosition.js",
+    "price:bulk-update": "node ./scripts/bulk-update-price.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -1,0 +1,415 @@
+<!doctype html>
+<!--
+  Pawship new look: stop-motion mockup. Status: Approved 26 Nov 2026 by the owner.
+  Real data from https://pawship.id on 26 Nov 2026: product names (title-cased only), USD prices,
+  product photos (Cloudinary, served with f_auto,q_auto,w_… to show P-13), category photos,
+  logo, size list XS–6L, "Pre Order 2 weeks", review quotes, slogan "Your Pawfriends Deserve the Best".
+  Placeholders: size-guide neck cm values (read from the blurry chart image, confirm),
+  "Back in Stock" / "Best Sellers" / "Sale" groupings (sample products), cart contents.
+  Findings applied: UI-001 guest cart + mini-cart, UI-002 etalase, UI-003 compressed images + skeleton,
+  UI-004 HTML hero, UI-005 short home, UI-006 catalog title/filter row, UI-007 title-case cards,
+  UI-008 sticky buy bar + size guide sheet, UI-011 WhatsApp placement, UI-013 one coral, line icons.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pawship · new look (stop-motion mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1F1A1A; --ink2:#5B5150; --ink3:#857A78;
+  --coral:#D9655F; --coral-d:#B94E49; --blush:#FCE9E4; --cream:#FFF8F4; --line:#F0E2DD;
+  --butter:#FFD36E; --mint:#BFE6D3; --sky:#CFE3FF;
+  --r:16px; --font:'Plus Jakarta Sans',system-ui,sans-serif; --disp:'Bricolage Grotesque',var(--font);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);color:var(--ink);background:#EDE6E2;padding:32px 24px 64px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+img{display:block;max-width:100%}
+.page-h{max-width:1700px;margin:0 auto 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.page-h h1{font-family:var(--disp);font-size:28px;font-weight:800}
+.page-h p{color:var(--ink2);font-size:14px}
+.ctl{margin-left:auto;display:flex;gap:8px}
+.ctl button{height:40px;padding:0 16px;border-radius:999px;background:#fff;font-weight:600;font-size:14px}
+.ctl button.on{background:var(--ink);color:#fff}
+.row{max-width:1700px;margin:0 auto;display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:13px;color:var(--ink2);margin:10px 4px 0;max-width:375px;line-height:1.45}
+.cap b{color:var(--ink)}
+.tag{display:inline-block;font-size:10px;font-weight:700;background:#FF8A00;color:#fff;border-radius:4px;padding:1px 5px;vertical-align:middle;letter-spacing:.02em}
+.tagabs{position:absolute;z-index:30}
+
+/* ---------- phone frame ---------- */
+.ph{width:375px;height:812px;background:var(--cream);border-radius:36px;overflow:hidden;position:relative;box-shadow:0 24px 60px rgba(60,30,25,.18),0 0 0 8px #1d1a1a}
+.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.hdr{position:sticky;top:0;z-index:20;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px 0 16px;background:rgba(255,248,244,.92);backdrop-filter:blur(10px)}
+.hdr .logo{height:26px;width:auto;margin-right:auto}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;position:relative}
+.ib svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ph:has(.sheet.on) .wa{display:none}
+.badge{position:absolute;top:5px;right:4px;min-width:19px;height:19px;border-radius:10px;background:var(--coral);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.badge.pop{animation:pop .36s steps(3) 1}
+@keyframes pop{0%{transform:scale(1)}33%{transform:scale(1.5) rotate(-8deg)}66%{transform:scale(.85) rotate(6deg)}100%{transform:scale(1)}}
+.pad{padding:0 16px}
+.sec{margin-top:28px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.sh h2{font-family:var(--disp);font-size:22px;font-weight:800;letter-spacing:-.01em}
+.sh a{font-size:14px;font-weight:600;color:var(--coral-d);text-decoration:none}
+
+/* hero */
+.hero{position:relative;height:344px;margin:4px 12px 0;border-radius:24px;background:var(--blush);overflow:hidden}
+.hero .txt{position:absolute;left:20px;top:22px;width:158px;z-index:3}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral-d)}
+.hero h1{font-family:var(--disp);font-weight:800;font-size:28px;line-height:1.02;letter-spacing:-.02em;margin:8px 0 16px}
+.btn{height:48px;padding:0 22px;border-radius:999px;background:var(--coral);color:#fff;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.btn.dark{background:var(--ink)}
+.btn.full{width:100%;justify-content:center}
+.btn:active{transform:scale(.97)}
+.polaroid{position:absolute;background:#fff;padding:7px 7px 26px;border-radius:6px;box-shadow:0 10px 24px rgba(80,30,25,.18)}
+.polaroid img{width:100%;height:100%;object-fit:cover;border-radius:3px;background:#f3ece9}
+.hero .p1{width:150px;height:184px;right:14px;top:50px}
+.hero .p2{width:100px;height:122px;right:8px;bottom:12px;z-index:2}
+.hero .cta{position:absolute;left:20px;bottom:22px;z-index:3}
+/* stop-motion stickers */
+.stk{position:absolute;z-index:4;font-family:var(--disp);font-weight:800;font-size:13px;padding:6px 10px;border-radius:999px;background:var(--butter);box-shadow:2px 2px 0 var(--ink)}
+.hop{animation:hop 1.2s steps(1) infinite}
+@keyframes hop{0%{transform:translate(0,0) rotate(-6deg)}25%{transform:translate(1px,-5px) rotate(-2deg)}50%{transform:translate(-1px,-9px) rotate(4deg)}75%{transform:translate(0,-4px) rotate(0)}}
+.boil{animation:boil .5s steps(1) infinite}
+@keyframes boil{0%{transform:translate(0,0) rotate(-.4deg)}33%{transform:translate(.6px,-.5px) rotate(.3deg)}66%{transform:translate(-.5px,.4px) rotate(-.1deg)}}
+.paws{position:absolute;left:150px;top:206px;width:120px;height:120px;z-index:1;pointer-events:none}
+.paws i{position:absolute;width:16px;height:16px;opacity:0;animation:pawstep 3.2s steps(1) infinite}
+.paws i svg{width:16px;height:16px;fill:var(--coral);opacity:.5}
+@keyframes pawstep{0%{opacity:0}10%{opacity:1}70%{opacity:1}80%{opacity:0}}
+.mo-off *{animation-play-state:paused!important}
+
+/* etalase tiles 3x2 */
+.shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.shelf a{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-size:13px;font-weight:600;text-align:center;min-height:44px}
+.shelf .ph-c{width:100%;aspect-ratio:1;border-radius:20px;overflow:hidden;background:#fff}
+.shelf .ph-c img{width:100%;height:100%;object-fit:cover}
+.shelf a:nth-child(2) .ph-c{background:var(--sky)} .shelf a:nth-child(3) .ph-c{background:var(--mint)}
+
+/* segmented picks */
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-radius:999px;padding:4px;gap:2px;margin-bottom:14px}
+.seg button{height:40px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.seg button.on{background:var(--ink);color:#fff}
+
+/* product grid */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+.card{text-decoration:none;color:var(--ink);display:block;position:relative}
+.card .im{aspect-ratio:1;border-radius:var(--r);overflow:hidden;background:#F6EEEB;position:relative}
+.card .im img{width:100%;height:100%;object-fit:cover}
+.card .new{position:absolute;left:8px;top:8px;font-size:12px;font-weight:700;background:#fff;border-radius:999px;padding:3px 8px}
+.card .hrt{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center}
+.card .hrt svg{width:20px;height:20px;stroke:var(--ink);fill:rgba(255,255,255,.85);stroke-width:1.8}
+.card .nm{font-size:14px;font-weight:600;line-height:1.3;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .pr{font-size:15px;font-weight:700;margin-top:4px}
+.sk .im{background:linear-gradient(90deg,#F3E9E5 0%,#FBF4F1 50%,#F3E9E5 100%);background-size:200% 100%;animation:shim 1s steps(4) infinite}
+.sk .nm,.sk .pr{height:12px;border-radius:6px;background:#F1E6E2;color:transparent}
+.sk .pr{width:40%}
+@keyframes shim{to{background-position:-200% 0}}
+
+/* review strip */
+.rev{background:var(--ink);color:#fff;border-radius:24px;padding:20px;position:relative;min-height:150px}
+.rev .stars{color:var(--butter);font-size:14px;letter-spacing:2px}
+.rev q{display:block;font-family:var(--disp);font-size:19px;font-weight:600;line-height:1.25;margin:10px 0 12px}
+.rev .who{font-size:13px;color:#CFC6C4}
+.rev .dots{position:absolute;right:20px;bottom:20px;display:flex;gap:6px}
+.rev .dots i{width:6px;height:6px;border-radius:3px;background:#5d5452}
+.rev .dots i.on{background:#fff;width:16px}
+
+/* WhatsApp FAB */
+.wa{position:absolute;right:14px;bottom:18px;z-index:25;width:48px;height:48px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.wa svg{width:24px;height:24px;fill:#fff}
+.wa.up{bottom:92px}
+
+/* catalog */
+.ttl{display:flex;align-items:baseline;gap:8px;padding:8px 16px 0}
+.ttl h1{font-family:var(--disp);font-size:24px;font-weight:800}
+.ttl span{font-size:14px;color:var(--ink3);font-weight:600}
+.fbar{position:sticky;top:56px;z-index:15;background:var(--cream);padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fbar button{height:44px;border-radius:999px;background:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.fbar svg{width:18px;height:18px;stroke:var(--ink);fill:none;stroke-width:1.8}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.chips button{height:36px;padding:0 14px;border-radius:999px;background:#fff;font-size:13px;font-weight:600}
+.chips button.on{background:var(--coral);color:#fff}
+
+/* product page */
+.gal{position:relative;margin:0 12px;border-radius:24px;overflow:hidden;background:#F6EEEB;aspect-ratio:1}
+.gal img{width:100%;height:100%;object-fit:cover}
+.gal .gd{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.gal .gd i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.6)}
+.gal .gd i.on{background:#fff;width:16px}
+.pinfo{padding:16px}
+.pinfo .cat{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--coral-d)}
+.pinfo h1{font-family:var(--disp);font-size:26px;font-weight:800;line-height:1.1;margin:6px 0 8px;letter-spacing:-.01em}
+.pinfo .price{font-size:20px;font-weight:700}
+.pinfo .sub{font-size:13px;color:var(--ink2);margin-top:2px}
+.lbl{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;font-size:14px;font-weight:700}
+.lbl a{font-size:14px;color:var(--coral-d);font-weight:600;text-decoration:none;display:flex;align-items:center;gap:4px;min-height:44px}
+.sizes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.sizes button{height:44px;border-radius:12px;background:#fff;font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.sizes button.on{background:var(--coral);color:#fff;box-shadow:none}
+.stock{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:12px}
+.stock i{width:8px;height:8px;border-radius:4px;background:var(--butter);box-shadow:0 0 0 3px #FFF1CC}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.facts div{background:#fff;border-radius:14px;padding:10px 12px}
+.facts small{display:block;font-size:12px;color:var(--ink3);font-weight:600}
+.facts b{font-size:14px;font-weight:700}
+.acc{margin-top:16px;border-top:1px solid var(--line)}
+.acc div{height:52px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+.buybar{position:absolute;left:0;right:0;bottom:0;z-index:22;background:#fff;padding:12px 16px 20px;display:flex;gap:12px;align-items:center;box-shadow:0 -8px 24px rgba(60,30,25,.08)}
+.buybar .bp{flex:0 0 auto}
+.buybar .bp b{display:block;font-size:17px}
+.buybar .bp span{font-size:12px;color:var(--ink2)}
+.buybar .btn{flex:1;justify-content:center}
+
+/* sheets (size guide, mini cart) */
+.dim{position:absolute;inset:0;z-index:40;background:rgba(31,26,26,.45);opacity:0;pointer-events:none;transition:opacity .3s steps(3)}
+.dim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;background:#fff;border-radius:24px 24px 0 0;padding:10px 16px 24px;transform:translateY(105%);transition:transform .32s steps(4)}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:#E3D7D3;margin:0 auto 10px}
+.shd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.shd h3{font-family:var(--disp);font-size:20px;font-weight:800}
+.x{width:44px;height:44px;border-radius:50%;background:#F6EEEB;display:grid;place-items:center}
+.x svg{width:18px;height:18px;stroke:var(--ink);stroke-width:2;fill:none}
+table.sg{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:14px}
+table.sg th{font-size:12px;color:var(--ink3);text-align:left;font-weight:600;padding:0 12px}
+table.sg td{background:#FBF5F2;padding:10px 12px;font-weight:600}
+table.sg td:first-child{border-radius:10px 0 0 10px} table.sg td:last-child{border-radius:0 10px 10px 0;text-align:right}
+table.sg tr.on td{background:var(--coral);color:#fff}
+.howto{display:flex;gap:12px;align-items:center;background:var(--blush);border-radius:14px;padding:12px;margin-top:10px;font-size:13px;color:var(--ink2);line-height:1.4}
+.howto svg{flex:0 0 40px;height:40px}
+.mini{display:flex;gap:12px;align-items:center;padding:8px 0 16px}
+.mini img{width:64px;height:64px;border-radius:12px;object-fit:cover}
+.mini b{font-size:14px;display:block}
+.mini span{font-size:13px;color:var(--ink2)}
+.ok{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#1F7A4D;background:#E2F5EA;border-radius:999px;padding:4px 10px;margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn.ghost{background:#F6EEEB;color:var(--ink)}
+.flyer{position:absolute;z-index:60;width:72px;height:72px;border-radius:12px;object-fit:cover;box-shadow:0 8px 20px rgba(0,0,0,.25);pointer-events:none}
+
+/* ---------- desktop ---------- */
+.dk-wrap{width:1024px;height:640px;overflow:hidden;border-radius:16px;box-shadow:0 24px 60px rgba(60,30,25,.18),0 0 0 6px #1d1a1a;flex:0 0 auto}
+.dk{width:1280px;height:800px;transform:scale(.8);transform-origin:0 0;background:var(--cream);overflow:hidden;position:relative}
+.dk .frame{max-width:1200px;margin:0 auto;padding:0 32px}
+.dhdr{height:72px;display:flex;align-items:center;gap:28px}
+.dhdr .logo{height:30px}
+.dnav{display:flex;gap:24px;font-size:15px;font-weight:600}
+.dnav a{color:var(--ink);text-decoration:none}
+.dnav a.on{color:var(--coral-d)}
+.dsearch{margin-left:auto;width:260px;height:44px;border-radius:999px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 16px;color:var(--ink3);font-size:14px}
+.dsearch svg{width:18px;height:18px;stroke:var(--ink3);fill:none;stroke-width:1.8}
+.dhero{height:400px;border-radius:32px;background:var(--blush);position:relative;overflow:hidden;margin-top:8px}
+.dhero .txt{position:absolute;left:56px;top:70px;width:440px}
+.dhero h1{font-family:var(--disp);font-size:68px;line-height:.98;font-weight:800;letter-spacing:-.03em;margin:12px 0 24px}
+.dhero .p1{width:250px;height:300px;right:300px;top:46px}
+.dhero .p2{width:200px;height:240px;right:70px;top:30px}
+.dhero .p3{width:170px;height:200px;right:200px;bottom:-30px;z-index:2}
+.dshelf{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:28px}
+.dshelf a{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:14px}
+.dshelf img{width:52px;height:52px;border-radius:12px;object-fit:cover}
+.dgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page-h">
+  <div>
+    <h1>Pawship · new look</h1>
+    <p>Stop-motion mockup · Approved 26 Nov 2026 · real products and photos from pawship.id · tap things to try them</p>
+  </div>
+  <div class="ctl">
+    <button id="replay">▶ Replay add-to-cart</button>
+    <button id="motion" class="on">Motion on</button>
+  </div>
+</div>
+
+<div class="row" id="phones"></div>
+<div class="row" style="margin-top:40px">
+  <div>
+    <div class="dk-wrap"><div class="dk" id="desk"></div></div>
+    <p class="cap" style="max-width:1024px"><b>Desktop 1280×800 (shown at 80%).</b> Same shelves as the phone, in the menu and as a tile row; one centred frame; hero photos flip frame-by-frame like stop motion. <span class="tag">UI-002</span> <span class="tag">UI-004</span> <span class="tag">UI-010</span></p>
+  </div>
+</div>
+
+<script>
+const CL='https://res.cloudinary.com/deqpnzfwb/image/upload/';
+const im=(p,w)=>CL+'f_auto,q_auto,c_fill,g_auto,w_'+w+',h_'+w+'/'+p.replace(/ /g,'%20');
+const P=[ // real catalog, 26 Nov 2026 (names title-cased only)
+ ['England Soldier Bip Couple','$16.00','v1795159063/pawship catalog/products/gbhuforejqusjd5lthwd.jpg',1],
+ ['Aladdin Bip Couple','$16.00','v1795158951/pawship catalog/products/po09yilkgtpe3xe8tpov.jpg',1],
+ ['Christmas Bell Bip Couple','$16.00','v1793777072/pawship catalog/products/dyn15bezqdihxpdc6y6z.jpg',1],
+ ['Greek God Bip Couple','$16.00','v1793776965/pawship catalog/products/uips4fy6homwuttd0y9h.jpg',1],
+ ['Fisherman Bip Couple','$16.00','v1792770176/pawship catalog/products/prnlwcf628gm04bututg.jpg',0],
+ ['Farmer Bip Couple','$16.00','v1792769152/pawship catalog/products/q5enxxi5mnrik68opysd.jpg',0],
+ ['Bridesmaid & Groomsman Bip Couple','$16.00','v1792768172/pawship catalog/products/xynon2be7u7sbxk0nq9u.jpg',0],
+ ['Egyptian Bip Couple','$17.00','v1792158202/pawship catalog/products/qf6vp6q9j8nryayfj8ao.jpg',0],
+ ['Harry Potter Bip Couple','$17.00','v1792154437/pawship catalog/products/wmku8fqwgpu9nbtpsykf.jpg',0],
+ ['Pirates Bip Couple','$17.00','v1791613897/pawship catalog/products/rcrzmzm1ihzvjpviao4c.jpg',0],
+ ['Pajamas Couple Pink & Blue','$12.00','v1789928483/pawship catalog/products/j692i1vq7dgjpuwodinc.jpg',0],
+ ['Adipaw Shirt','$8.00','v1788679465/pawship catalog/products/ggeuf2ucnrjcl4k8cueo.jpg',0],
+ ['Denim Lace Bip Couple','$16.00','v1788192304/pawship catalog/products/qmgefajg7erqywd5lmak.jpg',0],
+ ['Snow White Bip Couple','$18.22','v1787726889/pawship catalog/products/yq52ht5uv7bpn3mz6du0.jpg',0],
+ ['Carol Shirt & Dress','$16.10','v1786090602/pawship catalog/products/wpdvjnvqjzz6bkzqqp4o.jpg',0],
+ ['Magician Couple','$15.50','v1786084722/pawship catalog/products/tiein5ztmrjfpqikr8vd.jpg',0]
+];
+const CAT={shirt:'v1768198340/pawship catalog/category/mt4pq8tbjbkl8wilkznq.png',dress:'v1766650886/pawship catalog/category/hdbjq4c10mjoria5fvfx.png',harness:'v1767005442/pawship catalog/category/wddc5n7ojjrqk6r1ryxe.png',bib:'v1768198441/pawship catalog/category/w4jbekezbd8dfcfwugof.png'};
+const SHELVES=[['Shirts & Dresses',CAT.shirt],['Bibs & Collars',CAT.bib],['Costumes',P[1][2]],['Harness',CAT.harness],['Basics',P[11][2]],['Sets',P[10][2]]];
+const LOGO='https://pawship.id/images/transparent-logo-2.png';
+const ic={
+ search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+ heart:'<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+ bag:'<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+ menu:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+ back:'<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>',
+ share:'<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
+ filter:'<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+ sort:'<svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
+ x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ chev:'<svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2"><path d="m9 6 6 6-6 6"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:var(--ink3);fill:none;stroke-width:2"><path d="M12 5v14M5 12h14"/></svg>',
+ paw:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6" cy="10" r="2.2"/><circle cx="10" cy="6.5" r="2.2"/><circle cx="14" cy="6.5" r="2.2"/><circle cx="18" cy="10" r="2.2"/></svg>',
+ wa:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 2 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>'
+};
+const hdr=(id,back)=>`<div class="hdr">${back?`<button class="ib" aria-label="Back">${ic.back}</button>`:''}<img class="logo" src="${LOGO}" alt="Pawship"><button class="ib" aria-label="Search">${ic.search}</button><button class="ib" aria-label="Wishlist">${ic.heart}</button><button class="ib bagbtn" aria-label="Cart" data-id="${id}">${ic.bag}<span class="badge" style="display:none">0</span></button><button class="ib" aria-label="Menu">${ic.menu}</button></div>`;
+const card=(p,w=360)=>`<a class="card" href="#"><div class="im"><img loading="lazy" src="${im(p[2],w)}" alt="${p[0]}">${p[3]?'<span class="new">New</span>':''}<span class="hrt">${ic.heart}</span></div><div class="nm">${p[0]}</div><div class="pr">${p[1]}</div></a>`;
+const sk='<div class="card sk"><div class="im"></div><div class="nm">.</div><div class="pr">.</div></div>';
+const wa=(up)=>`<button class="wa ${up?'up':''}" aria-label="Chat on WhatsApp">${ic.wa}</button>`;
+const paws=()=>`<div class="paws">${[[0,96],[18,74],[30,50],[50,30],[64,8]].map((q,i)=>`<i style="left:${q[0]}px;top:${q[1]}px;animation-delay:${i*0.4}s;transform:rotate(${30+i*4}deg)">${ic.paw}</i>`).join('')}</div>`;
+
+/* ---------- phone 1: home ---------- */
+const home=`<div class="ph" id="ph1"><div class="scr">${hdr(1)}
+ <div class="hero">
+  <div class="txt"><div class="eyebrow">Handmade in Indonesia</div><h1 class="boil">Your Pawfriends Deserve the Best</h1></div>
+  <div class="polaroid p1 flip" data-imgs="0,2,3,8,9,13"><img src="${im(P[0][2],360)}" alt=""></div>
+  <div class="polaroid p2 flip" data-imgs="5,1,7,10,4" data-speed="560"><img src="${im(P[5][2],240)}" alt=""></div>
+  <span class="stk hop" style="right:22px;top:16px">NEW drop!</span>
+  ${paws()}
+  <button class="btn cta">Shop now ${ic.chev}</button>
+ </div>
+ <div class="pad sec"><div class="sh"><h2>Shop by type</h2><span class="tag">UI-002</span></div>
+  <div class="shelf">${SHELVES.map(s=>`<a href="#"><div class="ph-c"><img loading="lazy" src="${im(s[1],220)}" alt=""></div>${s[0]}</a>`).join('')}</div></div>
+ <div class="pad sec"><div class="sh"><h2>Fresh picks</h2><a href="#">See all</a></div>
+  <div class="seg" data-grid="g1"><button class="on" data-s="0">New</button><button data-s="4">Best</button><button data-s="8">Restock</button><button data-s="12">Sale</button></div>
+  <div class="grid" id="g1">${P.slice(0,4).map(p=>card(p)).join('')}</div></div>
+ <div class="pad sec"><div class="rev" id="rev"><div class="stars">★★★★★</div><q class="boil">Bahannya lembut banget dan ringan</q><div class="who">@barkpup · Indonesia</div><div class="dots"><i class="on"></i><i></i><i></i></div></div></div>
+ <div class="pad sec" style="padding-bottom:96px"><div class="sh"><h2>Sell Pawship</h2></div>
+  <div style="display:flex;gap:12px;align-items:center;background:#fff;border-radius:20px;padding:12px"><img src="${im(P[12][2],140)}" style="width:72px;height:72px;border-radius:14px;object-fit:cover" alt=""><div style="flex:1"><b style="font-size:15px">Reseller program</b><div style="font-size:13px;color:var(--ink2)">Up to 30% off · from 10 pcs</div></div>${ic.chev}</div></div>
+ </div>${wa()}</div>
+ <p class="cap"><b>1 · Home (phone).</b> HTML headline, photos flip like stop motion, paws walk in. Shelves right under the hero, 4 products on screen 2. ~4 screens instead of 14. <span class="tag">UI-002</span> <span class="tag">UI-004</span> <span class="tag">UI-005</span></p>`;
+
+/* ---------- phone 2: catalog ---------- */
+const cat=`<div class="ph" id="ph2"><div class="scr">${hdr(2)}
+ <div class="ttl"><h1>All products</h1><span>126</span><span class="tag" style="margin-left:auto">UI-006</span></div>
+ <div class="fbar"><button>${ic.filter} Filter</button><button>${ic.sort} Sort: Newest</button></div>
+ <div class="chips" id="chips">${['All','Shirts & Dresses','Bibs & Collars','Costumes','Harness','Basics','Sets'].map((c,i)=>`<button class="${i?'':'on'}">${c}</button>`).join('')}</div>
+ <div class="grid pad" id="g2" style="padding-bottom:90px">${sk+sk+sk+sk}</div>
+ </div>${wa()}</div>
+ <p class="cap"><b>2 · Catalog.</b> Title + count, one sticky Filter/Sort row, the same shelf names as home. Skeleton cards while loading (stepped shimmer), then products pop in. <span class="tag">UI-003</span> <span class="tag">UI-007</span></p>`;
+
+/* ---------- phone 3: product ---------- */
+const prod=`<div class="ph" id="ph3"><div class="scr">${hdr(3,1)}
+ <div class="gal"><img id="galimg" src="${im(P[0][2],720)}" alt="England Soldier Bip Couple"><div class="gd"><i class="on"></i><i></i></div>
+  <span class="stk hop" style="left:12px;top:12px;background:#fff">New</span></div>
+ <div class="pinfo">
+  <div class="cat">Bibs & Collars</div>
+  <h1>England Soldier Bip Couple</h1>
+  <div class="price">$16.00</div><div class="sub">Price for 2 sets (boy + girl)</div>
+  <div class="lbl">Size <a href="#" id="sgopen">Size guide ${ic.chev}</a></div>
+  <div class="sizes" id="sizes">${['XS','S','M','L','XL','XXL','3L','4L','5L','6L'].map(s=>`<button class="${s==='M'?'on':''}">${s}</button>`).join('')}</div>
+  <div class="stock"><i></i>Pre-order · ships in 2 weeks</div>
+  <div class="facts"><div><small>Texture</small><b>Soft, light</b></div><div><small>Opening</small><b>Velcro</b></div><div><small>Stretch</small><b>No</b></div><div><small>Care</small><b>Hand wash</b></div></div>
+  <div class="acc"><div>Description ${ic.plus}</div><div>Shipping & returns ${ic.plus}</div><div>Custom size ${ic.plus}</div></div>
+  <div style="height:110px"></div>
+ </div>
+ </div>
+ <div class="buybar"><div class="bp"><b>$16.00</b><span id="bsize">Size M</span></div><button class="btn" id="add">Add to cart</button></div>
+ ${wa(1)}
+ <div class="dim" id="dim3"></div>
+ <div class="sheet" id="cart3"><div class="grab"></div><div class="shd"><div><div class="ok">✓ Added to cart</div><h3>Your cart · <span id="cnt">1</span></h3></div><button class="x" id="cx">${ic.x}</button></div>
+  <div class="mini"><img src="${im(P[0][2],160)}" alt=""><div style="flex:1"><b>England Soldier Bip Couple</b><span id="msize">Size M · Qty 1</span></div><b>$16.00</b></div>
+  <div class="two"><button class="btn ghost full">View cart</button><button class="btn full">Checkout</button></div>
+  <p style="font-size:12px;color:var(--ink3);text-align:center;margin-top:10px">No account needed · pay or confirm on WhatsApp</p>
+ </div>
+ <span class="tag tagabs" style="right:12px;bottom:86px;display:none"></span>
+ </div>
+ <p class="cap"><b>3 · Product.</b> Buy bar always at the bottom; size picked = filled coral. <b>Tap "Add to cart"</b>: the photo jumps into the bag in stop-motion frames, the badge pops, and the mini cart opens. No login wall. <span class="tag">UI-001</span> <span class="tag">UI-008</span> <span class="tag">UI-011</span></p>`;
+
+/* ---------- phone 4: size guide sheet ---------- */
+const SG=[['XS','22'],['S','25'],['M','28'],['L','32'],['XL','37'],['XXL','41'],['3L','45']];
+const sgp=`<div class="ph" id="ph4"><div class="scr">${hdr(4,1)}
+ <div class="gal"><img src="${im(P[0][2],720)}" alt=""></div>
+ </div>
+ <div class="dim on"></div>
+ <div class="sheet on" style="max-height:640px"><div class="grab"></div><div class="shd"><h3>Size guide</h3><button class="x">${ic.x}</button></div>
+  <table class="sg"><tr><th>Size</th><th style="text-align:right">Neck (cm)</th></tr>${SG.map(r=>`<tr class="${r[0]==='M'?'on':''}"><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
+  <div class="howto"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M10 22c3-6 17-6 20 0" stroke="#D9655F" stroke-width="2.2" fill="none" stroke-dasharray="3 3" class="boil"/><circle cx="20" cy="15" r="5" fill="#E9C9B8"/></svg>Measure around the neck with a soft ribbon. Add 2 cm. Between sizes? Take the bigger one.</div>
+  <button class="btn full" style="margin-top:14px">Choose M</button>
+ </div>
+ </div>
+ <p class="cap"><b>4 · Size guide sheet.</b> Opens from "Size guide" next to the sizes: a real table (not a picture), your size highlighted, one short how-to. <span class="tag">UI-008</span> cm values read from today's chart image: confirm.</p>`;
+
+document.getElementById('phones').innerHTML=[home,cat,prod,sgp].map(h=>`<div>${h}</div>`).join('');
+
+/* ---------- desktop ---------- */
+document.getElementById('desk').innerHTML=`<div class="frame">
+ <div class="dhdr"><img class="logo" src="${LOGO}" alt="Pawship"><nav class="dnav"><a href="#" class="on">Shop</a><a href="#">Themes</a><a href="#">New</a><a href="#">Best Sellers</a><a href="#">Sale</a><a href="#">Reseller</a></nav>
+  <div class="dsearch">${ic.search} Search outfits</div><button class="ib">${ic.heart}</button><button class="ib">${ic.bag}<span class="badge">1</span></button></div>
+ <div class="dhero">
+  <div class="txt"><div class="eyebrow">Handmade in Indonesia · shipped worldwide</div><h1 class="boil">Your Pawfriends Deserve the Best</h1><button class="btn">Shop new drop ${ic.chev}</button> <button class="btn ghost" style="margin-left:8px">Size guide</button></div>
+  <div class="polaroid p1 flip" data-imgs="0,2,3,13" data-speed="520"><img src="${im(P[0][2],500)}" alt=""></div>
+  <div class="polaroid p2 flip" data-imgs="8,9,7,1" data-speed="610"><img src="${im(P[8][2],400)}" alt=""></div>
+  <div class="polaroid p3 flip" data-imgs="5,4,10,6" data-speed="470"><img src="${im(P[5][2],340)}" alt=""></div>
+  <span class="stk hop" style="right:40px;bottom:40px">NEW drop!</span>
+ </div>
+ <div class="dshelf">${SHELVES.map(s=>`<a href="#"><img src="${im(s[1],120)}" alt="">${s[0]}</a>`).join('')}</div>
+ <div class="sec"><div class="sh"><h2>Fresh picks</h2><a href="#">See all 126</a></div><div class="dgrid">${P.slice(0,5).map(p=>card(p,400)).join('')}</div></div>
+</div>`;
+
+/* ---------- stop-motion engine ---------- */
+let motion=true;
+const rnd=(a)=>(Math.random()*2-1)*a;
+document.querySelectorAll('.flip').forEach(el=>{
+  const ids=el.dataset.imgs.split(',').map(Number);let k=0;const w=parseInt(getComputedStyle(el).width)*2;
+  ids.forEach(i=>{const pre=new Image();pre.src=im(P[i][2],w)}); // preload frames
+  const tick=()=>{ if(motion){k=(k+1)%ids.length;el.querySelector('img').src=im(P[ids[k]][2],w);
+      el.style.transform=`translate(${rnd(3)}px,${rnd(3)}px) rotate(${rnd(4)}deg)`;}
+    setTimeout(tick,+el.dataset.speed||480)};
+  setTimeout(tick,600);
+});
+// gallery on product: 2-frame wobble
+const gi=document.getElementById('galimg');let gk=0;
+setInterval(()=>{if(!motion)return;gk^=1;gi.style.transform=`rotate(${gk?-.6:.5}deg) scale(${gk?1.015:1})`},420);
+// review strip: stepped swap
+const R=[['Bahannya lembut banget dan ringan','@barkpup · Indonesia'],['The fabric is super soft','@poccothechoco · Singapore'],['Repeat order sih ini','@bubbalatte · Toronto']];let rk=0;
+setInterval(()=>{if(!motion)return;rk=(rk+1)%R.length;const r=document.getElementById('rev');r.querySelector('q').textContent=R[rk][0];r.querySelector('.who').textContent=R[rk][1];r.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i===rk));r.style.transform=`rotate(${rnd(1)}deg)`},2600);
+// segmented picks
+document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const g=document.getElementById(s.dataset.grid);const st=+b.dataset.s;g.innerHTML=sk+sk+sk+sk;setTimeout(()=>{g.innerHTML=P.slice(st,st+4).map(p=>card(p)).join('')},450)}));
+// catalog skeleton -> products popping in one by one (stop motion)
+const g2=document.getElementById('g2');
+const fillCatalog=()=>{g2.innerHTML=sk+sk+sk+sk;setTimeout(()=>{g2.innerHTML='';P.slice(0,8).forEach((p,i)=>setTimeout(()=>{g2.insertAdjacentHTML('beforeend',card(p));const c=g2.lastElementChild;c.style.transform=`rotate(${rnd(3)}deg) translateY(-6px)`;setTimeout(()=>c.style.transform='',120)},i*140))},1200)};
+fillCatalog();
+document.getElementById('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#chips button').forEach(x=>x.classList.toggle('on',x===b));fillCatalog()});
+// sizes
+document.getElementById('sizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#sizes button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('bsize').textContent='Size '+b.textContent;document.getElementById('msize').textContent='Size '+b.textContent+' · Qty 1'});
+// add to cart: stop-motion flight
+const ph3=document.getElementById('ph3');let count=0;
+const addToCart=()=>{
+  const frame=ph3.getBoundingClientRect();const from=document.getElementById('galimg').getBoundingClientRect();const bag=ph3.querySelector('.bagbtn').getBoundingClientRect();
+  const f=document.createElement('img');f.className='flyer';f.src=im(P[0][2],160);ph3.appendChild(f);
+  const sx=Math.max(from.left-frame.left+from.width/2-36,20),sy=Math.max(from.top-frame.top+from.height/2-36,70),ex=bag.left-frame.left-14,ey=bag.top-frame.top-14;
+  const N=6;for(let i=0;i<=N;i++)setTimeout(()=>{const t=i/N;const x=sx+(ex-sx)*t,y=sy+(ey-sy)*t-Math.sin(t*Math.PI)*90;const s=1-.65*t;f.style.left=x+'px';f.style.top=y+'px';f.style.transform=`scale(${s}) rotate(${rnd(14)}deg)`;if(i===N){f.remove();count++;const bd=ph3.querySelector('.badge');bd.style.display='grid';bd.textContent=count;bd.classList.remove('pop');void bd.offsetWidth;bd.classList.add('pop');document.getElementById('cnt').textContent=count;document.getElementById('msize').textContent=document.getElementById('bsize').textContent+' · Qty '+count;ph3.querySelector('.mini > b').textContent='$'+(16*count).toFixed(2);setTimeout(()=>{document.getElementById('dim3').classList.add('on');document.getElementById('cart3').classList.add('on')},260)}},i*95);
+};
+const closeCart=()=>{document.getElementById('dim3').classList.remove('on');document.getElementById('cart3').classList.remove('on')};
+document.getElementById('add').onclick=addToCart;document.getElementById('cx').onclick=closeCart;document.getElementById('dim3').onclick=closeCart;
+document.getElementById('replay').onclick=()=>{closeCart();setTimeout(addToCart,400)};
+document.getElementById('sgopen').onclick=e=>{e.preventDefault();document.getElementById('ph4').scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})};
+document.getElementById('motion').onclick=e=>{motion=!motion;e.target.classList.toggle('on',motion);e.target.textContent=motion?'Motion on':'Motion off';document.body.classList.toggle('mo-off',!motion)};
+setTimeout(addToCart,3200); // auto demo once
+</script>
+</body>
+</html>
