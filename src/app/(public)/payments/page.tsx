@@ -1,13 +1,12 @@
 "use client";
 
-import SingleBanner from "@/components/common/single-banner";
+import PageTitle from "@/components/site/page-title";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Upload } from "lucide-react";
 import React, { useState } from "react";
@@ -28,13 +27,13 @@ export default function AboutUsPage() {
       ],
     },
     {
-      title: "Complete your checkout process",
-      description: 'Until "Confirm order via Whatsapp"',
+      title: "Check out",
+      description: "Sign in and place the order, or send it on WhatsApp",
       details: [
-        "All payment and shipping fee will be finalized in Whatsapp for a faster and more secure payment",
-        "Fill in shipping details",
-        "Choose Manual Payment",
-        'Click "Confirm order via Whatsapp" and send your order summary in whatsapp',
+        "No account is needed to shop — your cart is kept in your browser",
+        'At checkout, sign in and fill in your shipping details, then place the order',
+        'Prefer chat? Tap "Order via WhatsApp" and send us the order summary',
+        "Payment and shipping fee are finalised on WhatsApp for a faster and more secure payment",
       ],
     },
     {
@@ -80,29 +79,13 @@ export default function AboutUsPage() {
   return (
     <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50">
       {/* Hero Section */}
-      <SingleBanner page="payment">
-        <div className="absolute inset-0 bg-black opacity-50"></div>
-        {/* Overlay hitam */}
-        <div className="relative z-10 flex items-center justify-center h-full text-white">
-          <div className="max-w-4xl mx-auto text-center space-y-6">
-            <Badge className="bg-primary text-primary-foreground">
-              Payments
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold mb-6">
-              Payment <span className="text-primary">Guide</span>
-            </h1>
-            <p className="text-lg lg:text-xl">
-              This guide will help you finish your transaction smoothly.
-            </p>
-          </div>
-        </div>
-      </SingleBanner>
+      <PageTitle title="Payments" />
 
       <section className="py-16">
         <div className="container mx-auto px-4">
           <div className="space-y-4 text-center mb-4">
             <h2 className="text-3xl lg:text-4xl font-bold text-foreground leading-tight">
-              Payment Tutorial 🐾
+              Payment tutorial
             </h2>
             <p className="md:text-lg text-muted-foreground max-w-2xl mx-auto">
               Follow the payment steps below to complete your transaction easily

@@ -1,625 +1,386 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Heart,
+  Home,
+  LogOut,
+  Menu,
+  ReceiptText,
+  Search,
+  ShoppingBag,
+  User,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Search,
-  ShoppingCart,
-  User,
-  ChevronDown,
-  Menu,
-  X,
-  ChevronRight,
-  Heart,
-  LogOut,
-  Home,
-  ReceiptText,
-} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import SearchBar from "@/components/search-bar";
+import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select";
-import { signOut, useSession } from "next-auth/react";
-import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
-import { CategoryData } from "@/lib/types/category";
-import { getAll } from "@/lib/apiService";
 import { useFavorites } from "@/context/FavoritesContext";
+import { useCartUI } from "@/context/CartUIContext";
+import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
+import {
+  INFO_LINKS,
+  PICK_SHELVES,
+  RESELLER_LINKS,
+  THEME_SHELVES,
+  TYPE_SHELVES,
+  shelfHref,
+} from "@/lib/etalase";
+import { WA_RETAIL, waLink } from "@/lib/helpers/storefront";
+import { cn } from "@/lib/utils";
 
-interface CollectionData {
-  _id: string;
-  name: string;
-  slug: string;
-  displayOnNavbar: boolean;
+/**
+ * SiteHeader (UI-002, UI-010, UI-011).
+ * Phone/tablet: 56px — logo, search, wishlist, bag + badge, menu (all 44px).
+ * Desktop: 72px — logo, nav Shop · Themes · New · Best Sellers · Sale · Reseller,
+ * search, currency, icons. Panels: one open at a time, hover + click, Esc and
+ * click-outside close, every item is a link.
+ */
+
+const ICON = "size-[22px]";
+const STROKE = 1.8;
+
+type PanelKey = "shop" | "themes" | "reseller" | null;
+
+function CurrencySelect({ compact }: { compact?: boolean }) {
+  const { currency, setCurrency, loading, userCountry } = useCurrency();
+  if (loading) return <span className="px-2 text-[13px] text-ink-3">…</span>;
+  return (
+    <Select value={currency} onValueChange={(v) => setCurrency(v as any)}>
+      <SelectTrigger
+        aria-label="Currency"
+        className={cn(
+          "h-11 w-auto rounded-full border-none bg-transparent px-3 text-sm font-semibold text-ink shadow-none hover:bg-white",
+          compact && "bg-white",
+        )}
+      >
+        <SelectValue placeholder="Currency">
+          {currency}
+          {!compact && userCountry ? ` · ${userCountry}` : ""}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent className="z-[80]">
+        <SelectItem value="USD">USD</SelectItem>
+        <SelectItem value="IDR">IDR</SelectItem>
+        <SelectItem value="SGD">SGD</SelectItem>
+        <SelectItem value="HKD">HKD</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+function CountBadge({ value, pop }: { value: number; pop?: boolean }) {
+  if (!value) return null;
+  return (
+    <span
+      className={cn(
+        "absolute right-1 top-[5px] grid h-[19px] min-w-[19px] place-items-center rounded-[10px] bg-coral px-1 text-xs font-bold leading-none text-white",
+        pop && "pw-pop",
+      )}
+    >
+      {value > 99 ? "99+" : value}
+    </span>
+  );
 }
 
 export default function NavigationHeader() {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedItems, setExpandedItems] = useState<{
-    [key: number]: boolean;
-  }>({});
-  const [expandedSubItems, setExpandedSubItems] = useState<{
-    [key: string]: boolean;
-  }>({});
-
-  const { currency, setCurrency, loading, userCountry } = useCurrency();
+  const pathname = usePathname();
   const { data: session, status } = useSession();
   const { favorites } = useFavorites();
+  const { count } = useCartUI();
 
-  const [cartItemCount, setCartItemCount] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [panel, setPanel] = useState<PanelKey>(null);
+  const [pop, setPop] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [collections, setCollections] = useState<
-    { name: string; href: string }[] | null
-  >(null);
-  const [loadingFetchCollections, setLoadingFetchCollections] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // badge "pop" after add-to-cart (UI-013)
+  useEffect(() => {
+    const onPop = () => {
+      setPop(false);
+      requestAnimationFrame(() => setPop(true));
+      setTimeout(() => setPop(false), 400);
+    };
+    window.addEventListener("cartBadgePop", onPop);
+    return () => window.removeEventListener("cartBadgePop", onPop);
+  }, []);
 
-  const navigation = [
-    { name: "Home", href: "/" },
-    {
-      name: "Our Collections",
-      href: "/our-collections",
-      subItems: [
-        {
-          name: "Collections",
-          subItems: collections,
-        },
-        {
-          name: "New Arrivals",
-          href: "/catalog?filter=new-arrivals",
-        },
-        {
-          name: "Limited Stocks",
-          href: "#",
-        },
-        {
-          name: "Best Sellers",
-          href: "#",
-        },
-        {
-          name: "Sale",
-          href: "#",
-        },
-      ],
-    },
-    {
-      name: "Reseller",
-      href: "/reseller",
-      subItems: [
-        { name: "Partners Program", href: "/reseller" },
-        { name: "White Labeling", href: "/reseller/white-labeling" },
-      ],
-    },
-    {
-      name: "More",
-      href: "/",
-      subItems: [
-        { name: "About Us", href: "/about-us" },
-        { name: "Contact Us", href: "/contact-us" },
-        { name: "Stores", href: "/stores" },
-        { name: "Payments", href: "/payments" },
-        { name: "FAQ", href: "/faq" },
-      ],
-    },
-  ];
+  // close menus on navigation
+  useEffect(() => {
+    setPanel(null);
+    setMenuOpen(false);
+  }, [pathname]);
 
-  const toggleExpandedItem = (index: number) => {
-    setExpandedItems((prev) => {
-      const newState: { [key: number]: boolean } = {};
-      // Close all items first
-      Object.keys(prev).forEach((key) => {
-        newState[parseInt(key)] = false;
-      });
-      // Toggle the clicked one
-      newState[index] = !prev[index];
-      return newState;
-    });
-  };
+  // Esc + click outside close the desktop panel (UI-010)
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPanel(null);
+    const onDown = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setPanel(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [panel]);
 
-  const toggleExpandedSubItem = (key: string) => {
-    setExpandedSubItems((prev) => {
-      const newState: { [key: string]: boolean } = {};
-      // Close all sub items first
-      Object.keys(prev).forEach((k) => {
-        newState[k] = false;
-      });
-      // Toggle the clicked one
-      newState[key] = !prev[key];
-      return newState;
-    });
-  };
+  const hoverOpen = useCallback((key: PanelKey) => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    setPanel(key);
+  }, []);
+  const hoverClose = useCallback(() => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setPanel(null), 150);
+  }, []);
 
   const handleSignOut = async () => {
-    const result = await showConfirmAlert(
-      "You will be logged out of your account",
-      "Yes, logout!",
-    );
-
+    const result = await showConfirmAlert("You will be logged out of your account", "Yes, logout!");
     if (result.isConfirmed) {
       localStorage.removeItem("variantRows");
       localStorage.removeItem("cartItem");
-
       await signOut({ callbackUrl: "/login" });
     }
   };
 
-  const fetchCategory = async () => {
-    try {
-      setLoadingFetchCollections(true);
-      setError(null);
+  const isAuthed = !!session && status === "authenticated";
+  const firstName = session?.user?.fullName?.split(" ")[0];
 
-      const response = await getAll<CollectionData>("/api/public/collections");
+  const navLink = "relative flex h-11 items-center gap-1 rounded-full px-1 text-[15px] font-semibold text-ink hover:text-coral-dark focus-visible:outline-2 focus-visible:outline-coral";
+  const isActive = (href: string) => pathname === href || pathname?.startsWith(href + "/");
 
-      if (response.data) {
-        // Filter only collections with displayOnNavbar: true
-        const filteredCollections = response.data.filter(
-          (el: CollectionData) => el.displayOnNavbar === true,
-        );
-
-        let mappingCollections = filteredCollections.map(
-          (el: CollectionData) => ({
-            name: el.name,
-            href: `/catalog?collection=${el.slug}`,
-          }),
-        );
-
-        setCollections([
-          {
-            name: "All Collections",
-            href: "/catalog",
-          },
-          ...mappingCollections,
-        ]);
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoadingFetchCollections(false);
-    }
-  };
-
-  const updateCartItemCount = () => {
-    try {
-      const cartItem = localStorage.getItem("cartItem");
-      if (cartItem) {
-        const items = JSON.parse(cartItem);
-        // Count unique items (length) instead of total quantity
-        const totalItems = Array.isArray(items) ? items.length : 0;
-        setCartItemCount(totalItems);
-      } else {
-        setCartItemCount(0);
-      }
-    } catch (error) {
-      console.error("Error reading cart items:", error);
-      setCartItemCount(0);
-    }
-  };
-
-  useEffect(() => {
-    fetchCategory();
-
-    // Update cart count on mount
-    if (session && status === "authenticated") {
-      updateCartItemCount();
-    }
-
-    // Listen for storage changes (when cart is updated from other tabs/windows)
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "cartItem") {
-        updateCartItemCount();
-      }
-    };
-
-    // Listen for custom cart update event (when cart is updated in same tab)
-    const handleCartUpdate = () => {
-      updateCartItemCount();
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("cartUpdated", handleCartUpdate);
-
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("cartUpdated", handleCartUpdate);
-    };
-  }, [session, status]);
+  const panelTrigger = (key: Exclude<PanelKey, null>, label: string) => (
+    <div onMouseEnter={() => hoverOpen(key)} onMouseLeave={hoverClose} className="relative">
+      <button
+        type="button"
+        aria-expanded={panel === key}
+        aria-haspopup="true"
+        onClick={() => setPanel(panel === key ? null : key)}
+        className={cn(navLink, panel === key && "text-coral-dark")}
+      >
+        {label}
+        <ChevronDown className={cn("size-4 transition-transform", panel === key && "rotate-180")} strokeWidth={2} />
+      </button>
+      {panel === key && (
+        <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-2">
+          <div className="min-w-[240px] rounded-3xl bg-white p-3 shadow-[0_16px_40px_rgba(60,30,25,.14)]">
+            {key === "shop" && (
+              <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 p-1">
+                <p className="col-span-2 px-3 pb-1 pt-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">Shop by type</p>
+                {TYPE_SHELVES.map((s) => (
+                  <Link key={s.slug} href={shelfHref(s)} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
+                    {s.name}
+                  </Link>
+                ))}
+                <p className="col-span-2 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">Shop by pick</p>
+                {PICK_SHELVES.map((s) => (
+                  <Link key={s.slug} href={shelfHref(s)} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
+                    {s.name}
+                  </Link>
+                ))}
+                <Link href="/catalog" className="col-span-2 mt-2 rounded-xl px-3 py-2.5 text-sm font-bold text-coral-dark hover:bg-cream">
+                  All products →
+                </Link>
+              </div>
+            )}
+            {key === "themes" &&
+              THEME_SHELVES.slice(0, 4).map((s) => (
+                <Link key={s.slug} href={shelfHref(s)} className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
+                  {s.name}
+                </Link>
+              ))}
+            {key === "reseller" &&
+              RESELLER_LINKS.map((s) => (
+                <Link key={s.href} href={s.href} className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
+                  {s.name}
+                </Link>
+              ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      {/* Announcement Bar */}
-      <div className="bg-primary text-primary-foreground text-center py-2 text-sm">
-        <p>
-          Chat with us on WhatsApp for orders, updates & support
-          <Link
-            href={`https://wa.me/628158843760`}
-            target="_blank"
-            className="text-primary-foreground underline p-0 ml-1 h-auto"
-          >
-            Chat Now
-          </Link>
-        </p>
+    <header className="sticky top-0 z-50 w-full bg-cream/90 backdrop-blur-[10px]">
+      {/* Desktop one-line bar, retail number (UI-011). Removed on phone/tablet. */}
+      <div className="hidden h-9 items-center justify-center bg-ink text-[13px] text-white lg:flex">
+        Questions about sizes or orders?
+        <a href={waLink("Hi Pawship, I'd like to ask about your products", WA_RETAIL)} target="_blank" rel="noopener" className="ml-1.5 font-semibold underline underline-offset-2">
+          Chat on WhatsApp
+        </a>
       </div>
 
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="flex items-center space-x-2">
-            <Image
-              src="/images/transparent-logo-2.png"
-              alt="Pawship"
-              width={120}
-              height={40}
-              className="h-10 w-auto"
-            />
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-1 pl-4 pr-2 lg:h-[72px] lg:gap-7 lg:px-8">
+        <Link href="/" aria-label="Pawship home" className="mr-auto flex items-center lg:mr-0">
+          <Image src="/images/transparent-logo-2.png" alt="Pawship" width={120} height={40} priority className="h-[26px] w-auto lg:h-[30px]" />
+        </Link>
+
+        {/* Desktop nav */}
+        <nav ref={navRef} aria-label="Main" className="hidden items-center gap-5 lg:flex">
+          {panelTrigger("shop", "Shop")}
+          {panelTrigger("themes", "Themes")}
+          <Link href="/shop/new" className={cn(navLink, isActive("/shop/new") && "text-coral-dark")}>New</Link>
+          <Link href="/shop/best-sellers" className={cn(navLink, isActive("/shop/best-sellers") && "text-coral-dark")}>Best Sellers</Link>
+          <Link href="/shop/sale" className={cn(navLink, isActive("/shop/sale") && "text-coral-dark")}>Sale</Link>
+          {panelTrigger("reseller", "Reseller")}
+        </nav>
+
+        <div className="flex items-center gap-1 lg:ml-auto">
+          {/* Desktop search pill */}
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="hidden h-11 w-[220px] items-center gap-2 rounded-full bg-white px-4 text-sm text-ink-3 xl:flex"
+          >
+            <Search className="size-[18px]" strokeWidth={STROKE} /> Search outfits
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search"
+            className="relative grid size-11 place-items-center rounded-full xl:hidden"
+          >
+            <Search className={ICON} strokeWidth={STROKE} />
+          </button>
+
+          <div className="hidden lg:block">
+            <CurrencySelect />
+          </div>
+
+          <Link href="/wishlist" aria-label="Wishlist" className="relative grid size-11 place-items-center rounded-full">
+            <Heart className={ICON} strokeWidth={STROKE} />
+            <CountBadge value={favorites.size} />
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden xl:flex items-center space-x-6">
-            {navigation.map((item, idx) => (
-              <Fragment key={idx}>
-                {item.subItems ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className="flex items-center space-x-1 text-foreground hover:text-primary transition-colors relative group py-3">
-                      <span>{item.name}</span>
-                      <ChevronDown className="h-4 w-4" />
-                      <span
-                        className={`absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all group-hover:w-full`}
-                      ></span>
-                    </DropdownMenuTrigger>
+          <Link href="/cart" aria-label={`Cart, ${count} items`} data-cart-icon className="relative grid size-11 place-items-center rounded-full">
+            <ShoppingBag className={ICON} strokeWidth={STROKE} />
+            <CountBadge value={count} pop={pop} />
+          </Link>
 
-                    <DropdownMenuContent className="w-38">
-                      {item.subItems.map((subItem, idx) => (
-                        <Fragment key={idx}>
-                          {subItem.subItems ? (
-                            <DropdownMenuSub>
-                              <DropdownMenuSubTrigger>
-                                {subItem.name}
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuPortal>
-                                <DropdownMenuSubContent>
-                                  {subItem.subItems.map((subItem, idx) => (
-                                    <DropdownMenuItem asChild key={idx}>
-                                      <Link href={subItem.href}>
-                                        {subItem.name}
-                                      </Link>
-                                    </DropdownMenuItem>
-                                  ))}
-                                </DropdownMenuSubContent>
-                              </DropdownMenuPortal>
-                            </DropdownMenuSub>
-                          ) : (
-                            <DropdownMenuItem asChild key={idx}>
-                              <Link href={subItem.href ?? "/"}>
-                                {subItem.name}
-                              </Link>
-                            </DropdownMenuItem>
-                          )}
-                        </Fragment>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
-                  <Link
-                    href={item.href}
-                    className="text-foreground hover:text-primary transition-colors relative group py-3"
-                  >
-                    {item.name}
-                    <span
-                      className={`absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all group-hover:w-full`}
-                    ></span>
-                  </Link>
-                )}
-              </Fragment>
-            ))}
-          </nav>
-
-          {/* Right Side Actions */}
-          <div className="flex items-center">
-            {/* Location */}
-            <div className="hidden lg:flex">
-              {loading ? (
-                <p>Detecting location...</p>
-              ) : (
-                <div className="relative">
-                  <Select
-                    value={currency}
-                    onValueChange={(value) => setCurrency(value as any)}
-                  >
-                    <SelectTrigger className="w-auto bg-transparent border-none outline-none hover:bg-accent hover:text-accent-foreground transition-colors rounded-md p-2">
-                      {/* <SelectValue placeholder="Select Currency" /> */}
-                      <SelectValue placeholder="Select Currency">
-                        {currency && (
-                          <span>
-                            {currency} - {userCountry}
-                          </span>
-                        )}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD</SelectItem>
-                      <SelectItem value="IDR">IDR</SelectItem>
-                      <SelectItem value="SGD">SGD</SelectItem>
-                      <SelectItem value="HKD">HKD</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-
-            {/* Search */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsSearchOpen(true)}
-              className="flex items-center space-x-2"
-            >
-              <Search className="h-4 w-4" />
-            </Button>
-
-            {/* nav item favorite and cart  */}
-            {/* Favorite */}
-            <Button variant="ghost" size="sm" className="relative" asChild>
-              <Link href="/wishlist">
-                <Heart className="h-4 w-4" />
-                {session && status === "authenticated" && (
-                  <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
-                    {favorites.size > 99 ? "99+" : favorites.size}
-                  </span>
-                )}
-              </Link>
-            </Button>
-
-            {/* Cart */}
-            <Button variant="ghost" size="sm" className="relative" asChild>
-              <Link href="/cart">
-                <ShoppingCart className="h-4 w-4" />
-                {session && status === "authenticated" && (
-                  <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
-                    {cartItemCount > 99 ? "99+" : cartItemCount}
-                  </span>
-                )}
-              </Link>
-            </Button>
-
-            {/* User */}
-            {session && status === "authenticated" ? (
+          {/* Account (desktop) */}
+          <div className="hidden lg:block">
+            {isAuthed ? (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="relative flex items-center space-x-1"
-                  >
-                    <span className="hidden sm:inline">
-                      Halo, {session.user?.fullName.split(" ")[0]}
-                    </span>
-                    <User className="h-4 w-4" />
-                  </Button>
+                <DropdownMenuTrigger className="flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink hover:bg-white">
+                  <User className={ICON} strokeWidth={STROKE} />
+                  <span className="max-w-[90px] truncate">{firstName}</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem className="sm:hidden font-medium">
-                    <User className="h-4 w-4" />
-                    <span>Halo, {session.user?.fullName.split(" ")[0]}</span>
-                  </DropdownMenuItem>
-                  <div className="sm:hidden border-t my-1"></div>
                   {session.user.role === "admin" && (
-                    <DropdownMenuItem asChild className="cursor-pointer">
-                      <Link
-                        href="/dashboard"
-                        className="flex items-center space-x-2"
-                      >
-                        <Home className="h-4 w-4" />
-                        <span>CMS Admin</span>
-                      </Link>
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard"><Home className="size-4" /> CMS Admin</Link>
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem asChild className="cursor-pointer">
-                    <Link
-                      href="/my-orders"
-                      className="flex items-center space-x-2"
-                    >
-                      <ReceiptText className="h-4 w-4" />
-                      <span>My Orders</span>
-                    </Link>
+                  <DropdownMenuItem asChild>
+                    <Link href="/my-orders"><ReceiptText className="size-4" /> My orders</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="cursor-pointer">
-                    <Link
-                      href="/wishlist"
-                      className="flex items-center space-x-2"
-                    >
-                      <Heart className="h-4 w-4" />
-                      <span>My Wishlist</span>
-                    </Link>
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile"><User className="size-4" /> Profile</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="cursor-pointer">
-                    <Link
-                      href="/profile"
-                      className="flex items-center space-x-2"
-                    >
-                      <User className="h-4 w-4" />
-                      <span>Profile</span>
-                    </Link>
-                  </DropdownMenuItem>
-                  <div className=" border-t my-1"></div>
-                  <DropdownMenuItem asChild className="cursor-pointer">
-                    <button
-                      onClick={handleSignOut}
-                      className="flex items-center space-x-2 w-full"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>Logout</span>
-                    </button>
+                  <DropdownMenuItem onSelect={handleSignOut}>
+                    <LogOut className="size-4" /> Log out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                className="relative flex items-center space-x-1"
-              >
-                <Link href={"/login"}>
-                  <User className="h-4 w-4" />
-                </Link>
-              </Button>
+              <Link href="/login" aria-label="Sign in" className="grid size-11 place-items-center rounded-full">
+                <User className={ICON} strokeWidth={STROKE} />
+              </Link>
             )}
-
-            {/* Mobile Menu Toggle */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="xl:hidden"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-            >
-              {isMenuOpen ? (
-                <X className="h-4 w-4" />
-              ) : (
-                <Menu className="h-4 w-4" />
-              )}
-            </Button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            className="grid size-11 place-items-center rounded-full lg:hidden"
+          >
+            <Menu className={ICON} strokeWidth={STROKE} />
+          </button>
         </div>
-
-        {/* Mobile Navigation Menu */}
-        {isMenuOpen && (
-          <div className="xl:hidden border-t py-4">
-            <nav className="flex flex-col space-y-2">
-              {navigation.map((item, idx) => (
-                <Fragment key={idx}>
-                  {item.subItems ? (
-                    <div className="space-y-2">
-                      <button
-                        onClick={() => toggleExpandedItem(idx)}
-                        className="flex items-center justify-between w-full text-left font-medium text-foreground hover:text-primary transition-colors py-2"
-                      >
-                        <span>{item.name}</span>
-                        <ChevronRight
-                          className={`h-4 w-4 transition-transform ${
-                            expandedItems[idx] ? "rotate-90" : ""
-                          }`}
-                        />
-                      </button>
-
-                      {expandedItems[idx] && (
-                        <div className="pl-4 space-y-2">
-                          {item.subItems.map((subItem, subIdx) => (
-                            <div key={subIdx}>
-                              {subItem.subItems ? (
-                                <div className="space-y-2">
-                                  <button
-                                    onClick={() =>
-                                      toggleExpandedSubItem(`${idx}-${subIdx}`)
-                                    }
-                                    className="flex items-center justify-between w-full text-left text-sm text-muted-foreground hover:text-primary py-1"
-                                  >
-                                    <span>{subItem.name}</span>
-                                    <ChevronRight
-                                      className={`h-3 w-3 transition-transform ${
-                                        expandedSubItems[`${idx}-${subIdx}`]
-                                          ? "rotate-90"
-                                          : ""
-                                      }`}
-                                    />
-                                  </button>
-
-                                  {expandedSubItems[`${idx}-${subIdx}`] && (
-                                    <div className="pl-4 space-y-1">
-                                      {subItem.subItems.map(
-                                        (nestedItem, nestedIdx) => (
-                                          <Link
-                                            href={nestedItem.href}
-                                            onClick={() => setIsMenuOpen(false)}
-                                            className="block text-xs text-muted-foreground hover:text-primary py-1"
-                                            key={nestedIdx}
-                                          >
-                                            {nestedItem.name}
-                                          </Link>
-                                        ),
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <Link
-                                  href={subItem.href || "/"}
-                                  onClick={() => setIsMenuOpen(false)}
-                                  className="block text-sm text-muted-foreground hover:text-primary py-1"
-                                >
-                                  {subItem.name}
-                                </Link>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <Link
-                      href={item.href || "/"}
-                      onClick={() => setIsMenuOpen(false)}
-                      className="text-foreground hover:text-primary transition-colors py-2"
-                    >
-                      {item.name}
-                    </Link>
-                  )}
-                </Fragment>
-              ))}
-            </nav>
-
-            <div className="lg:hidden mt-4">
-              {loading ? (
-                <p>Detecting location...</p>
-              ) : (
-                <div className="relative">
-                  <Select
-                    value={currency}
-                    onValueChange={(value) => setCurrency(value as any)}
-                  >
-                    <SelectTrigger className="w-auto bg-transparent border-none outline-none hover:bg-accent hover:text-accent-foreground transition-colors rounded-md p-2">
-                      {/* <SelectValue placeholder="Select Currency" /> */}
-                      <SelectValue placeholder="Select Currency">
-                        {currency && (
-                          <span>
-                            {currency} - {userCountry}
-                          </span>
-                        )}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD</SelectItem>
-                      <SelectItem value="IDR">IDR</SelectItem>
-                      <SelectItem value="SGD">SGD</SelectItem>
-                      <SelectItem value="HKD">HKD</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Search Bar Navigation */}
-      {isSearchOpen && <SearchBar setIsSearchOpen={setIsSearchOpen} />}
+      {/* Phone / tablet menu sheet: SHOP BY TYPE first, then picks, themes, info */}
+      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" desktop="left" labelledBy="menu-title">
+        <MenuGroup title="Shop by type">
+          {TYPE_SHELVES.map((s) => (
+            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
+          ))}
+          <MenuLink href="/catalog">All products</MenuLink>
+        </MenuGroup>
+        <MenuGroup title="Shop by pick">
+          {PICK_SHELVES.map((s) => (
+            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
+          ))}
+        </MenuGroup>
+        <MenuGroup title="Shop by theme">
+          {THEME_SHELVES.slice(0, 4).map((s) => (
+            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
+          ))}
+        </MenuGroup>
+        <MenuGroup title="Info">
+          {INFO_LINKS.map((l) => (
+            <MenuLink key={l.href} href={l.href}>{l.name}</MenuLink>
+          ))}
+          {RESELLER_LINKS.map((l) => (
+            <MenuLink key={l.href} href={l.href}>Reseller · {l.name}</MenuLink>
+          ))}
+        </MenuGroup>
+        <MenuGroup title="Account">
+          {isAuthed ? (
+            <>
+              {session.user.role === "admin" && <MenuLink href="/dashboard">CMS Admin</MenuLink>}
+              <MenuLink href="/my-orders">My orders</MenuLink>
+              <MenuLink href="/profile">Profile</MenuLink>
+              <button type="button" onClick={handleSignOut} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
+                Log out <LogOut className="size-[18px]" strokeWidth={STROKE} />
+              </button>
+            </>
+          ) : (
+            <MenuLink href="/login">Sign in</MenuLink>
+          )}
+          <div className="flex h-12 items-center justify-between text-[15px] font-semibold text-ink">
+            Currency <CurrencySelect compact />
+          </div>
+        </MenuGroup>
+      </BottomSheet>
+
+      {searchOpen && <SearchBar setIsSearchOpen={setSearchOpen} />}
     </header>
+  );
+}
+
+function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-4">
+      <p className="mb-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function MenuLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex h-12 items-center justify-between border-b border-line text-[15px] font-semibold text-ink">
+      {children}
+      <ChevronRight className="size-[18px] text-ink-3" strokeWidth={2} />
+    </Link>
   );
 }

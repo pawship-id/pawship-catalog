@@ -1,29 +1,28 @@
-import BackInStock from "@/components/landing-page/back-in-stock";
-import ConnectWithUs from "@/components/landing-page/connect-with-us";
-import FeaturedCategory from "@/components/landing-page/featured-category";
-import FeaturedProduct from "@/components/landing-page/featured-product";
-import HeroSection from "@/components/landing-page/hero-section";
-import HomeBannerCarousel from "@/components/landing-page/home-banner-carousel";
-import LatestReels from "@/components/landing-page/latest-reels";
-import OurGalery from "@/components/landing-page/our-galery";
-import ResellerProgramHighlight from "@/components/landing-page/reseller-program-highlight";
-import Testimonial from "@/components/landing-page/testimonial";
-import WhyPawship from "@/components/landing-page/why-pawship";
+import Hero from "@/components/home/hero";
+import { FreshPicks, ResellerRow, ReviewStrip, ShopByType } from "@/components/home/sections";
+import { getHomeData } from "@/lib/data/storefront";
 
-export default function Home() {
+// UI-003: products are in the server HTML — no "Loading…", no 5s client wait.
+// Rendered per request; the data itself is cached for 5 minutes
+// (unstable_cache in lib/data/storefront), so pages stay fast without
+// touching the database at build time.
+export const dynamic = "force-dynamic";
+
+/**
+ * Home (UI-002, UI-004, UI-005): hero → Shop by type → Fresh picks →
+ * review strip → reseller row → footer. About four phone screens.
+ */
+export default async function Home() {
+  const data = await getHomeData();
+  const resellerImage = data.picks.find((p) => p.products.length)?.products[2]?.productMedia?.find((m) => m.type === "image")?.imageUrl;
+
   return (
     <>
-      {/* <HeroSection /> */}
-      <HomeBannerCarousel page="home" />
-      <FeaturedProduct />
-      <FeaturedCategory />
-      <BackInStock />
-      <WhyPawship />
-      <OurGalery />
-      <Testimonial />
-      <ResellerProgramHighlight />
-      <ConnectWithUs />
-      <LatestReels />
+      <Hero images={data.heroImages} />
+      <ShopByType tiles={data.tiles} />
+      <FreshPicks picks={data.picks} total={data.total} />
+      <ReviewStrip />
+      <ResellerRow image={resellerImage} />
     </>
   );
 }

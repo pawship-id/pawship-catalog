@@ -1,192 +1,114 @@
 "use client";
 import React, { useState } from "react";
-import { Heart, ShoppingCart } from "lucide-react";
-import { Button } from "./ui/button";
+import Link from "next/link";
+import Image from "next/image";
+import { Heart } from "lucide-react";
 import { ProductData, VariantRow } from "@/lib/types/product";
-import { useRouter } from "next/navigation";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useFavorites } from "@/context/FavoritesContext";
-import { hasTag, isNewArrival } from "@/lib/helpers/product";
-import { useSession } from "next-auth/react";
-import AddToCartModal from "./add-to-cart-modal";
-import Image from "next/image";
-import { showSuccessAlert } from "@/lib/helpers/sweetalert2";
+import { isNewArrival } from "@/lib/helpers/product";
+import { titleCase } from "@/lib/helpers/storefront";
+import { cn } from "@/lib/utils";
 
 interface ProductCardProps {
   product: ProductData;
   onFavoriteToggle?: () => void;
+  /** First-screen cards load eagerly (UI-003). */
+  priority?: boolean;
+  className?: string;
 }
 
-export default function ProductCard({
-  product,
-  onFavoriteToggle,
-}: ProductCardProps) {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isTogglingFavorite, setIsTogglingFavorite] = useState(false);
+/**
+ * ProductCard (UI-007): one link around photo + name + price, a separate 44px
+ * heart button, 1:1 photo, "New" pill, Title-case 2-line name, price 15/700.
+ * No add-to-cart here — sizes are picked on the product page.
+ */
+export default function ProductCard({ product, onFavoriteToggle, priority, className }: ProductCardProps) {
+  const [busy, setBusy] = useState(false);
   const { currency, format } = useCurrency();
-  const { data: session } = useSession();
   const { isFavorite, toggleFavorite } = useFavorites();
 
-  const router = useRouter();
+  const images = (product.productMedia || []).filter((m) => m.type === "image");
+  const cover = images[0]?.imageUrl;
+  const name = titleCase(product.productName);
 
-  const handleToggleFavorite = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-
-    if (!session?.user?.id) {
-      // Redirect to login if not authenticated
-      router.push("/login");
-      return;
-    }
-
-    if (isTogglingFavorite) return;
-
-    setIsTogglingFavorite(true);
-    const result = await toggleFavorite(product._id);
-    setIsTogglingFavorite(false);
-
-    // Show notification
-    if (result) {
-      showSuccessAlert("Success", "Product added to wishlist");
-    } else {
-      showSuccessAlert("Success", "Product removed from wishlist");
-    }
-
-    // Call callback if provided (for wishlist page to refresh)
-    if (onFavoriteToggle) {
-      onFavoriteToggle();
-    }
-  };
-
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsModalOpen(true);
-  };
-
-  const productMedia =
-    product.productMedia?.length > 0 ? product.productMedia.slice(0, 2) : [];
-
-  const variants: VariantRow[] | undefined = product.productVariantsData;
-
-  // Minimum base price across variants for the selected currency.
-  // Promotions are now applied via code at checkout, so the catalog shows the
-  // base price with no automatic strikethrough.
-  const variantPrices = (variants || [])
+  const variants: VariantRow[] = product.productVariantsData || [];
+  const prices = variants
     .map((v) => v.price?.[currency])
     .filter((p: any): p is number => typeof p === "number" && p > 0);
-  const minPrice = variantPrices.length ? Math.min(...variantPrices) : 0;
-  const minOriginalPrice: number | null = null;
+  const minPrice = prices.length ? Math.min(...prices) : 0;
+  const hasRange = prices.length > 1 && Math.max(...prices) !== minPrice;
+
+  const fav = isFavorite(product._id);
+
+  const onHeart = async () => {
+    if (busy) return;
+    setBusy(true);
+    await toggleFavorite(product._id);
+    setBusy(false);
+    onFavoriteToggle?.();
+  };
 
   return (
-    <div className="group relative bg-white rounded-lg shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 h-full flex flex-col max-w-xs">
-      {/* Badges */}
-      <div className="absolute top-4 left-4 z-10 flex gap-2">
-        {isNewArrival(product.createdAt) ? (
-          <span className="bg-emerald-500 text-white text-xs font-semibold px-2 py-1 rounded-full">
-            New Arrivals
-          </span>
-        ) : hasTag(product.tags, "best sellers").isFound ? (
-          <span className="bg-blue-500 text-white text-xs font-semibold px-2 py-1 rounded-full">
-            Best Sellers
-          </span>
-        ) : (
-          ""
-        )}
-      </div>
-
-      {/* Main Image */}
-      <div
-        onClick={() => router.push(`/product/${product.slug}`)}
-        className="relative aspect-square overflow-hidden cursor-pointer"
-        onMouseEnter={() => {
-          if (productMedia?.length > 1) setCurrentImageIndex(1);
-        }}
-        onMouseLeave={() => setCurrentImageIndex(0)}
-      >
-        <div className="relative w-full h-full">
-          {productMedia?.map((image, index) => (
+    <div className={cn("group relative", className)}>
+      <Link href={`/product/${product.slug}`} className="block text-ink no-underline outline-offset-4">
+        <div className="relative aspect-square overflow-hidden rounded-2xl bg-sand">
+          {cover && (
             <Image
-              key={index}
-              src={image.imageUrl}
-              alt={`Image product ${product.productName} - ${index + 1}`}
+              src={cover}
+              alt={name}
               fill
-              sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-              className={`object-cover transition-opacity duration-500 ${
-                index === currentImageIndex ? "opacity-100" : "opacity-0"
-              }`}
+              priority={priority}
+              loading={priority ? "eager" : "lazy"}
+              sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"
+              className="object-cover transition-opacity duration-300"
             />
-          ))}
+          )}
+          {images[1] && (
+            <Image
+              src={images[1].imageUrl}
+              alt=""
+              fill
+              loading="lazy"
+              sizes="(min-width: 1024px) 20vw, 1px"
+              className="hidden object-cover opacity-0 transition-opacity duration-300 lg:block lg:group-hover:opacity-100"
+            />
+          )}
+          {isNewArrival(product.createdAt) && (
+            <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-[3px] text-xs font-bold text-ink">
+              New
+            </span>
+          )}
         </div>
-
-        {/* Thumbnails */}
-        {productMedia?.length > 1 && (
-          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-            {productMedia.map((_, index) => (
-              <button
-                key={index}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCurrentImageIndex(index);
-                }}
-                className={`w-2 h-2 rounded-full transition-all duration-200 ${
-                  index === currentImageIndex
-                    ? "bg-white scale-125"
-                    : "bg-white/60 hover:bg-white/80"
-                } cursor-pointer`}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Product Info */}
-      <div className="p-4 flex-1 flex flex-col">
-        {/* Name + Wishlist */}
-        <div className="flex items-start justify-between mb-3">
-          <h3 className="font-semibold text-gray-900 line-clamp-2 group-hover:text-gray-700 transition-colors duration-200 flex-1 pr-2">
-            {product.productName}
-          </h3>
-          <Heart
-            onClick={handleToggleFavorite}
-            className={`w-5 h-5 transition-all duration-200 flex-shrink-0 ${
-              isFavorite(product._id)
-                ? "fill-red-500 text-red-500"
-                : "text-gray-400 hover:text-red-500"
-            } ${isTogglingFavorite ? "opacity-50" : "cursor-pointer"}`}
-          />
+        <div className="mt-2 line-clamp-2 text-sm font-semibold leading-[1.3]">{name}</div>
+        <div className="mt-1 text-[15px] font-bold">
+          {hasRange && <span className="mr-1 text-xs font-semibold text-ink-3">from</span>}
+          {format(minPrice)}
         </div>
+      </Link>
+      <button
+        type="button"
+        onClick={onHeart}
+        aria-pressed={fav}
+        aria-label={fav ? `Remove ${name} from wishlist` : `Save ${name} to wishlist`}
+        className="absolute right-1 top-1 grid size-11 place-items-center"
+      >
+        <Heart
+          className={cn("size-5", fav ? "fill-coral stroke-coral" : "fill-white/85 stroke-ink", busy && "opacity-50")}
+          strokeWidth={1.8}
+        />
+      </button>
+    </div>
+  );
+}
 
-        {/* Bottom: Price + Button */}
-        <div className="mt-auto">
-          <div className="mb-3">
-            {/* Only show strikethrough price for non-reseller users */}
-            {minOriginalPrice && (
-              <p className="text-sm text-gray-400 line-through">
-                {format(minOriginalPrice)}
-              </p>
-            )}
-            <p className="text-lg font-bold text-gray-900">
-              {format(minPrice)}
-            </p>
-          </div>
-
-          <Button
-            variant="outline"
-            onClick={handleAddToCart}
-            className="w-full py-1 bg-primary/85 text-white border-primary rounded-lg font-semibold transition-all duration-200 hover:bg-primary hover:text-white flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <ShoppingCart className="w-4 h-4" />
-            Add to Cart
-          </Button>
-        </div>
-      </div>
-
-      {/* Add to Cart Modal */}
-      <AddToCartModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        product={product}
-      />
+/** Card-shaped placeholder with the stepped shimmer (UI-003). */
+export function SkeletonCard() {
+  return (
+    <div aria-hidden className="block">
+      <div className="pw-skeleton aspect-square rounded-2xl" />
+      <div className="mt-2 h-3 rounded-md bg-[#F1E6E2]" />
+      <div className="mt-2 h-3 w-2/5 rounded-md bg-[#F1E6E2]" />
     </div>
   );
 }

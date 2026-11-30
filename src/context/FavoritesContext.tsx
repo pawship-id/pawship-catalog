@@ -1,41 +1,89 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
+
+/**
+ * Wishlist for everyone (UI-001): signed-in shoppers use /api/favorites,
+ * guests keep their hearts in localStorage. On sign-in the guest list is
+ * merged into the account and cleared.
+ */
 
 interface FavoritesContextType {
   favorites: Set<string>;
   toggleFavorite: (productId: string) => Promise<boolean>;
   isFavorite: (productId: string) => boolean;
   refreshFavorites: () => Promise<void>;
+  isGuest: boolean;
 }
 
-const FavoritesContext = createContext<FavoritesContextType | undefined>(
-  undefined
-);
+const GUEST_KEY = "guestFavorites";
+
+const readGuest = (): string[] => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(GUEST_KEY) || "[]");
+    return Array.isArray(raw) ? raw.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeGuest = (ids: string[]) => {
+  localStorage.setItem(GUEST_KEY, JSON.stringify(ids));
+};
+
+const FavoritesContext = createContext<FavoritesContextType | undefined>(undefined);
 
 export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const merging = useRef(false);
+  const userId = session?.user?.id;
+
+  const fetchServerFavorites = async (): Promise<Set<string>> => {
+    const response = await fetch("/api/favorites");
+    const data = await response.json();
+    if (!data.success) return new Set();
+    return new Set<string>(
+      data.data.map((fav: any) => {
+        const id = fav.productId?._id || fav.productId;
+        return typeof id === "string" ? id : String(id);
+      }),
+    );
+  };
 
   const fetchFavorites = async () => {
-    if (!session?.user?.id) {
-      setFavorites(new Set());
+    if (status === "loading") return;
+
+    if (!userId) {
+      setFavorites(new Set(readGuest()));
       return;
     }
 
     try {
-      const response = await fetch("/api/favorites");
-      const data = await response.json();
+      let ids = await fetchServerFavorites();
 
-      if (data.success) {
-        const favoriteIds = new Set<string>(
-          data.data.map((fav: any) => {
-            const id = fav.productId._id || fav.productId;
-            return typeof id === "string" ? id : String(id);
-          })
+      // merge hearts the shopper set while browsing as a guest
+      const guest = readGuest().filter((id) => !ids.has(id));
+      if (guest.length && !merging.current) {
+        merging.current = true;
+        await Promise.all(
+          guest.map((productId) =>
+            fetch("/api/favorites", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ productId }),
+            }).catch(() => null),
+          ),
         );
-        setFavorites(favoriteIds);
+        writeGuest([]);
+        ids = await fetchServerFavorites();
+        merging.current = false;
+      } else if (!guest.length) {
+        writeGuest([]);
       }
+
+      setFavorites(ids);
     } catch (error) {
       console.error("Error fetching favorites:", error);
     }
@@ -43,19 +91,24 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     fetchFavorites();
-  }, [session]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, status]);
 
   const toggleFavorite = async (productId: string): Promise<boolean> => {
-    if (!session?.user?.id) {
-      return false;
+    if (!userId) {
+      const ids = new Set(readGuest());
+      const nowFavorite = !ids.has(productId);
+      if (nowFavorite) ids.add(productId);
+      else ids.delete(productId);
+      writeGuest([...ids]);
+      setFavorites(new Set(ids));
+      return nowFavorite;
     }
 
     try {
       const response = await fetch("/api/favorites", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId }),
       });
 
@@ -63,13 +116,10 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
       if (data.success) {
         setFavorites((prev) => {
-          const newFavorites = new Set(prev);
-          if (data.isFavorite) {
-            newFavorites.add(productId);
-          } else {
-            newFavorites.delete(productId);
-          }
-          return newFavorites;
+          const next = new Set(prev);
+          if (data.isFavorite) next.add(productId);
+          else next.delete(productId);
+          return next;
         });
         return data.isFavorite;
       }
@@ -80,9 +130,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const isFavorite = (productId: string): boolean => {
-    return favorites.has(productId);
-  };
+  const isFavorite = (productId: string): boolean => favorites.has(productId);
 
   const refreshFavorites = async () => {
     await fetchFavorites();
@@ -90,7 +138,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <FavoritesContext.Provider
-      value={{ favorites, toggleFavorite, isFavorite, refreshFavorites }}
+      value={{ favorites, toggleFavorite, isFavorite, refreshFavorites, isGuest: !userId }}
     >
       {children}
     </FavoritesContext.Provider>
