@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PageTitle from "@/components/site/page-title";
-import { Clock, MapPin, Phone, Store } from "lucide-react";
+import { ChevronRight, Clock, MapPin, Phone, Star, Store } from "lucide-react";
+import Link from "next/link";
 import React from "react";
 import Image from "next/image";
 
@@ -131,6 +132,24 @@ export default function StorePage() {
                   </div>
                 </div>
               </div>
+
+              {/* Google review: links to /google-review (branch picker) */}
+              <Link
+                href="/google-review"
+                className="group flex items-center gap-4 rounded-3xl bg-blush p-4 text-ink transition-shadow hover:shadow-[inset_0_0_0_2px_var(--color-coral)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-coral lg:p-5"
+              >
+                <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-butter shadow-[2px_2px_0_var(--color-ink)]">
+                  <Star className="size-6 fill-white text-ink" strokeWidth={1.8} aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-lg font-extrabold leading-tight">Visited our store?</p>
+                  <p className="text-sm text-ink-2">Leave us a Google review, it only takes a minute.</p>
+                </div>
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-coral text-white group-hover:bg-coral-dark sm:inline-flex sm:w-auto sm:gap-1.5 sm:px-4 sm:text-sm sm:font-bold">
+                  <span className="hidden sm:inline">Write a review</span>
+                  <ChevronRight className="size-5 sm:size-4" strokeWidth={2.2} aria-hidden />
+                </span>
+              </Link>
 
               {/* Map */}
               <div className="space-y-4">
