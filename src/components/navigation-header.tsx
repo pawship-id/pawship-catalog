@@ -62,16 +62,18 @@ function CurrencySelect({ compact }: { compact?: boolean }) {
       <SelectTrigger
         aria-label="Currency"
         className={cn(
-          "h-11 w-auto rounded-full border-none bg-transparent px-3 text-sm font-semibold text-ink shadow-none hover:bg-white",
+          "h-11 w-auto shrink-0 whitespace-nowrap rounded-full border-none bg-transparent px-3 text-sm font-semibold text-ink shadow-none hover:bg-white",
           compact && "bg-white",
         )}
       >
-        <SelectValue placeholder="Currency">
-          {currency}
-          {!compact && userCountry ? ` · ${userCountry}` : ""}
-        </SelectValue>
+        {/* Country name lives in the dropdown: next to the nav it pushed the
+            desktop bar past 1200px and squeezed the logo. */}
+        <SelectValue placeholder="Currency">{currency}</SelectValue>
       </SelectTrigger>
       <SelectContent className="z-[80]">
+        {!compact && userCountry && (
+          <p className="px-2 pb-1 pt-1.5 text-xs font-semibold text-ink-3">Shipping to {userCountry}</p>
+        )}
         <SelectItem value="USD">USD</SelectItem>
         <SelectItem value="IDR">IDR</SelectItem>
         <SelectItem value="SGD">SGD</SelectItem>
@@ -161,7 +163,7 @@ export default function NavigationHeader() {
   const isAuthed = !!session && status === "authenticated";
   const firstName = session?.user?.fullName?.split(" ")[0];
 
-  const navLink = "relative flex h-11 items-center gap-1 rounded-full px-1 text-[15px] font-semibold text-ink hover:text-coral-dark focus-visible:outline-2 focus-visible:outline-coral";
+  const navLink = "relative flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1 text-[15px] font-semibold text-ink hover:text-coral-dark focus-visible:outline-2 focus-visible:outline-coral";
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + "/");
 
   const panelTrigger = (key: Exclude<PanelKey, null>, label: string) => (
@@ -226,13 +228,13 @@ export default function NavigationHeader() {
         </a>
       </div>
 
-      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-1 pl-4 pr-2 lg:h-[72px] lg:gap-7 lg:px-8">
-        <Link href="/" aria-label="Pawship home" className="mr-auto flex items-center lg:mr-0">
-          <Image src="/images/transparent-logo-2.png" alt="Pawship" width={120} height={40} priority className="h-[26px] w-auto lg:h-[30px]" />
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-1 pl-4 pr-2 lg:h-[72px] lg:gap-4 lg:px-8 xl:gap-6">
+        <Link href="/" aria-label="Pawship home" className="mr-auto flex shrink-0 items-center lg:mr-0">
+          <Image src="/images/transparent-logo-2.png" alt="Pawship" width={120} height={40} priority className="h-[26px] w-auto max-w-none shrink-0 object-contain lg:h-[30px]" />
         </Link>
 
         {/* Desktop nav */}
-        <nav ref={navRef} aria-label="Main" className="hidden items-center gap-5 lg:flex">
+        <nav ref={navRef} aria-label="Main" className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-5">
           {panelTrigger("shop", "Shop")}
           {panelTrigger("themes", "Themes")}
           <Link href="/shop/new" className={cn(navLink, isActive("/shop/new") && "text-coral-dark")}>New</Link>
@@ -241,12 +243,12 @@ export default function NavigationHeader() {
           {panelTrigger("reseller", "Reseller")}
         </nav>
 
-        <div className="flex items-center gap-1 lg:ml-auto">
+        <div className="flex min-w-0 items-center gap-1 lg:ml-auto">
           {/* Desktop search pill */}
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="hidden h-11 w-[220px] items-center gap-2 rounded-full bg-white px-4 text-sm text-ink-3 xl:flex"
+            className="hidden h-11 w-[220px] min-w-[150px] shrink items-center gap-2 rounded-full bg-white px-4 text-sm text-ink-3 xl:flex"
           >
             <Search className="size-[18px]" strokeWidth={STROKE} /> Search outfits
           </button>
