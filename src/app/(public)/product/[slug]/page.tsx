@@ -18,7 +18,7 @@ import { useCartUI } from "@/context/CartUIContext";
 import { filterProductsByCountry } from "@/lib/helpers/product-filter";
 import { getQuantityInCart, readLines, writeLines } from "@/lib/helpers/cart-storage";
 import { shelfForCategory, shelfHref, sortSizes } from "@/lib/etalase";
-import { extractFacts, isCoupleProduct, titleCase, waLink } from "@/lib/helpers/storefront";
+import { extractFacts, titleCase, waLink } from "@/lib/helpers/storefront";
 import { cn } from "@/lib/utils";
 
 type Selected = {
@@ -114,8 +114,14 @@ export default function ProductDetailPage() {
   const name = titleCase(product.productName);
   const shelf = shelfForCategory(product.categoryDetail?.name);
   const categoryLabel = shelf?.name || titleCase(product.categoryDetail?.name);
-  const unitPrice: number = variant ? variant.price?.[currency] || 0 : enriched.minPrice;
-  const showFrom = !variant && enriched.maxPrice > enriched.minPrice;
+  // Price follows every level already picked (e.g. Color + Boy/Girl): each variant
+  // has its own price, so narrow the range as soon as one option is chosen.
+  const matching = variants.filter((v) => Object.entries(picked).every(([a, val]) => !val || v.attrs[a] === val));
+  const matchingPrices = matching.map((v) => v.price?.[currency]).filter((p): p is number => typeof p === "number");
+  const rangeMin = matchingPrices.length ? Math.min(...matchingPrices) : enriched.minPrice;
+  const rangeMax = matchingPrices.length ? Math.max(...matchingPrices) : enriched.maxPrice;
+  const unitPrice: number = variant ? variant.price?.[currency] || 0 : rangeMin;
+  const showFrom = !variant && rangeMax > rangeMin;
   const facts = extractFacts(product.productDescription);
   const media = [...(product.productMedia || []), ...(enriched.variantImages || [])].filter(
     (img): img is { imageUrl: string; imagePublicId: string; type: string } => !!img.imageUrl && !!img.imagePublicId && !!img.type,
@@ -125,17 +131,46 @@ export default function ProductDetailPage() {
   const missing = attrNames.find((a) => !picked[a]);
   const outOfStock = !!variant && !preOrder && quantity > variant.stock;
   const disabled = !variant || outOfStock;
-  const ctaLabel = missing ? `Pick a ${missing.toLowerCase()}` : outOfStock ? "Out of stock" : "Add to cart";
+  const ctaLabel = missing ? `Pick a ${missing.toLowerCase()}` : outOfStock ? (variant!.stock > 0 ? `Only ${variant!.stock} in stock` : "Out of stock") : "Add to cart";
   const chosenLine = attrNames.map((a) => picked[a] && `${a === sizeAttr ? "Size " : ""}${picked[a]}`).filter(Boolean).join(" · ");
 
-  const stockLine = () => {
-    if (variant && variant.stock > 0 && quantity <= variant.stock)
-      return { dot: "bg-mint shadow-[0_0_0_3px_#E2F5EA]", text: variant.stock <= 5 ? `Only ${variant.stock} left` : "In stock · ships in 1–3 days" };
-    if (preOrder) return { dot: "bg-butter shadow-[0_0_0_3px_#FFF1CC]", text: `Pre-order · ships in ${product.preOrder.leadTime} weeks` };
-    if (variant) return { dot: "bg-coral shadow-[0_0_0_3px_#FCE9E4]", text: "Out of stock" };
-    return enriched.totalStock > 0
-      ? { dot: "bg-mint shadow-[0_0_0_3px_#E2F5EA]", text: "In stock · ships in 1–3 days" }
-      : { dot: "bg-coral shadow-[0_0_0_3px_#FCE9E4]", text: "Out of stock" };
+  /**
+   * Stock line, same rules as the API / checkout: stock is per variant, pre-order is per
+   * product (preOrder.enabled + leadTime).
+   *  - stock > 0            → ready, show how many
+   *  - stock 0 + pre-order  → pre-order with lead time
+   *  - stock 0, no pre-order → not available (chip is disabled)
+   *  - qty above stock + pre-order → split: N ready now, rest pre-order
+   */
+  const lead = product.preOrder?.leadTime ? `ships in ${product.preOrder.leadTime} weeks` : "made to order";
+  const READY = { dot: "bg-mint shadow-[0_0_0_3px_#E2F5EA]" };
+  const PRE = { dot: "bg-butter shadow-[0_0_0_3px_#FFF1CC]" };
+  const OUT = { dot: "bg-coral shadow-[0_0_0_3px_#FCE9E4]" };
+  const stockLine = (): { dot: string; text: string } | null => {
+    if (variant) {
+      if (variant.stock > 0) {
+        if (quantity <= variant.stock) return { ...READY, text: `In stock · ${variant.stock} pcs · ships in 1–3 days` };
+        if (preOrder) return { ...PRE, text: `${variant.stock} ready now · ${quantity - variant.stock} on pre-order (${lead})` };
+        return { ...OUT, text: `Only ${variant.stock} pcs in stock` };
+      }
+      return preOrder ? { ...PRE, text: `Pre-order · ${lead}` } : { ...OUT, text: "Out of stock" };
+    }
+    // options not all picked yet: describe the variants that still match
+    const ready = matching.filter((v) => v.stock > 0);
+    if (!matching.length) return null;
+    if (ready.length === matching.length) return { ...READY, text: "In stock · ships in 1–3 days" };
+    if (!ready.length) return preOrder ? { ...PRE, text: `Pre-order · ${lead}` } : { ...OUT, text: "Out of stock" };
+    return preOrder
+      ? { ...READY, text: "Some options ready, others on pre-order" }
+      : { ...READY, text: "In stock in some options" };
+  };
+  /** Small pre-order dot on an option whose matching variants have no stock but can be pre-ordered. */
+  const isPreOrderOnly = (attr: string, value: string) => {
+    if (!preOrder) return false;
+    const cands = variants.filter(
+      (v) => v.attrs[attr] === value && Object.entries(picked).every(([a, val]) => a === attr || !val || v.attrs[a] === val),
+    );
+    return cands.length > 0 && cands.every((v) => v.stock <= 0);
   };
   const stock = stockLine();
 
@@ -294,16 +329,16 @@ export default function ProductDetailPage() {
               {format(unitPrice)}
             </div>
           )}
-          {isCoupleProduct(product.productName, product.categoryDetail?.name) && (
-            <p className="mt-0.5 text-[13px] text-ink-2">Price for 2 sets (boy + girl)</p>
-          )}
 
           {attrNames.map((attr) => {
             const isSize = attr === sizeAttr;
             return (
               <div key={attr}>
                 <div className="mb-2 mt-[18px] flex items-center justify-between text-sm font-bold text-ink">
-                  <span className="capitalize">{attr}</span>
+                  <span>
+                    <span className="capitalize">{attr}</span>
+                    {picked[attr] && <span className="ml-1.5 font-medium text-ink-2">{picked[attr]}</span>}
+                  </span>
                   {isSize && (
                     <button type="button" onClick={() => setGuideOpen(true)} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-coral-dark">
                       Size guide <ChevronRight className="size-[18px]" strokeWidth={2} />
@@ -314,20 +349,24 @@ export default function ProductDetailPage() {
                   {attributes[attr].map((value) => {
                     const on = picked[attr] === value;
                     const ok = isAvailable(attr, value);
+                    const pre = ok && isPreOrderOnly(attr, value);
                     return (
                       <button
                         type="button"
                         key={value}
                         disabled={!ok}
                         aria-pressed={on}
+                        aria-label={pre ? `${value}, pre-order` : undefined}
+                        title={pre ? "Pre-order" : undefined}
                         onClick={() => pick(attr, value)}
                         className={cn(
-                          "h-11 rounded-xl px-3 text-sm font-semibold",
+                          "relative h-11 rounded-xl px-3 text-sm font-semibold",
                           on ? "bg-coral text-white" : "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-line)]",
                           !ok && "cursor-not-allowed text-ink-3 line-through opacity-50",
                         )}
                       >
                         {value}
+                        {pre && <i aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-butter" />}
                       </button>
                     );
                   })}
@@ -336,10 +375,17 @@ export default function ProductDetailPage() {
             );
           })}
 
-          <div className="mt-3 flex items-center gap-2 text-[13px] text-ink-2">
-            <i className={cn("block size-2 rounded-full", stock.dot)} />
-            {stock.text}
-          </div>
+          {attrNames.some((a) => attributes[a].some((v) => isAvailable(a, v) && isPreOrderOnly(a, v))) && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-3">
+              <i aria-hidden className="block size-1.5 rounded-full bg-butter" /> Pre-order
+            </p>
+          )}
+          {stock && (
+            <div role="status" className="mt-3 flex items-center gap-2 text-[13px] text-ink-2">
+              <i className={cn("block size-2 shrink-0 rounded-full", stock.dot)} />
+              {stock.text}
+            </div>
+          )}
 
           <div className="mt-4">{qtyStepper}</div>
 
@@ -395,7 +441,7 @@ export default function ProductDetailPage() {
       <div data-buybar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 bg-white px-4 pt-3 shadow-[0_-8px_24px_rgba(60,30,25,.08)] [padding-bottom:max(20px,env(safe-area-inset-bottom))] lg:hidden">
         <div className="shrink-0">
           <b className="block text-[17px] text-ink">{format(unitPrice * (variant ? quantity : 1))}</b>
-          <span className="text-xs text-ink-2">{chosenLine || (sizeAttr ? "Pick a size" : "")}</span>
+          <span className="text-xs text-ink-2">{chosenLine || (missing ? `Pick a ${missing.toLowerCase()}` : "")}</span>
         </div>
         <button
           type="button"
