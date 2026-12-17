@@ -103,7 +103,3 @@ export const extractFacts = (html: string | undefined | null): ProductFact[] => 
   }
   return facts;
 };
-
-/** "Couple" products are priced for two sets (UI-008). */
-export const isCoupleProduct = (name?: string, category?: string) =>
-  /couple/i.test(name || "") || /couple/i.test(category || "");
