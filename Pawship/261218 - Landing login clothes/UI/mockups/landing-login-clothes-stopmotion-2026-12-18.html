@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawship landing & masuk (belum login)</title>
+<meta name="claude:search" content="Stop-motion phone demos of the Pawship customer website before login: the Indonesia landing page, the International landing with currency and reseller info, switching location and language, and the email login that checks a WhatsApp number. Animated walkthroughs with a tapping finger, captions per step, in English and Bahasa Indonesia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --coral:#D9655F; --coral-d:#B94E49; --coral-l:#F8DCD9; --ink:#1F1A1A; --cream:#FFF8F4; --blush:#F6EEEB;
+  --muted:#857A78; --line:#EADFDB; --mint:#BFE6D3; --mint-d:#2F7A57; --sky:#CFE3FF; --sun:#FFE3A6;
+  --head:"Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif; --body:"Plus Jakarta Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--body);background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+
+/* ---------- page ---------- */
+.page{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+.pgh{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.pgh .brand{display:flex;align-items:center;gap:14px}
+.pgh img{height:34px}
+.pgh h1{font-family:var(--head);font-weight:800;font-size:28px;letter-spacing:-.02em}
+.pgh p{color:var(--muted);font-size:14px;margin-top:4px}
+.lang{display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px}
+.lang button{padding:8px 16px;border-radius:999px;font-weight:700;font-size:13px;color:var(--muted)}
+.lang button.on{background:var(--ink);color:#fff}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
+.jump a{font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.jump a:hover{border-color:var(--coral);color:var(--coral-d)}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+
+.scene{display:grid;grid-template-columns:380px 1fr;gap:48px;align-items:start;padding:56px 0;border-top:1px solid var(--line)}
+.scene:first-of-type{border-top:0}
+.info .num{font-family:var(--head);font-weight:800;color:var(--coral);font-size:15px;letter-spacing:.04em}
+.info h2{font-family:var(--head);font-weight:800;font-size:34px;letter-spacing:-.02em;margin:6px 0 10px;line-height:1.05}
+.info .why{color:var(--muted);font-size:15px;line-height:1.55;max-width:520px}
+.steps{list-style:none;margin:22px 0;display:grid;gap:8px;max-width:520px}
+.steps li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:#fff;border:1px solid var(--line);font-size:14px;line-height:1.45;transition:.3s}
+.steps li i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:var(--blush);color:var(--muted);transition:.3s}
+.steps li{cursor:pointer}
+.steps li:hover{border-color:var(--coral-l)}
+.steps li.on{border-color:var(--coral);box-shadow:0 6px 20px -10px rgba(217,101,95,.6);transform:translateX(4px)}
+.steps li.on i{background:var(--coral);color:#fff}
+.ctrl{display:flex;gap:8px}
+.ctrl button{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:13px}
+.ctrl button:hover{border-color:var(--ink)}
+.tag-later{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;background:var(--sky);color:#1d4f91;padding:4px 10px;border-radius:999px;vertical-align:middle;font-family:var(--body);letter-spacing:0}
+
+/* ---------- phone ---------- */
+.phone{position:relative;width:380px;height:790px;border-radius:54px;background:#151111;padding:10px;box-shadow:0 40px 80px -30px rgba(31,26,26,.45)}
+.screen{position:relative;width:360px;height:770px;border-radius:44px;overflow:hidden;background:var(--cream)}
+.sb{position:absolute;top:0;left:0;right:0;height:44px;z-index:30;background:var(--cream);display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:700;pointer-events:none}
+.sb .isl{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:110px;height:30px;border-radius:20px;background:#151111}
+.sb .ic{display:flex;gap:5px;align-items:center}
+.sb .ic span{display:block;background:var(--ink);border-radius:2px}
+.scr{position:absolute;inset:0;transform:translateX(100%);opacity:0;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .4s;background:var(--cream)}
+.scr.on{transform:none;opacity:1;z-index:2}
+.scr.off{transform:translateX(-25%);opacity:0;z-index:1}
+.scr .in{position:relative;padding:48px 18px 0;transition:transform .9s cubic-bezier(.3,.7,.2,1)}
+.finger{position:absolute;z-index:80;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:rgba(31,26,26,.22);border:2px solid rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(0,0,0,.25);left:180px;top:900px;transition:left .55s cubic-bezier(.3,.7,.2,1),top .55s cubic-bezier(.3,.7,.2,1),transform .18s;pointer-events:none}
+.finger.press{transform:scale(.72);background:rgba(217,101,95,.45)}
+.finger::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--coral);opacity:0}
+.finger.press::after{animation:ripple .6s ease-out}
+@keyframes ripple{from{opacity:.9;transform:scale(.8)}to{opacity:0;transform:scale(2.2)}}
+.pressed{transform:scale(.96);transition:transform .15s}
+
+/* floating navbar */
+.nav{position:absolute;left:14px;right:14px;bottom:16px;height:66px;z-index:40;border-radius:33px;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 30px -10px rgba(31,26,26,.35),0 0 0 1px rgba(31,26,26,.04);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;transition:transform .4s,opacity .4s}
+.nav.hide{transform:translateY(120px);opacity:0}
+.nav.glow{animation:glow 1.4s ease-in-out 2}
+@keyframes glow{50%{box-shadow:0 0 0 4px var(--coral-l),0 12px 30px -10px rgba(31,26,26,.35)}}
+.nav .t{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:700;color:var(--muted)}
+.nav .t svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav .t.on{color:var(--coral-d)}
+.nav .t.on::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--coral);margin-top:1px}
+.nav .bk{position:relative;top:-16px;width:58px;height:58px;justify-self:center;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;box-shadow:0 10px 22px -6px rgba(217,101,95,.8),0 0 0 5px var(--cream)}
+.nav .bk svg{width:26px;height:26px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round}
+
+/* shared app ui */
+.top{display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px;height:40px}
+.top img{height:22px}
+.icbtn{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;border:1px solid var(--line);position:relative;font-size:17px}
+.icbtn i{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--coral);border:2px solid #fff}
+.hi{font-family:var(--head);font-weight:800;font-size:26px;letter-spacing:-.02em;line-height:1.1}
+.tier{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.tier .tb{background:var(--ink);color:#fff;font-weight:800;font-size:11px;letter-spacing:.06em;padding:4px 9px;border-radius:999px}
+.tier b{color:var(--ink)}
+.pets{display:flex;gap:12px;margin:12px 0 12px}
+.pet{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.pet .av{width:58px;height:58px;border-radius:50%;padding:3px;border:2.5px solid transparent;transition:.3s}
+.pet .av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.pet.on{color:var(--ink)}
+.pet.on .av{border-color:var(--coral)}
+.pet.add .av{display:grid;place-items:center;border:2px dashed var(--line);font-size:24px;color:var(--muted)}
+.card{background:#fff;border-radius:24px;padding:16px;border:1px solid var(--line);margin-bottom:14px}
+h3.sec{font-family:var(--head);font-weight:800;font-size:18px;margin:18px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+h3.sec small{font-family:var(--body);font-size:12px;font-weight:700;color:var(--coral-d)}
+.row{display:flex;align-items:center;gap:12px}
+.row img.sm{width:44px;height:44px;border-radius:14px;object-fit:cover}
+.row b{font-size:15px}
+.row small,.meta{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--blush);color:var(--ink);white-space:nowrap}
+.chip.ok{background:var(--mint);color:var(--mint-d)}
+.chip.warn{background:var(--sun);color:#7a5200}
+.chip.co{background:var(--coral-l);color:var(--coral-d)}
+.ml{margin-left:auto}
+.tl{list-style:none;margin:12px 0 0;display:grid;gap:8px}
+.tl li{display:flex;gap:10px;align-items:center;font-size:13px}
+.tl li .tm{font-weight:800;width:42px;font-size:12px}
+.tl li .ck{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;flex:none}
+.tl li.done .ck{background:var(--mint);border-color:var(--mint);color:var(--mint-d)}
+.tl li.done span:last-child{color:var(--muted)}
+.alert{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--cream);font-size:12.5px;font-weight:600;display:flex;gap:8px;align-items:center}
+.who .b{display:none}
+.who.showb .m{display:none}
+.who.showb .b{display:block}
+.next{display:flex;gap:14px;align-items:center}
+.date{width:58px;flex:none;border-radius:16px;background:var(--coral);color:#fff;text-align:center;padding:8px 0}
+.date small{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;opacity:.85}
+.date b{font-family:var(--head);font-size:26px;line-height:1}
+.next .meta{margin-top:2px}
+.mem{background:#fff}
+.mem .head{display:flex;align-items:center;gap:12px}
+.mem .head img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid var(--coral-l)}
+.mem .head b{font-family:var(--head);font-weight:800;font-size:18px;display:block;line-height:1.1}
+.pill-ink{display:inline-block;background:var(--ink);color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:999px;margin-bottom:3px}
+.quota{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.quota>div{background:var(--cream);border-radius:16px;padding:10px 12px}
+.quota span{font-size:11.5px;font-weight:700;color:var(--muted)}
+.bars{display:flex;gap:4px;margin:7px 0 6px}
+.bars i{flex:1;height:6px;border-radius:6px;background:var(--line)}
+.bars i.f{background:var(--coral)}
+.quota b{font-family:var(--head);font-weight:800;font-size:15px}
+.mfoot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.mfoot .lab{font-size:11.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px}
+.stamps{display:flex;gap:3px}
+.stamps svg{width:17px;height:17px;fill:none;stroke:#d9ccc8;stroke-width:1.6}
+.stamps svg.f{fill:var(--coral);stroke:var(--coral)}
+.icbtn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.shelf{display:flex;gap:12px;overflow:hidden;margin:0 -18px;padding:0 18px}
+.prod{flex:none;width:136px}
+.prod .ph{position:relative;width:136px;height:150px;border-radius:18px;overflow:hidden;background:var(--blush)}
+.prod .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.prod .fit{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);font-size:10.5px;font-weight:800;padding:4px 8px;border-radius:999px;color:var(--mint-d)}
+.prod b{display:block;font-size:12.5px;margin-top:7px;line-height:1.25}
+.prod .pr{font-size:12px;font-weight:700;color:var(--muted);margin-top:2px}
+.hotel{display:flex;gap:12px;align-items:center;padding:12px 12px 12px 12px}
+.hotel .e{width:52px;height:52px;border-radius:14px;background:var(--sky);display:grid;place-items:center;font-size:26px;flex:none}
+.hotel b{font-size:14px;display:block}
+.hotel small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.hotel .btn{white-space:nowrap;flex:none}
+.igs~.sb,.sb.dark{background:#000}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:6px;background:var(--coral);color:#fff;font-weight:800;font-size:14px;border-radius:999px;padding:13px 18px}
+.btn.sm{padding:9px 14px;font-size:12.5px}
+.btn.w{width:100%}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.dark{background:var(--ink)}
+.hdr{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.hdr .bk{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-weight:800}
+.hdr h4{font-family:var(--head);font-weight:800;font-size:22px}
+
+/* pet page */
+.hero{position:relative;height:400px;margin:-48px -18px 0;overflow:hidden}
+.hero img{width:100%;height:calc(100% - 44px);margin-top:44px;object-fit:cover;object-position:50% 20%}
+.hero{background:var(--cream)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15) 0,transparent 30%,transparent 82%,var(--cream) 100%)}
+.pname{position:relative;margin-top:-14px;z-index:2}
+.pname h2{font-family:var(--head);font-weight:800;font-size:38px;letter-spacing:-.02em}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+.meter{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700}
+.meter .bar{flex:1;height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.meter .bar span{display:block;height:100%;width:85%;background:var(--coral);border-radius:8px;transition:width 1s}
+.tabs{display:flex;gap:6px;margin:16px 0 12px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{flex:1;padding:9px 0;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.tabs button.on{background:var(--ink);color:#fff}
+.pane{display:none}
+.pane.on{display:block;animation:fade .4s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.kv small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.kv b{font-size:14px}
+.food{display:flex;gap:12px;align-items:center}
+.food .bowl{width:52px;height:52px;border-radius:16px;background:var(--sun);display:grid;place-items:center;font-size:26px;flex:none}
+.lvl{margin-top:12px}
+.lvl .bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:6px}
+.lvl .bar span{display:block;height:100%;width:30%;background:var(--sun)}
+.lvl small{font-size:12px;font-weight:600;color:var(--muted)}
+
+/* rewards */
+.owner{background:var(--ink);color:#fff;border:0}
+.owner .pts{font-family:var(--head);font-weight:800;font-size:40px;letter-spacing:-.02em}
+.owner .meta{color:rgba(255,255,255,.7)}
+.prog{height:8px;border-radius:8px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden}
+.prog span{display:block;height:100%;width:62%;background:var(--coral)}
+.sgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+.sgrid i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-style:normal;font-size:20px;color:var(--line);transition:.3s}
+.sgrid i.f{border:0;background:var(--coral-l);color:var(--coral-d)}
+.sgrid i.gift{border-color:var(--coral);color:var(--coral)}
+.sgrid i.new{animation:stamp .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{0%{transform:scale(2.4) rotate(-25deg);opacity:0}100%{transform:none;opacity:1}}
+.months{display:flex;gap:8px;margin-top:12px}
+.months div{flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
+.months span{display:grid;place-items:center;height:34px;border-radius:12px;background:var(--blush);margin-bottom:4px;font-size:15px}
+.months .y span{background:var(--sun)}
+.months .now span{border:2px dashed var(--coral);background:#fff}
+.plus{position:absolute;left:50%;top:120px;transform:translateX(-50%);background:var(--ink);color:#fff;font-weight:800;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;z-index:20;white-space:nowrap}
+.plus.go{animation:plus 1.8s ease-out}
+@keyframes plus{0%{opacity:0;transform:translate(-50%,20px)}15%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px)}}
+
+/* sheet */
+.sheet{position:absolute;inset:0;z-index:60;pointer-events:none}
+.sheet .dim{position:absolute;inset:0;background:rgba(31,26,26,.4);opacity:0;transition:.35s}
+.sheet .pan{position:absolute;left:0;right:0;bottom:0;background:var(--cream);border-radius:30px 30px 0 0;padding:14px 18px 34px;transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.sheet.on .dim{opacity:1}
+.sheet.on .pan{transform:none}
+.grab{width:44px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 14px}
+.opt{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:10px}
+.opt .e{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:24px;flex:none}
+.opt b{font-size:15px}
+
+/* booking */
+.lbl2{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px}
+.pchips{display:flex;gap:8px}
+.pchip{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-weight:700;font-size:13px}
+.pchip img{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.pchip.on{border-color:var(--coral);background:var(--coral-l)}
+.svc{display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:14px;margin-bottom:10px;transition:.25s}
+.svc.on{border-color:var(--coral);box-shadow:0 0 0 3px var(--coral-l)}
+.svc .e{font-size:24px;width:44px;height:44px;border-radius:14px;background:var(--blush);display:grid;place-items:center;flex:none}
+.svc b{font-size:14px;display:block}
+.svc .pr{text-align:right;flex:none}
+.svc .pr s{display:block;font-size:11.5px;color:var(--muted)}
+.svc .pr b{color:var(--mint-d);font-size:13px}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px}
+.seg button{flex:1;padding:10px 0;border-radius:12px;font-weight:700;font-size:13px;color:var(--muted)}
+.seg button.on{background:var(--ink);color:#fff}
+.stores{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.store{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;font-size:13px;font-weight:800}
+.store small{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
+.store.on{border-color:var(--coral);background:var(--coral-l)}
+.days{display:flex;gap:7px}
+.day{flex:1;text-align:center;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:8px 0;font-size:11px;font-weight:700;color:var(--muted)}
+.day b{display:block;font-family:var(--head);font-size:18px;color:var(--ink)}
+.day.on{background:var(--coral);border-color:var(--coral);color:#fff}
+.day.on b{color:#fff}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.time{padding:10px 0;text-align:center;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-weight:700;font-size:13px}
+.time.x{color:#cfc5c2;text-decoration:line-through;background:transparent}
+.time.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tog{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-top:10px}
+.tog b{font-size:13.5px;display:block}
+.sw{margin-left:auto;width:46px;height:28px;border-radius:28px;background:var(--line);position:relative;transition:.3s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw.on{background:var(--coral)}
+.sw.on::after{left:21px}
+.foot{position:absolute;left:0;right:0;bottom:0;padding:14px 18px 26px;background:linear-gradient(180deg,rgba(255,248,244,0),var(--cream) 30%);z-index:5}
+.sum{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:10px}
+.sum b{font-size:15px}
+.big{display:grid;place-items:center;text-align:center;padding-top:70px}
+.check{width:96px;height:96px;border-radius:50%;background:var(--mint);display:grid;place-items:center;font-size:44px;color:var(--mint-d);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(0)}}
+.big h4{font-family:var(--head);font-weight:800;font-size:28px;margin-top:18px}
+.big p{color:var(--muted);font-size:14px;margin-top:6px;max-width:260px;line-height:1.5}
+.stat{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:9px 14px;border-radius:999px;font-weight:800;font-size:13px;background:var(--sun);color:#7a5200;transition:.4s}
+.stat.ok{background:var(--mint);color:var(--mint-d)}
+.conf{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.conf i{position:absolute;top:-20px;width:9px;height:14px;border-radius:3px;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(820px) rotate(540deg)}}
+
+/* live */
+.livep{height:170px;border-radius:24px;overflow:hidden;position:relative}
+.livep img{width:100%;height:100%;object-fit:cover}
+.livep .badge{position:absolute;left:12px;top:12px;background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--coral);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.track{list-style:none;margin-top:16px;position:relative}
+.track::before{content:"";position:absolute;left:17px;top:18px;bottom:18px;width:2px;background:var(--line)}
+.track li{position:relative;display:flex;gap:14px;align-items:center;padding:8px 0;font-size:14px;font-weight:700;color:#bdb2af;transition:.4s}
+.track li .o{width:36px;height:36px;border-radius:50%;background:#fff;border:2px solid var(--line);display:grid;place-items:center;font-size:16px;z-index:1;transition:.4s;flex:none}
+.track li small{display:block;font-size:11.5px;font-weight:600}
+.track li.d{color:var(--ink)}
+.track li.d .o{background:var(--mint);border-color:var(--mint)}
+.track li.c{color:var(--ink)}
+.track li.c .o{background:var(--coral);border-color:var(--coral);box-shadow:0 0 0 6px var(--coral-l)}
+.ba{position:relative;height:300px;border-radius:24px;overflow:hidden}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ba .bf{filter:grayscale(.85) contrast(.9) blur(.6px) brightness(.95);clip-path:inset(0 50% 0 0);transition:clip-path 1.6s ease-in-out}
+.ba.slide .bf{clip-path:inset(0 92% 0 0)}
+.ba .lb{position:absolute;bottom:12px;background:rgba(255,255,255,.92);font-size:11px;font-weight:800;padding:5px 10px;border-radius:999px}
+.note2{background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:12px;font-size:13px;line-height:1.5}
+.note2 .row{margin-bottom:8px}
+.earn{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* hotel */
+.ck2{width:24px;height:24px;border-radius:8px;border:2px solid var(--line);margin-left:auto;display:grid;place-items:center;color:#fff;font-size:13px;transition:.25s;flex:none}
+.ck2.on{background:var(--coral);border-color:var(--coral)}
+.dates{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.dates div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.dates small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.dates b{font-size:14px}
+.nights{font-size:12px;font-weight:800;color:var(--coral-d);text-align:center}
+.plan li{list-style:none;display:flex;gap:10px;font-size:13px;padding:7px 0;border-bottom:1px dashed var(--line);opacity:0;transform:translateX(10px);transition:.4s}
+.plan li:last-child{border:0}
+.plan.on li{opacity:1;transform:none}
+.plan.on li:nth-child(2){transition-delay:.15s}.plan.on li:nth-child(3){transition-delay:.3s}.plan.on li:nth-child(4){transition-delay:.45s}
+
+/* shop */
+.search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:11px 16px;font-size:13.5px;color:var(--muted);margin-bottom:12px}
+.fchips{display:flex;gap:8px;overflow:hidden;margin-bottom:14px}
+.fchip{padding:8px 13px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-size:12.5px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.fchip img{width:20px;height:20px;border-radius:50%;object-fit:cover}
+.fchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .prod{width:auto;transition:.4s}
+.grid .prod .ph{width:100%;height:170px}
+.grid .prod .fit{opacity:0;transition:.3s}
+.grid.fits .prod .fit{opacity:1}
+.grid.fits .prod.nofit{opacity:.25;filter:grayscale(1)}
+.tierp{display:inline-flex;gap:6px;align-items:center;font-size:11px;font-weight:800;color:var(--coral-d);margin-top:2px}
+.pdp-img{height:330px;margin:-48px -18px 0;position:relative}
+.pdp-img img{width:100%;height:100%;object-fit:cover}
+.pdp h4{font-family:var(--head);font-weight:800;font-size:24px;margin-top:14px}
+.price{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.price b{font-size:22px;font-family:var(--head)}
+.price s{color:var(--muted);font-size:14px}
+.sizes{display:flex;gap:8px;margin-top:8px}
+.size{width:48px;height:44px;border-radius:14px;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:13px;position:relative}
+.size.on{border-color:var(--coral);background:var(--coral-l);color:var(--coral-d)}
+.size.on::after{content:"🐾";position:absolute;top:-9px;right:-7px;font-size:13px}
+.toast{position:absolute;left:18px;right:18px;top:54px;z-index:70;background:var(--ink);color:#fff;border-radius:18px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600;transform:translateY(-140%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.toast.on{transform:none}
+.toast img{width:36px;height:36px;border-radius:10px;object-fit:cover}
+
+/* tags + share */
+.chip.add{background:#fff;border:1.5px dashed #d8ccc8;color:var(--muted)}
+.chip .src{font-size:10px;opacity:.75;margin-left:2px}
+.tags [data-k=tnew]{display:none}
+.tags.added [data-k=tnew]{display:inline-flex;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.tgroup h5{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:12px 0 8px}
+.tpick{display:flex;flex-wrap:wrap;gap:6px}
+.tpick .chip{background:#fff;border:1.5px solid var(--line);padding:7px 11px;font-size:12px}
+.tpick .chip.on{background:var(--coral-l);border-color:var(--coral);color:var(--coral-d)}
+.tnote{font-size:12px;color:var(--muted);margin:14px 0 12px;line-height:1.45}
+.hero::after{z-index:1}
+.shr{position:absolute;right:14px;top:54px;z-index:3;background:rgba(255,255,255,.94);font-weight:800;font-size:12.5px;padding:8px 13px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.scr.dark{background:#1F1A1A}
+.scr.dark .hdr h4{color:#fff}
+.scr.dark .hdr .bk{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
+.story{position:relative;width:236px;height:420px;margin:0 auto;border-radius:22px;overflow:hidden;background:var(--cream);box-shadow:0 20px 40px rgba(0,0,0,.5);text-align:left}
+.st-a img.ph1{width:100%;height:186px;object-fit:cover;display:block}
+.st-body{padding:9px 13px}
+.st-lbl{font-size:8.5px;font-weight:800;letter-spacing:.12em;color:var(--coral-d)}
+.st-name{font-family:var(--head);font-weight:800;font-size:32px;line-height:1;margin-top:3px}
+.st-sub{font-size:10px;color:var(--muted);font-weight:600;margin-top:3px}
+.st-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.st-grid div{background:#fff;border-radius:12px;padding:6px 9px;border:1px solid var(--line)}
+.st-grid b{font-family:var(--head);font-size:19px;display:block;line-height:1.1}
+.st-grid small{font-size:9px;color:var(--muted);font-weight:700}
+.st-foot{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:9.5px;font-weight:800}
+.st-foot img{height:15px}
+.st-b{display:none;position:absolute;inset:0;background:var(--coral);color:#fff;padding:16px 14px}
+.st-b .st-lbl{color:rgba(255,255,255,.85)}
+.st-b .two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.st-b .two div{position:relative}
+.st-b .two img{width:100%;height:232px;object-fit:cover;border-radius:12px;display:block}
+.st-b .two div:first-child img{filter:grayscale(.85) brightness(.95)}
+.st-b .two span{position:absolute;left:6px;bottom:6px;background:#fff;color:var(--ink);font-size:8.5px;font-weight:800;padding:3px 7px;border-radius:999px}
+.st-b .st-foot{color:#fff;margin-top:12px}
+.st-b .st-foot img{filter:brightness(0) invert(1)}
+.story.glow .st-a{display:none}
+.story.glow .st-b{display:block}
+.tpl{display:flex;gap:6px;justify-content:center;margin-top:14px}
+.tpl span{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:12px;font-weight:700}
+.tpl span.on{background:#fff;color:var(--ink)}
+.sbtns{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:14px}
+.sbtns span{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 0;border-radius:16px;background:rgba(255,255,255,.1);color:#fff;font-size:12.5px;font-weight:800}
+.sbtns .igb{background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)}
+.ref{color:rgba(255,255,255,.75);font-size:12px;text-align:center;margin-top:12px;line-height:1.45}
+.scr.igs{background:#000}
+.igs .in{padding:0;height:100%}
+.igwrap{position:absolute;left:0;top:92px;width:236px;height:420px;transform:scale(1.525);transform-origin:top left}
+.igwrap .story{border-radius:0;box-shadow:none}
+.igbar{position:absolute;top:48px;left:10px;right:10px;display:flex;gap:4px;z-index:5}
+.igbar i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden}
+.igbar i b{display:block;height:100%;width:0;background:#fff;animation:igp 6s linear forwards}
+@keyframes igp{to{width:100%}}
+.igu{position:absolute;top:58px;left:12px;z-index:5;color:#fff;font-size:12px;font-weight:700;display:flex;gap:8px;align-items:center}
+.igu img{width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid #DD2A7B}
+.sticker{position:absolute;left:50%;top:420px;z-index:6;background:#fff;color:#0a7cff;font-weight:800;font-size:13px;padding:9px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.35);transform:translateX(-50%) rotate(-4deg);animation:pop .6s .4s cubic-bezier(.2,1.6,.4,1) both;white-space:nowrap}
+.igreply{position:absolute;left:12px;right:12px;bottom:14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;color:#fff;font-size:12px;padding:9px 14px;z-index:6}
+.igs .sb{color:#fff}
+.igs .toast{top:120px}
+
+.st-a img.ph1{height:122px}
+.st-name{font-size:28px}
+.st-tags{display:flex;gap:4px;margin-top:6px}
+.st-tags span{font-size:8.5px;font-weight:800;background:var(--coral-l);color:var(--coral-d);padding:3px 7px;border-radius:999px}
+.st-grid{grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
+.st-grid div{padding:5px 7px;border-radius:10px}
+.st-grid b{font-size:16px}
+.st-grid small{font-size:8px}
+.st-fav{display:grid;gap:2px;margin-top:7px;font-size:9px;font-weight:600;color:var(--muted)}
+.st-fav b{color:var(--ink)}
+.st-foot{margin-top:8px}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.cat{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px 6px 10px;text-align:center;font-size:12px;font-weight:800}
+.cat .ce{width:50px;height:50px;margin:0 auto 6px;border-radius:16px;display:grid;place-items:center;font-size:25px}
+.catrow{display:flex;gap:10px;overflow:hidden;margin:4px -18px 0;padding:0 18px}
+.catrow .cat{flex:none;width:84px}
+.thumb{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:26px;flex:none}
+.item{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:10px 12px 10px 10px;margin-bottom:10px;transition:.4s}
+.item b{font-size:13.5px;display:block;line-height:1.3}
+.item .add{margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.warnl{display:none;font-size:11px;font-weight:700;color:var(--coral-d);margin-top:2px}
+.plist.safe .beef{opacity:.45;border-style:dashed}
+.plist.safe .beef .add{background:var(--line)}
+.plist.safe .beef .warnl{display:block}
+.shopfor{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:14px;flex-wrap:wrap}
+.prodc{background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 8px 10px}
+.prodc .ph{position:relative;width:100%;height:140px;border-radius:14px;overflow:hidden}
+.prodc .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.prodc .fit{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.94);font-size:10.5px;font-weight:800;padding:4px 8px;border-radius:999px;color:var(--mint-d)}
+.prodc b{display:block;font-size:12.5px;margin-top:8px}
+.prodc .pr{font-size:12px;font-weight:700;color:var(--muted)}
+
+.sb.dark{background:#1F1A1A;color:#fff}
+.sb.dark .ic span{background:#fff}
+.proto .scr>.in{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;transform:none!important}
+.proto .scr>.in::-webkit-scrollbar{display:none}
+.proto .scr>.in.big{padding-top:118px}
+.proto [data-k],.proto .nav button,.proto .tabs button,.proto .chip,.proto .day,.proto .time,.proto .svc,.proto .pchip,.proto .store,.proto .seg button,.proto .fchip,.proto .add,.proto .bk,.proto .cat,.proto .dim{cursor:pointer}
+.proto-sec{background:#fff;border:1px solid var(--line);border-radius:32px;padding:40px 36px!important;margin-top:28px}
+.hint{list-style:none;display:grid;gap:8px;margin:18px 0;max-width:520px}
+.hint li{font-size:14px;padding:10px 14px;background:var(--cream);border-radius:14px}
+.hint b{color:var(--coral-d)}
+/* full-bleed story v2 */
+.story{width:280px;height:498px;border-radius:26px;background:var(--coral);box-shadow:0 24px 50px rgba(0,0,0,.55)}
+.story .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(31,26,26,.45) 0,rgba(31,26,26,0) 20%,rgba(31,26,26,0) 30%,rgba(31,26,26,.65) 50%,rgba(31,26,26,.94) 100%)}
+.st-top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center}
+.st-top img{height:20px;filter:brightness(0) invert(1)}
+.st-top span{font-size:9px;font-weight:800;letter-spacing:.14em;color:#fff;background:var(--coral);padding:5px 10px;border-radius:999px}
+.st-bottom{position:absolute;left:16px;right:16px;bottom:16px;color:#fff}
+.story .st-tags{display:flex;gap:5px;margin:0 0 8px}
+.story .st-tags span{font-size:9.5px;font-weight:800;background:rgba(31,26,26,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;padding:4px 9px;border-radius:999px}
+.story .st-name{font-family:var(--head);font-weight:800;font-size:48px;line-height:.92;letter-spacing:-.03em;margin:0}
+.story .st-sub{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.85);margin-top:5px}
+.story .st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.story .st-grid div{background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:8px 9px}
+.story .st-grid b{font-family:var(--head);font-weight:800;font-size:20px;color:#fff;display:block;line-height:1.05}
+.story .st-grid small{font-size:8.5px;color:rgba(255,255,255,.8);font-weight:700}
+.story .st-fav{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:10px;font-size:10px;font-weight:600;color:rgba(255,255,255,.8)}
+.story .st-fav b{color:#fff}
+.st-link{margin-top:11px;display:inline-flex;gap:6px;align-items:center;background:#fff;color:var(--coral-d);font-weight:800;font-size:11.5px;padding:7px 12px;border-radius:999px}
+.scr[data-s=card] .in{padding-top:46px}
+.scr[data-s=card] .hdr{margin-bottom:10px}
+.scr[data-s=card] .hdr h4{font-size:19px}
+.scr[data-s=card] .sbtns{margin-top:14px}
+.scr[data-s=card] .ref{margin-top:10px;font-size:11.5px}
+.igwrap{width:280px;height:498px;transform:scale(1.2857)}
+.igwrap .story{border-radius:0}
+
+/* story v3: photo + coral panel */
+.s3-photo{position:absolute;left:0;right:0;top:0;height:250px}
+.s3-photo img.p{width:100%;height:100%;object-fit:cover;display:block}
+.s3-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(31,26,26,.4),rgba(31,26,26,0) 32%)}
+.s3-top{position:absolute;z-index:2;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center}
+.s3-top img{height:20px;filter:brightness(0) invert(1)}
+.s3-top span{font-size:9px;font-weight:800;letter-spacing:.14em;color:#fff;background:var(--coral);padding:5px 10px;border-radius:999px}
+.s3-tags{position:absolute;z-index:2;left:0;right:0;bottom:40px;display:flex;justify-content:center;gap:6px}
+.s3-tags span{background:#fff;color:var(--ink);font-size:10px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.s3-panel{position:absolute;left:0;right:0;bottom:0;top:222px;background:var(--coral);border-radius:28px 28px 0 0;padding:16px 14px 0;text-align:center;color:#fff;overflow:hidden}
+.s3-deco{position:absolute;fill:#fff;opacity:.1}
+.s3-deco.a{width:74px;height:74px;left:-16px;bottom:-14px;transform:rotate(-20deg)}
+.s3-deco.b{width:52px;height:52px;right:-8px;top:10px;transform:rotate(18deg)}
+.s3-name{position:relative;font-family:var(--head);font-weight:800;font-size:40px;line-height:.95;letter-spacing:-.03em}
+.s3-sub{position:relative;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.88);margin-top:5px}
+.s3-stats{position:relative;display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px;margin-top:12px}
+.s3-stats div{display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
+.s3-stats div:not(:nth-child(3n))::after{content:"";position:absolute;right:0;top:8px;bottom:8px;width:1px;background:rgba(255,255,255,.28)}
+.s3-stats i{font-style:normal;font-size:13px;line-height:1.2}
+.s3-stats b{font-family:var(--head);font-weight:800;font-size:22px;line-height:1.05}
+.s3-stats small{font-size:8px;font-weight:800;color:rgba(255,255,255,.85);text-transform:uppercase;letter-spacing:.06em}
+.s3-fav{position:relative;font-size:9.5px;font-weight:600;color:rgba(255,255,255,.92);margin-top:10px}
+.s3-link{position:relative;display:inline-flex;margin-top:10px;background:#fff;color:var(--coral-d);font-weight:800;font-size:11.5px;padding:7px 14px;border-radius:999px}
+
+/* story v4: full photo, glass stats, IG safe zone (top 14% / bottom 20% empty) */
+.s4 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.s4-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(31,26,26,.5) 0,rgba(31,26,26,0) 18%,rgba(31,26,26,.15) 32%,rgba(31,26,26,.72) 52%,rgba(31,26,26,.82) 80%,rgba(217,101,95,.85) 100%)}
+.s4-safe{position:absolute;left:16px;right:16px;top:14%;bottom:20%;display:flex;flex-direction:column;justify-content:space-between;color:#fff;text-align:center}
+.s4-top{display:flex;justify-content:space-between;align-items:center}
+.s4-top img{height:19px;filter:brightness(0) invert(1) drop-shadow(0 1px 4px rgba(0,0,0,.55))}
+.s4-top span{font-size:8.5px;font-weight:800;letter-spacing:.14em;background:var(--coral);padding:5px 10px;border-radius:999px}
+.s4-tags{display:flex;justify-content:center;gap:5px;margin-bottom:6px}
+.s4-tags span{font-size:9.5px;font-weight:800;background:rgba(31,26,26,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25);padding:4px 9px;border-radius:999px}
+.s4-name{font-family:var(--head);font-weight:800;font-size:44px;line-height:.95;letter-spacing:-.03em;text-shadow:0 2px 14px rgba(0,0,0,.3)}
+.s4-sub{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.88);margin-top:4px}
+.s4-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.s4-grid div{background:rgba(255,255,255,.13);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:7px 4px;display:flex;flex-direction:column;align-items:center}
+.s4-grid b{font-family:var(--head);font-weight:800;font-size:19px;line-height:1.05}
+.s4-grid small{font-size:7.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.8);margin-top:1px}
+.s4-fav{font-size:9.5px;font-weight:600;color:rgba(255,255,255,.9);margin-top:8px}
+.s4-link{display:inline-flex;margin-top:8px;background:#fff;color:var(--coral-d);font-weight:800;font-size:11px;padding:6px 13px;border-radius:999px}
+.s4-zone{position:absolute;left:0;right:0;border:1.5px dashed rgba(255,255,255,.45);border-radius:10px;margin:0 6px;display:grid;place-items:center;transition:opacity .3s}
+.s4-zone.t{top:6px;height:calc(14% - 10px)}
+.s4-zone.b{bottom:6px;height:calc(20% - 10px)}
+.s4-zone span{font-size:8.5px;font-weight:700;color:rgba(255,255,255,.75)}
+.igwrap .s4-zone{opacity:0}
+
+.s4-loc{display:none;margin:0 auto 6px;font-size:9.5px;font-weight:800;background:#fff;color:var(--ink);padding:4px 10px;border-radius:999px;width:max-content}
+.s4.loc .s4-loc{display:block}
+.chkin{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:9px 12px;margin-top:12px;color:#fff}
+.chkin b{display:block;font-size:12.5px}
+.chkin small{font-size:10.5px;color:rgba(255,255,255,.65)}
+.chkin .sw{margin-left:auto}
+.grev{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-top:12px;transition:.3s}
+.grev .row{display:flex;gap:10px;align-items:center}
+.grev b{font-size:13.5px;display:block}
+.grev .gl{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:17px;color:#4285F4;flex:none}
+.grev .stars{display:flex;gap:6px;margin:10px 0 10px 44px}
+.grev .stars span{font-size:26px;color:var(--line);line-height:1;cursor:pointer;transition:.15s}
+.grev .stars span.on{color:#F5B400}
+.grev .gbtn{margin-left:44px}
+.grev.sent .gbtn{background:var(--mint);color:var(--mint-d)}
+
+.hirow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tier2{display:flex;align-items:stretch;height:30px;border-radius:999px;overflow:hidden;flex:none;cursor:pointer;box-shadow:0 4px 12px rgba(217,101,95,.22)}
+.tier2 .tb{display:flex;align-items:center;gap:4px;background:var(--ink);color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.08em;padding:0 9px 0 8px}
+.tier2 .tb i{font-style:normal;font-size:11px;line-height:1;display:flex;align-items:center;height:12px;margin-top:-1px}
+.tier2 .tb{line-height:1}
+.tier2 .pp{display:flex;align-items:center;gap:4px;background:linear-gradient(135deg,var(--coral),var(--coral-d));color:#fff;padding:0 11px 0 8px}
+.tier2 .pp svg{width:13px;height:13px;fill:#fff;opacity:.9}
+.tier2 b{font-family:var(--head);font-weight:800;font-size:13px;color:#fff}
+
+.setup{background:#fff;border:1px solid var(--line);border-radius:20px;padding:0 14px;margin-top:16px;overflow:hidden;max-height:200px;transition:max-height .5s,opacity .4s,margin .5s,padding .5s}
+.setup.gone{max-height:0;opacity:0;margin:0;padding:0 12px;border-width:0}
+.srow{display:flex;gap:12px;align-items:center;padding:12px 0;min-height:64px;box-sizing:border-box}
+.srow>div{flex:1;min-width:0}
+.srow b,.srow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow+.srow{border-top:1px solid var(--line)}
+.srow b{display:block;font-size:13px}
+.srow small{font-size:11px;color:var(--muted)}
+.srow .sic{width:40px;height:40px;border-radius:13px;background:var(--blush);display:grid;place-items:center;font-size:18px;flex:none}
+.srow .btn{margin-left:auto;flex:none;min-width:78px;justify-content:center;text-align:center}
+.srow.done .btn{background:var(--mint);color:var(--mint-d)}
+.a2s{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.a2s .n{width:28px;height:28px;border-radius:50%;background:var(--coral);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+.a2s .ios{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--sky);color:#0A60FF;font-weight:800;font-size:13px}
+.a2s .appic{margin-left:auto;width:40px;height:40px;border-radius:11px;background:var(--cream);padding:7px;object-fit:contain;border:1px solid var(--line)}
+.osd{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.35);display:none;place-items:center}
+.osd.on{display:grid}
+.osd .box{width:250px;background:rgba(246,246,246,.97);border-radius:14px;text-align:center;overflow:hidden}
+.osd b{display:block;font-size:14px;padding:16px 16px 4px;line-height:1.3}
+.osd p{font-size:11.5px;margin:0 16px 14px;color:#333}
+.osd .obtn{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ccc}
+.osd .obtn span{padding:11px;color:#0A60FF;font-size:14px;cursor:pointer}
+.osd .obtn span+span{border-left:1px solid #ccc;font-weight:700}
+.push{position:absolute;z-index:61;left:10px;right:10px;top:-120px;display:flex;gap:10px;align-items:flex-start;background:rgba(250,250,250,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:18px;padding:11px 12px;font-size:12px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.18);transition:top .5s cubic-bezier(.2,.9,.3,1.2)}
+.push.on{top:50px}
+.push img{width:34px;height:34px;border-radius:9px;background:var(--cream);padding:5px;object-fit:contain;flex:none}
+.push small{color:var(--muted);font-size:10.5px}
+.lbcard{display:flex;gap:12px;align-items:center;background:linear-gradient(120deg,#FFF1D6,#FFE3E0);border:0}
+.lbcard b{display:block;font-size:14px}
+.lbtro{width:44px;height:44px;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:22px;flex:none}
+.lbcard .chev{margin-left:auto;font-size:22px;color:var(--coral-d);font-weight:800}
+.lbtabs{display:flex;gap:6px;background:var(--blush);padding:4px;border-radius:999px}
+.lbtabs span{flex:1;text-align:center;font-size:11.5px;font-weight:800;padding:8px 4px;border-radius:999px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.lbtabs span.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.lbmeta{text-align:center;font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 4px}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:8px;margin-top:6px}
+.pd{text-align:center}
+.pd b{display:block;font-size:13px;margin-top:4px}
+.pd small{font-size:11px;font-weight:700;color:var(--muted)}
+.pav{position:relative;width:58px;height:58px;margin:0 auto}
+.h1 .pav{width:70px;height:70px}
+.pav img,.pav span{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:28px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.pav i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:20px}
+.pd.me .pav img,.pd.me .pav span{border-color:var(--coral)}
+.blk{margin-top:6px;border-radius:14px 14px 0 0;color:#fff;font-family:var(--head);font-weight:800;font-size:22px;display:grid;place-items:center}
+.h1 .blk{height:78px;background:var(--coral)}
+.h2 .blk{height:56px;background:#E89490}
+.h3 .blk{height:42px;background:#F0B3AF}
+.lbl{background:#fff;border:1px solid var(--line);border-radius:20px;padding:4px 12px;margin-top:-1px}
+.lr{display:flex;gap:10px;align-items:center;padding:9px 0}
+.lr+.lr{border-top:1px solid var(--line)}
+.lr .rk{width:20px;font-weight:800;color:var(--muted);text-align:center}
+.lav{width:38px;height:38px;flex:none}
+.lav img,.lav span{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:19px}
+.lr b{display:block;font-size:13.5px}
+.lr b em{font-style:normal;font-size:10px;background:var(--coral);color:#fff;padding:2px 7px;border-radius:999px;margin-left:4px;vertical-align:2px}
+.lr small{font-size:11px;color:var(--muted)}
+.lr .sc{margin-left:auto;text-align:right;font-weight:800;font-size:14px}
+.lr .sc small{display:block;font-weight:600;font-size:9.5px}
+.lr.me{background:var(--blush);margin:0 -12px;padding:9px 12px;border-radius:14px}
+.team{display:flex;align-items:center;gap:10px;margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px}
+.team .tt b{display:block;font-size:12px}
+.team .tt span{font-size:11px;color:var(--muted);font-weight:700}
+.team .tt.r{text-align:right}
+.tbar{flex:1;height:10px;border-radius:999px;background:var(--sky);overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--coral);border-radius:999px}
+.prize{display:flex;gap:10px;align-items:flex-start;background:var(--ink);color:#fff;border-radius:18px;padding:12px 14px;margin-top:12px;font-size:12px;line-height:1.45}
+.prize b{display:block;font-size:13px;margin-bottom:2px}
+
+.top .tr{display:flex;gap:8px;align-items:center}
+.meav{width:40px;height:40px;border-radius:50%;background:var(--coral);color:#fff;font-family:var(--head);font-weight:800;font-size:16px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(217,101,95,.3);cursor:pointer}
+
+.cat{border:0!important;border-radius:22px;padding:12px 10px 11px;text-align:left;position:relative;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.cat .ce{font-size:32px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12));width:auto;height:auto;background:none!important;margin:0}
+.cat b{font-size:12.5px;font-weight:800;color:var(--ink)}
+.cat::after{content:"";position:absolute;right:-18px;top:-18px;width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.35)}
+.catrow{gap:8px}
+.catrow .cat{width:82px;min-height:88px}
+.item.reo{background:linear-gradient(120deg,#FFE3A6,#FFD2A8);border:0}
+.item.reo .thumb{background:rgba(255,255,255,.6)}
+.item.reo .meta{color:var(--coral-d)!important}
+.hotel{background:linear-gradient(120deg,#CFE3FF,#E4EEFF)!important;border:0!important}
+.hotel .e{background:rgba(255,255,255,.65)!important}
+
+.cats{gap:8px}
+.cats .cat{min-height:84px}
+.cats.home{margin-top:10px}
+
+/* story v5: dog visible on top, compact stats at bottom of safe zone */
+.s4-shade{background:linear-gradient(180deg,rgba(31,26,26,.45) 0,rgba(31,26,26,0) 16%,rgba(31,26,26,0) 44%,rgba(31,26,26,.7) 60%,rgba(31,26,26,.85) 80%,rgba(217,101,95,.85) 100%)!important}
+.s4-safe{justify-content:space-between!important}
+.s4-loc{margin:8px 0 0!important;font-size:9px!important;padding:4px 9px!important}
+.s4-tags{margin-bottom:4px!important}
+.s4-tags span{font-size:9px!important;padding:3px 8px!important}
+.s4-name{font-size:36px!important}
+.s4-sub{font-size:10px!important;margin-top:2px!important}
+.s4-grid{gap:5px!important;margin-top:8px!important}
+.s4-grid div{padding:5px 3px!important;border-radius:12px!important}
+.s4-grid b{font-size:16px!important}
+.s4-grid small{font-size:7px!important}
+.s4-fav{font-size:9px!important;margin-top:7px!important}
+.s4-fav b{color:#fff}
+.sticker{top:200px!important;left:66%!important;font-size:12px!important;transform:translateX(-50%) rotate(5deg)!important}
+
+.s4-safe{bottom:16%!important}
+.s4-zone.b{height:calc(16% - 10px)!important}
+.s4-at{display:none}
+.s4.loc .s4-at{display:inline}
+.s4-name{font-size:40px!important}
+.s4-sub{font-size:11px!important;margin-top:4px!important}
+.s4-grid{margin-top:12px!important}
+.s4-grid b{font-size:18px!important}
+.s4-grid small{font-size:7.5px!important}
+
+.s4-top img{height:16px!important;filter:none!important;background:#fff;padding:6px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.2);box-sizing:content-box}
+.s4-safe{bottom:12%!important}
+.s4-zone.b{height:calc(12% - 10px)!important}
+.s4-zone span{font-size:7.5px!important}
+.s4-paw{position:absolute;fill:#fff;opacity:.22;pointer-events:none}
+.s4-paw.p1{width:26px;left:14px;top:30%;transform:rotate(-25deg)}
+.s4-paw.p2{width:18px;left:40px;top:25%;transform:rotate(-10deg);opacity:.16}
+.s4-paw.p3{width:22px;right:18px;top:44%;transform:rotate(20deg)}
+.s4-stk{position:absolute;z-index:3;background:#fff;color:var(--ink);font-size:9.5px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.25);white-space:nowrap}
+.s4-stk.k1{left:12px;top:37%;transform:rotate(-8deg)}
+.s4-stk.k2{right:12px;top:40%;transform:rotate(7deg);background:var(--sun)}
+.s4-stk.k3{left:22px;top:46%;transform:rotate(4deg);background:var(--mint)}
+.s4-badge{position:absolute;z-index:3;right:16px;top:23%;width:62px;height:62px;border-radius:50%;background:var(--coral);color:#fff;border:2px dashed rgba(255,255,255,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(12deg);box-shadow:0 6px 16px rgba(0,0,0,.3);line-height:1}
+.s4-badge b{font-family:var(--head);font-size:20px;font-weight:800;margin:1px 0}
+.s4-badge small{font-size:6.5px;font-weight:800;letter-spacing:.08em}
+.s4-sign{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px;font-size:9.5px;font-weight:800;color:rgba(255,255,255,.9);letter-spacing:.04em}
+.s4-sign img{height:13px;filter:brightness(0) invert(1)}
+
+/* story v6 tweaks */
+.s4-head{position:absolute;left:0;right:0;top:-14%;padding-top:14px}
+.s4 .s4-zone.t{display:none}
+.s4-safe{bottom:7%!important;justify-content:flex-end!important}
+.s4-zone.b{height:calc(7% - 8px)!important;border-width:1px!important}
+.s4-zone.b span{display:none}
+.s4-badge{top:13%!important;right:14px!important}
+.s4-tagcol{position:absolute;z-index:3;left:14px;top:33%;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.s4-tagcol .s4-stk{position:static!important;transform:none!important;background:rgba(255,255,255,.92)!important;color:var(--ink);font-size:9.5px;padding:5px 10px}
+.s4-sign img{height:15px!important;filter:brightness(0) invert(1)}
+
+/* story v7 */
+.s4-top img{height:22px!important;background:none!important;padding:0!important;box-shadow:none!important;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))!important}
+.s4-tagcol{top:34%!important}
+.s4-grid div{padding:8px 3px 7px!important}
+.s4-grid i{font-style:normal;font-size:12px;line-height:1;margin-bottom:3px;display:block;height:13px}
+.s4-grid i.pw svg{width:13px;height:13px;fill:#fff}
+.s4-safe{bottom:3%!important}
+.s4-zone.b{display:none}
+.s4-sign{margin-top:12px!important}
+.s4-sign img{height:17px!important}
+.s4-badge{background:radial-gradient(circle at 30% 25%,#FFF3C4 0,#F7CD58 35%,#D99A1E 100%)!important;color:#5A3A00!important;border:2px solid #FFE58A!important;box-shadow:0 6px 18px rgba(217,154,30,.55),inset 0 -3px 6px rgba(140,90,0,.25)!important}
+.s4-badge::after{content:'';position:absolute;inset:4px;border-radius:50%;border:1.5px dashed rgba(90,58,0,.35)}
+
+/* story v8 */
+.s4-shade{background:linear-gradient(180deg,rgba(31,26,26,.7) 0,rgba(31,26,26,.25) 12%,rgba(31,26,26,0) 22%,rgba(31,26,26,0) 44%,rgba(31,26,26,.7) 60%,rgba(31,26,26,.85) 80%,rgba(217,101,95,.85) 100%)!important}
+.s4-top img{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(0,0,0,.35))!important}
+.s4-badge{background:#fff!important;color:var(--coral-d)!important;border:2px solid #fff!important;box-shadow:0 6px 16px rgba(0,0,0,.3)!important}
+.s4-badge::after{border-color:rgba(217,101,95,.5)!important}
+.s4-tagcol{top:30%!important}
+.s4-pawmark{position:absolute;z-index:3;left:18px;top:30%;width:38px;height:38px;border-radius:50%;background:var(--coral);display:grid;place-items:center;transform:rotate(-14deg);box-shadow:0 4px 12px rgba(0,0,0,.3);border:2px solid #fff}
+.s4-pawmark svg{width:20px;height:20px;fill:#fff}
+
+/* story v9: tier badge */
+.s4-tier{position:relative;display:inline-flex;align-items:center;gap:5px;margin:0 auto 6px;padding:5px 12px 5px 8px;border-radius:999px;background:linear-gradient(#1F1A1A,#1F1A1A) padding-box,linear-gradient(120deg,#FFD9C2,#D9655F 45%,#FFE3E0 70%,#B94E49) border-box;border:1.5px solid transparent;box-shadow:0 6px 16px rgba(0,0,0,.35);overflow:hidden}
+.s4-tier::after{content:'';position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:shine 3s infinite}
+@keyframes shine{0%{left:-40%}60%,100%{left:120%}}
+.s4-tier .cr{font-size:11px;line-height:1}
+.s4-tier b{font-family:var(--head);font-weight:800;font-size:11px;letter-spacing:.16em;background:linear-gradient(90deg,#FFE3E0,#FFB3A8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.s4-tier small{font-size:7px;font-weight:800;letter-spacing:.14em;color:rgba(255,255,255,.6)}
+.s4-sub{font-size:10px!important;color:rgba(255,255,255,.82)!important}
+
+.s4-tg{display:flex;justify-content:center;gap:3px;margin-top:7px;flex-wrap:nowrap}
+.s4-tg span{font-size:8.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:3px 7px;border-radius:999px;white-space:nowrap}
+
+/* story v10: left-aligned compact */
+.s4-main{text-align:left!important}
+.s4-tier{margin:0 0 4px -2px!important;padding-left:6px!important}
+.s4-nrow{display:flex;align-items:flex-end;gap:10px}
+.s4-nrow .s4-name{font-size:38px!important;line-height:.9!important}
+.s4-nrow .s4-sub{margin:0 0 3px!important;line-height:1.25;font-size:10px!important}
+.s4-tg{justify-content:flex-start!important;margin-top:6px!important}
+.s4-grid{margin-top:9px!important}
+.s4-pawmark{left:auto!important;right:18px!important;top:40%!important}
+
+/* tier badges */
+.tiers-sec{padding:34px 36px 40px;background:#fff;border:1px solid var(--line);border-radius:32px;margin-top:20px}
+.tiers-sec h2{font-family:var(--head);font-size:26px;margin:4px 0 18px}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.tcard{position:relative;height:230px;border-radius:22px;overflow:hidden}
+.tcard img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.tshade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(31,26,26,.85))}
+.tin{position:absolute;left:14px;bottom:14px;color:#fff}
+.tname{font-family:var(--head);font-weight:800;font-size:30px;line-height:1}
+.tlvl{position:absolute;top:12px;left:12px;background:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px}
+.s4-tier.lite{background:rgba(255,255,255,.92)!important;border:1.5px solid #fff!important;box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.s4-tier.lite::after{display:none}
+.s4-tier.lite b{background:none;color:var(--ink);-webkit-background-clip:initial;background-clip:initial}
+.s4-tier.lite small{color:var(--muted)}
+.s4-tier.vip{background:linear-gradient(#000,#000) padding-box,linear-gradient(120deg,#fff,#F9CFCB 25%,#D9655F 50%,#fff 75%,#F9CFCB) border-box!important;border:2px solid transparent!important;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 8px 20px rgba(217,101,95,.55)}
+.s4-tier.vip b{background:linear-gradient(90deg,#fff,#FFD9D4,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.3em}
+.s4-tier.vip::after{animation-duration:2s;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent)}
+
+/* story v11: squeeze bottom block */
+.s4-safe{bottom:2.5%!important}
+.s4-grid{margin-top:7px!important;gap:4px!important}
+.s4-grid div{padding:6px 3px 5px!important;border-radius:11px!important}
+.s4-grid i{margin-bottom:2px!important}
+.s4-grid b{font-size:16px!important}
+.s4-tg{margin-top:5px!important}
+.s4-tier{margin-bottom:3px!important;padding-top:4px!important;padding-bottom:4px!important}
+.s4-nrow .s4-name{font-size:34px!important}
+.s4-sign{margin-top:8px!important}
+.s4-shade{background:linear-gradient(180deg,rgba(31,26,26,.7) 0,rgba(31,26,26,.25) 12%,rgba(31,26,26,0) 22%,rgba(31,26,26,0) 52%,rgba(31,26,26,.7) 66%,rgba(31,26,26,.85) 84%,rgba(217,101,95,.85) 100%)!important}
+.s4-pawmark{top:46%!important}
+
+/* tier ladder v2 */
+.tiers{grid-template-columns:repeat(5,1fr)!important;gap:10px!important}
+.tcard{height:210px!important;border-radius:18px!important}
+.tname{font-size:22px!important}
+.tin{left:10px!important;right:8px;bottom:12px!important}
+.tlvl{font-size:10px!important;width:20px;height:20px;padding:0!important;display:grid;place-items:center}
+.tiers .s4-tier{padding:4px 9px 4px 7px!important;margin:0 0 5px!important}
+.tiers .s4-tier b{font-size:9px!important;letter-spacing:.12em!important}
+.s4-tier.lite{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(120deg,#F9CFCB,#D9655F,#F9CFCB) border-box!important;border:1.5px solid transparent!important}
+.s4-tier.lite b{color:var(--coral-d)!important}
+.s4-tier.trav{background:linear-gradient(#0E2A4A,#0E2A4A) padding-box,linear-gradient(120deg,#CFE3FF,#6FA4E8,#CFE3FF) border-box!important;border:1.5px solid transparent!important;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.s4-tier.trav b{background:linear-gradient(90deg,#E6F1FF,#A9CBF5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.s4-tier.trav::after{display:none}
+.s4-tier.voy{background:linear-gradient(#2A0F14,#2A0F14) padding-box,linear-gradient(120deg,#FFE3E0,#B94E49 30%,#FFD9C2 60%,#B94E49) border-box!important;border:2px solid transparent!important;box-shadow:0 0 0 2px rgba(255,255,255,.12),0 6px 16px rgba(185,78,73,.5)}
+.s4-tier.voy b{background:linear-gradient(90deg,#FFE3E0,#FFB3A8,#FFE3E0);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.16em}
+.s4-tier.vip{padding:5px 11px!important;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 18px rgba(255,200,190,.65),0 8px 22px rgba(217,101,95,.6)!important}
+.s4-tier.vip b{font-size:10px!important;letter-spacing:.34em!important}
+.s4-tier .spk{font-style:normal;font-size:8px;color:#FFD9D4;animation:twk 1.6s infinite alternate}
+@keyframes twk{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1.15)}}
+
+/* ===== badge system ===== */
+.s4-tier.bdg{margin:0!important;vertical-align:middle;flex:none}
+.s4-tier.sm{padding:3px 9px 3px 7px!important}
+.s4-tier.sm b{font-size:9.5px!important;letter-spacing:.12em!important}
+.s4-tier.xs{padding:2px 7px 2px 5px!important;gap:3px!important;box-shadow:none!important;border-width:1px!important}
+.s4-tier.xs b{font-size:7.5px!important;letter-spacing:.1em!important}
+.s4-tier.xs .cr{font-size:8px!important}
+.s4-tier.xs::after{display:none}
+.s4-tier.lock{filter:grayscale(1);opacity:.55}
+.s4-tier.lock::after{display:none}
+.lr b .s4-tier.xs{margin-left:4px!important;vertical-align:1px}
+.pdb{display:flex;justify-content:center;margin:2px 0 1px}
+.tier3{display:flex;align-items:center;gap:6px;flex:none;cursor:pointer}
+.ppill{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 8px}
+.ppill svg{width:12px;height:12px;fill:var(--coral)}
+.ppill b{font-family:var(--head);font-weight:800;font-size:12.5px}
+.pbadge{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.pbadge .since{font-size:11px;font-weight:700;color:var(--muted)}
+/* photo rings per tier */
+.ring{border-radius:50%}
+.ring.lite{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #F0B3AF}
+.ring.trav{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #6FA4E8}
+.ring.exp{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--coral)}
+.ring.voy{box-shadow:0 0 0 2px #fff,0 0 0 4px #B94E49,0 0 10px 3px rgba(185,78,73,.35)}
+.ring.vip{box-shadow:0 0 0 2px #fff,0 0 0 4px #1F1A1A,0 0 0 5.5px #F9CFCB,0 0 14px 4px rgba(217,101,95,.5);animation:vipring 2.4s infinite alternate}
+@keyframes vipring{to{box-shadow:0 0 0 2px #fff,0 0 0 4px #1F1A1A,0 0 0 5.5px #fff,0 0 20px 6px rgba(217,101,95,.7)}}
+.lr.t-vip{background:linear-gradient(90deg,rgba(31,26,26,.04),rgba(217,101,95,.08));margin:0 -12px;padding:9px 12px;border-radius:14px}
+/* next tier card */
+.nexttier{border:1.5px dashed #E8C1BE;background:#FFFBFA}
+.nexttier .ntop{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.nexttier b{display:block;font-family:var(--head);font-size:17px}
+/* tier strip cards */
+.tsc{font-size:10px;font-weight:700;color:rgba(255,255,255,.85);margin-top:3px}
+.tcard.tc-voy{box-shadow:0 0 0 2px #B94E49}
+.tcard.tc-vip{box-shadow:0 0 0 2px #1F1A1A,0 0 0 4px #F9CFCB,0 10px 30px rgba(217,101,95,.45)}
+/* upgrade animation */
+.upgov{position:absolute;inset:0;z-index:70;background:rgba(20,14,14,.92);display:none;place-items:center;text-align:center;color:#fff}
+.upgov.on{display:grid}
+.upgin{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 30px}
+.upgin .ufrom,.upgin .uto{position:absolute;top:42%;transform:translateY(-50%) scale(1.6)}
+.upgov.go .ufrom{animation:uout .9s .2s forwards}
+.upgin .uto{opacity:0}
+.upgov.go .uto{animation:uin .8s 1.1s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes uout{50%{transform:translateY(-50%) scale(1.9) rotate(-4deg)}to{transform:translateY(-50%) scale(.2);opacity:0}}
+@keyframes uin{from{opacity:0;transform:translateY(-50%) scale(.2) rotate(8deg)}to{opacity:1;transform:translateY(-50%) scale(2)}}
+.burst{position:absolute;top:42%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #F9CFCB;opacity:0}
+.upgov.go .burst{animation:bst 1s 1.1s ease-out}
+@keyframes bst{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:scale(7)}}
+.upgin .ut{margin-top:150px;font-family:var(--head);font-size:24px;opacity:0}
+.upgin .us{font-size:13px;color:rgba(255,255,255,.75);margin-top:6px;opacity:0}
+.upgov.go .ut,.upgov.go .us,.upgov.go [data-k=upgclose]{animation:fin .5s 1.7s forwards}
+.upgin [data-k=upgclose]{opacity:0}
+@keyframes fin{to{opacity:1}}
+
+/* VIP = icy diamond blue, TRAVELLER = teal */
+.s4-tier.trav{background:linear-gradient(#0B3B35,#0B3B35) padding-box,linear-gradient(120deg,#BFE6D3,#3FB28F,#BFE6D3) border-box!important}
+.s4-tier.trav b{background:linear-gradient(90deg,#E1F5EE,#9FE1CB)!important;-webkit-background-clip:text!important;background-clip:text!important}
+.ring.trav{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #3FB28F!important}
+.s4-tier.vip{overflow:visible!important;background:linear-gradient(120deg,#1E4FD8,#3D7BFF 45%,#1A3FB8) padding-box,linear-gradient(120deg,#fff,#B5E2FF 20%,#4C8DFF 45%,#E6F4FF 65%,#7FB6FF 85%,#fff) border-box!important;border:2px solid transparent!important;box-shadow:0 0 0 2px rgba(181,226,255,.35),0 0 16px rgba(110,170,255,.75),0 8px 22px rgba(40,90,200,.55)!important;animation:vipglow 1.6s infinite alternate}
+@keyframes vipglow{to{box-shadow:0 0 0 3px rgba(181,226,255,.55),0 0 26px rgba(140,200,255,.95),0 8px 22px rgba(40,90,200,.6)}}
+.s4-tier.vip b{background:linear-gradient(90deg,#fff,#B5E2FF,#fff,#9CCBFF,#fff)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;animation:icy 2.2s linear infinite}
+@keyframes icy{to{background-position:-200% 0}}
+.s4-tier.vip small{color:#B5E2FF!important}
+.s4-tier.vip .spk{color:#DFF1FF!important;text-shadow:0 0 6px #8EC5FF}
+.s4-tier.vip .s1{animation:twk .9s infinite alternate}
+.s4-tier.vip .s2{animation:twk 1.3s .3s infinite alternate;font-size:7px}
+.s4-tier.vip .s3{animation:twk 1.1s .6s infinite alternate}
+.s4-tier .fly{position:absolute;font-style:normal;color:#fff;text-shadow:0 0 6px #8EC5FF,0 0 10px #4C8DFF;pointer-events:none;opacity:0}
+.s4-tier .f1{top:-9px;left:12%;font-size:9px;animation:fly 1.8s infinite}
+.s4-tier .f2{bottom:-9px;right:18%;font-size:8px;animation:fly 2.2s .7s infinite}
+.s4-tier .f3{top:-7px;right:6%;font-size:7px;animation:fly 1.5s 1.1s infinite}
+@keyframes fly{0%{opacity:0;transform:scale(.3)}30%{opacity:1;transform:scale(1.2) rotate(30deg)}60%{opacity:.8;transform:scale(.9) rotate(60deg)}100%{opacity:0;transform:scale(.3) rotate(90deg)}}
+.s4-tier.vip::after{background:linear-gradient(100deg,transparent,rgba(220,240,255,.75),transparent)!important;animation-duration:1.6s!important}
+.ring.vip{box-shadow:0 0 0 2px #fff,0 0 0 4px #0A2350,0 0 0 5.5px #B5E2FF,0 0 14px 4px rgba(110,170,255,.6)!important;animation:vipring2 1.6s infinite alternate!important}
+@keyframes vipring2{to{box-shadow:0 0 0 2px #fff,0 0 0 4px #0A2350,0 0 0 5.5px #fff,0 0 22px 7px rgba(140,200,255,.85)}}
+.tcard.tc-vip{box-shadow:0 0 0 2px #0A2350,0 0 0 4px #B5E2FF,0 10px 30px rgba(76,141,255,.5)!important}
+.lr.t-vip{background:linear-gradient(90deg,rgba(10,35,80,.05),rgba(76,141,255,.1))!important}
+
+/* VOYAGER = amethyst */
+.s4-tier.voy{overflow:visible!important;background:linear-gradient(#2A1048,#3B1766) padding-box,linear-gradient(120deg,#F3E8FF,#B98CF5 30%,#7A3FD1 55%,#E9D8FF 75%,#9C6BEA) border-box!important;border:2px solid transparent!important;box-shadow:0 0 0 2px rgba(200,170,255,.25),0 0 14px rgba(150,100,240,.6),0 6px 18px rgba(80,30,160,.5)!important;animation:voyglow 2.2s infinite alternate}
+@keyframes voyglow{to{box-shadow:0 0 0 2px rgba(200,170,255,.4),0 0 20px rgba(170,120,255,.8),0 6px 18px rgba(80,30,160,.55)}}
+.s4-tier.voy b{background:linear-gradient(90deg,#F3E8FF,#D2B6FF,#F3E8FF)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;letter-spacing:.2em!important}
+.s4-tier.voy small{color:#D2B6FF!important}
+.s4-tier.voy::after{display:block!important;background:linear-gradient(100deg,transparent,rgba(235,220,255,.55),transparent)!important;animation:shine 2.2s infinite!important}
+.s4-tier .sv{color:#F3E8FF!important;text-shadow:0 0 6px #B98CF5;animation:twk 1.2s infinite alternate}
+.s4-tier .fv{text-shadow:0 0 6px #B98CF5,0 0 10px #7A3FD1!important;animation-duration:2.4s!important}
+.ring.voy{box-shadow:0 0 0 2px #fff,0 0 0 4px #7A3FD1,0 0 12px 3px rgba(150,100,240,.45)!important}
+.tcard.tc-voy{box-shadow:0 0 0 2px #7A3FD1,0 8px 24px rgba(122,63,209,.35)!important}
+
+.tier3 .s4-tier.sm{padding:7px 10px 7px 8px!important}
+.hirow .hi{white-space:nowrap;font-size:23px!important;min-width:0}
+.tier3{gap:5px!important}
+.tier3 .s4-tier.sm b{font-size:10px!important;letter-spacing:.1em!important}
+.tier3 .s4-tier.sm .cr{font-size:12px!important}
+.tier3 .ppill{padding:6px 11px 6px 9px}
+.tier3 .ppill b{font-size:13.5px}
+
+.s4-tier.vip b{background:linear-gradient(90deg,#fff,#DFF1FF,#fff,#C8E4FF,#fff)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important}
+.s4-tier.vip small{color:#DFF1FF!important}
+
+/* VIP calmer */
+.s4-tier.vip{padding:4px 10px 4px 8px!important;border-width:1.5px!important;box-shadow:0 0 0 1.5px rgba(181,226,255,.3),0 0 10px rgba(110,170,255,.55),0 6px 16px rgba(40,90,200,.4)!important;animation:vipglow2 2.6s infinite alternate!important}
+@keyframes vipglow2{to{box-shadow:0 0 0 1.5px rgba(181,226,255,.45),0 0 16px rgba(140,200,255,.75),0 6px 16px rgba(40,90,200,.45)}}
+.s4-tier.vip b{letter-spacing:.26em!important}
+.s4-tier.vip .s1,.s4-tier.vip .s3{animation-duration:1.8s!important}
+.s4-tier .f1{animation-duration:3s!important}
+
+.mh{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.mh b{line-height:1.1}
+
+/* equal badge heights (all tiers) */
+.s4-tier.bdg{box-sizing:border-box!important;height:24px!important;padding-top:0!important;padding-bottom:0!important;display:inline-flex!important;align-items:center!important}
+.s4-tier.bdg.sm{height:22px!important}
+.s4-tier.bdg.xs{height:16px!important}
+.tier3 .s4-tier.bdg.sm{height:28px!important}
+.tier3 .ppill{box-sizing:border-box;height:28px;padding-top:0;padding-bottom:0}
+.s4-tier.bdg .cr,.s4-tier.bdg b,.s4-tier.bdg small,.s4-tier.bdg .spk{line-height:1!important}
+
+/* story name block spacing */
+.s4-main .s4-tier.bdg{margin-bottom:8px!important}
+.s4-nrow{align-items:center!important;gap:10px!important}
+.s4-nrow .s4-name{line-height:1!important}
+.s4-tg{margin-top:9px!important}
+.s4-grid{margin-top:10px!important}
+
+@media (max-width:900px){
+  .scene{grid-template-columns:1fr;gap:28px;justify-items:center}
+  .info{width:100%;max-width:520px}
+}
+@media (max-width:420px){
+  .phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+}
+
+/* ---------- landing (logged out) + login ---------- */
+.top .tr .btn.sm{padding:9px 13px}
+.lpill{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 10px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;font-weight:800;white-space:nowrap}
+.lhero{position:relative;height:250px;border-radius:26px;overflow:hidden;margin-bottom:12px;background:var(--blush)}
+.lhero img{width:100%;height:100%;object-fit:cover;display:block}
+.lhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(31,26,26,.75))}
+.lht{position:absolute;left:16px;right:16px;bottom:16px;z-index:2;color:#fff;display:grid;gap:9px;justify-items:start}
+.lht h2{font-family:var(--head);font-weight:800;font-size:27px;line-height:1.04;letter-spacing:-.02em}
+.lht .chip{background:rgba(255,255,255,.92)}
+.promo{display:flex;gap:12px;align-items:center;background:var(--coral-l);border-radius:20px;padding:12px 12px 12px 14px;font-size:22px;margin-bottom:4px}
+.promo b{font-size:13.5px;display:block;line-height:1.3}
+.promo.dark{background:var(--ink);color:#fff}
+.promo.dark .meta{color:rgba(255,255,255,.72)}
+.promo .btn{flex:none}
+.opt.on{border-color:var(--coral);box-shadow:0 0 0 3px var(--coral-l)}
+.rad{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;position:relative;margin-left:auto}
+.opt.on .rad{border-color:var(--coral)}
+.opt.on .rad::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--coral)}
+.curs{max-height:0;overflow:hidden;transition:max-height .45s}
+.curs.show{max-height:120px}
+.curs .lbl2{margin-top:4px}
+.prodc .lock{display:block;font-size:10.5px;font-weight:800;color:#1d4f91;margin-top:3px}
+.perks{list-style:none;display:grid;gap:8px;margin-top:12px}
+.perks li{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.4}
+.perks li i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--mint);color:var(--mint-d);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800}
+.pdimg{position:relative;height:330px;margin:-48px -18px 14px;overflow:hidden;background:var(--blush)}
+.pdimg img{width:100%;height:calc(100% - 44px);margin-top:44px;object-fit:cover}
+.pdimg .hdr{position:absolute;top:52px;left:14px;z-index:2}
+.pdn{font-family:var(--head);font-weight:800;font-size:26px;letter-spacing:-.02em}
+.pdp{font-weight:800;font-size:17px;margin:2px 0 10px}
+.sizes{display:flex;gap:8px;margin:4px 0 6px}
+.sizes span{width:44px;height:40px;border-radius:12px;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:13px}
+.sizes span.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.lgt{font-family:var(--head);font-weight:800;font-size:28px;line-height:1.08;letter-spacing:-.02em;margin:4px 0 8px}
+.lgp{color:var(--muted);font-size:14px;line-height:1.5;margin-bottom:16px}
+.fl{font-size:12.5px;font-weight:800;margin:0 0 6px}
+.fld{display:flex;gap:8px;margin-bottom:8px}
+.fld .cc{flex:none;height:52px;padding:0 14px;border-radius:16px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-weight:800}
+.inp{flex:1;height:52px;border-radius:16px;background:#fff;border:1.5px solid var(--line);display:flex;align-items:center;padding:0 14px;font-size:16px;font-weight:600;margin-bottom:12px;transition:.2s}
+.fld .inp{margin-bottom:0}
+.inp.f{border-color:var(--coral);box-shadow:0 0 0 3px var(--coral-l)}
+.inp .ph{color:#ab9f9c;font-weight:500}
+.inp .car{display:inline-block;width:2px;height:20px;background:var(--coral);margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.hint{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.45}
+.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:6px 0 18px}
+.otp i{height:54px;border-radius:14px;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-family:var(--head);font-weight:800;font-size:24px;transition:.2s}
+.otp i.f{border-color:var(--coral)}
+.wab{background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:16px}
+.wab small{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:8px}
+.wab .bub{margin-left:auto;max-width:88%;background:#DCF8C6;border-radius:14px 14px 4px 14px;padding:10px 12px;font-size:13.5px;font-weight:600;line-height:1.4}
+.btn.wa{background:#1F7A4D}
+.lnk{display:block;text-align:center;font-weight:800;font-size:13.5px;color:var(--coral-d);padding:12px 0}
+.welp{display:flex;gap:16px;justify-content:center;margin-bottom:4px}
+.welp div{display:grid;justify-items:center;gap:6px;font-weight:800;font-size:13px}
+.welp img{width:78px;height:78px;border-radius:50%;object-fit:cover;border:3px solid var(--coral);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.big .mem{text-align:left;width:100%;margin-top:18px}
+.pavadd{width:96px;height:96px;margin:0 auto 14px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:30px;color:var(--muted);background:#fff}
+.vch{display:inline-flex;gap:8px;align-items:center;margin-top:16px;padding:10px 14px;border-radius:16px;background:var(--coral-l);color:var(--coral-d);font-weight:800;font-size:13px}
+
+/* ---------- clothing flow ---------- */
+.hi .cnt{font-family:var(--body);font-size:14px;font-weight:700;color:var(--muted)}
+.fsrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.fsb{background:#fff;border:1px solid var(--line);border-radius:999px;padding:10px 0;text-align:center;font-size:13px;font-weight:700}
+.newb{position:absolute;left:8px;top:8px;background:#fff;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;z-index:2}
+.hrt{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;z-index:2}
+.hrt svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pdimg .newb{position:absolute}.pdimg .hrt{position:absolute;width:38px;height:38px}
+.pdcat{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--coral-d)}
+.szh{display:flex;justify-content:space-between;align-items:center;margin:6px 0 2px;font-size:14px}
+.lnkr{font-size:13px;font-weight:800;color:var(--coral-d)}
+.sizes.wrap{flex-wrap:wrap}
+.sizes span{transition:.2s}
+.stk{font-size:12.5px;font-weight:700;color:var(--muted);margin-top:8px}
+.stk.ok{color:var(--mint-d)}
+.acc{background:#fff;border:1px solid var(--line);border-radius:18px;margin-top:12px;overflow:hidden}
+.acc div{display:flex;justify-content:space-between;padding:13px 14px;font-size:13.5px;font-weight:700}
+.acc div+div{border-top:1px solid var(--line)}
+.acc span{color:var(--muted)}
+.pdfoot{display:flex;align-items:center;gap:12px;background:var(--cream);border-top:1px solid var(--line)}
+.pdfoot b{display:block;font-size:16px}.pdfoot small{display:block;font-size:11.5px;color:var(--muted)}
+.pdfoot .btn{flex:1;transition:.3s}
+.btn.off{background:var(--coral-l);color:var(--coral-d)}
+.sgt{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.sgt div{display:flex;justify-content:space-between;padding:9px 14px;font-size:13px}
+.sgt div+div{border-top:1px solid var(--line)}
+.sgt .h{font-size:11.5px;font-weight:800;color:var(--muted);background:var(--blush)}
+.cartlog{text-align:center;margin-top:12px;font-size:12px;color:var(--muted);display:grid;gap:4px}
+.cartlog b{color:var(--coral-d);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="pgh">
+    <div class="brand">
+      <img src="https://pawship.id/images/transparent-logo-2.png" alt="Pawship">
+      <div>
+        <h1 id="ttl"></h1>
+        <p id="sub"></p>
+      </div>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-l="en" class="on">English</button>
+      <button data-l="id">Bahasa</button>
+    </div>
+  </div>
+  <div class="jump" id="jump"></div>
+  <p class="note" id="note"></p>
+  <div id="proto"></div>
+  <div id="scenes"></div>
+</div>
+
+<script>
+/* ============ data ============ */
+const CL='https://res.cloudinary.com/deqpnzfwb/image/upload/f_auto,q_auto,c_fill,g_auto,';
+const img=(v,id,w,h)=>`${CL}w_${w},h_${h}/${v}/pawship%20catalog/products/${id}.jpg`;
+const P={
+  mochi:(w,h)=>img('v1785742755','fvycmshd4htzu9zw9usy',w,h),
+  bento:(w,h)=>img('v1785831677','lzdmzseqdeo3zu7xilm6',w,h),
+};
+const PROD=[
+  {n:'Mermaid Dress',p:'Rp 255.000',t:'Rp 229.500',i:(w,h)=>img('v1785742755','fvycmshd4htzu9zw9usy',w,h),fit:true},
+  {n:'Fiona Dress',p:'Rp 199.000',t:'Rp 179.100',i:(w,h)=>img('v1785831677','lzdmzseqdeo3zu7xilm6',w,h),fit:true},
+  {n:'Hongbao Bip',p:'Rp 189.000',t:'Rp 170.100',i:(w,h)=>img('v1785395769','bh9pm0ndtnoew8laylcu',w,h),fit:true},
+  {n:'Pajamas Couple',p:'Rp 99.000',t:'Rp 89.100',i:(w,h)=>img('v1789928483','j692i1vq7dgjpuwodinc',w,h),fit:false},
+  {n:'Tennis Shirt & Dress',p:'Rp 169.000',t:'Rp 152.100',i:(w,h)=>img('v1785922889','y3s5vcqv0b5rawmhwhcs',w,h),fit:true},
+  {n:'Sancai Bip Couple',p:'Rp 189.000',t:'Rp 170.100',i:(w,h)=>img('v1796220374','rgdya0f3hegzwr6se310',w,h),fit:false},
+];
+let LANG='en';
+const T=(en,id)=>LANG==='en'?en:id;
+
+/* ============ icons ============ */
+const IC={
+ home:'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ paw:'<svg viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 11c-3 0-6 4.5-6 7 0 1.5 1.2 2.5 3 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.8 0 3-1 3-2.5 0-2.5-3-7-6-7z"/></svg>',
+ plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+ bag:'<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+ bell:'<svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
+ trophy:'<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4v3h-4z"/></svg>',
+ me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
+};
+
+/* ============ shared pieces ============ */
+const nav=a=>`<nav class="nav">
+  <button class="t ${a==='home'?'on':''}" data-n="home">${IC.home}${T('Home','Beranda')}</button>
+  <button class="t ${a==='pets'?'on':''}" data-n="pets">${IC.paw}${T('Pets','Hewan')}</button>
+  <button class="bk" data-n="book" aria-label="Book">${IC.plus}</button>
+  <button class="t ${a==='shop'?'on':''}" data-n="shop">${IC.bag}${T('Shop','Belanja')}</button>
+  <button class="t ${a==='rank'?'on':''}" data-n="rank">${IC.trophy}${T('Ranks','Peringkat')}</button>
+</nav>`;
+const sb=`<div class="sb"><span>9:41</span><div class="isl"></div><div class="ic"><span style="width:16px;height:10px;border-radius:3px"></span><span style="width:22px;height:11px;border-radius:3px"></span></div></div>`;
+const PAWS='<path d="M12 11c-3 0-6 4.5-6 7 0 1.5 1.2 2.5 3 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.8 0 3-1 3-2.5 0-2.5-3-7-6-7z"/><circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/>';
+const paw=f=>`<svg viewBox="0 0 24 24" class="${f?'f':''}">${PAWS}</svg>`;
+const memCard=()=>`<div class="card mem" data-k="mem">
+  <div class="head"><img src="${P.mochi(100,100)}" alt=""><div class="mh">${badge('exp',{sm:1})}<b>${T("Mochi's grooms","Grooming Mochi")}</b></div><span class="meta ml">${T('until 19 Jan','s.d. 19 Jan')}</span></div>
+  <div class="quota">
+    <div><span>Basic Grooming</span><div class="bars"><i class="f"></i><i class="f"></i><i></i></div><b>${T('2 of 3 left','sisa 2 dari 3')}</b></div>
+    <div><span>Full Grooming</span><div class="bars"><i class="f"></i></div><b>${T('1 of 1 left','sisa 1 dari 1')}</b></div>
+  </div>
+  <div class="mfoot"><div><span class="lab">${T('Stamps 7/10 · free add-on at 10','Stempel 7/10 · add-on gratis di 10')}</span><div class="stamps">${paw(1).repeat(7)}${paw(0).repeat(3)}</div></div><span class="chip warn">🔥 ${T('4 months','4 bulan')}</span></div>
+</div>`;
+
+/* ============ tier badge component ============ */
+const TIERS={lite:['🐾','LITE'],trav:['✈️','TRAVELLER'],exp:['👑','EXPLORER'],voy:['🧭','VOYAGER'],vip:['💎','VIP']};
+const badge=(t,o={})=>`<span class="s4-tier bdg ${t} ${o.sm?'sm':''} ${o.xs?'xs':''} ${o.lock?'lock':''}">${t==='vip'&&!o.xs?'<i class="spk s1">✦</i>':''}<span class="cr">${o.lock?'🔒':TIERS[t][0]}</span><b>${TIERS[t][1]}</b>${o.member?'<small>MEMBER</small>':''}${t==='voy'&&!o.xs?'<i class="spk sv">✦</i><i class="fly f1 fv">✦</i>':''}${t==='vip'&&!o.xs?'<i class="spk s3">✦</i><i class="fly f1">✦</i>':''}</span>`;
+const TIER_OF={Coco:'vip',Kopi:'voy',Luna:'lite',Mochi:'exp',Milo:'trav',Bubu:'lite',Rina:'vip',Dimas:'voy',Sarah:'exp',Jessica:'lite',Andre:'trav',Mei:'lite'};
+
+/* ============ screens ============ */
+const S={};
+S.home=()=>`<div class="scr" data-s="home"><div class="in">
+  <div class="top"><img src="https://pawship.id/images/transparent-logo-2.png" alt="Pawship"><div class="tr"><div class="icbtn">${IC.bell}<i></i></div><div class="meav" data-k="me" aria-label="Me">S</div></div></div>
+  <div class="hirow"><div class="hi">${T('Hi Sarah','Hai Sarah')} 👋</div><div class="tier3" data-k="mem2">${badge('exp',{sm:1})}<span class="ppill"><svg viewBox="0 0 24 24">${PAWS}</svg><b data-k="pts">1.240</b></span></div></div>
+  <div class="setup" data-k="setup">
+    <div class="srow" data-k="a2hs"><span class="sic">📲</span><div><b>${T('Add to home screen','Tambah ke layar utama')}</b><small>${T('Opens like an app','Buka seperti aplikasi')}</small></div><span class="btn sm">${T('Add','Tambah')}</span></div>
+    <div class="srow" data-k="notif"><span class="sic">🔔</span><div><b>${T('Turn on reminders','Nyalakan pengingat')}</b><small>${T('Grooms, pick-ups, vaccines','Grooming, jemput, vaksin')}</small></div><span class="btn sm">${T('Turn on','Nyalakan')}</span></div>
+  </div>
+  <div class="pets">
+    <div class="pet on" data-k="pm"><div class="av ring exp"><img src="${P.mochi(140,140)}" alt=""></div>Mochi</div>
+    <div class="pet" data-k="pb"><div class="av"><img src="${P.bento(140,140)}" alt=""></div>Bento</div>
+    <div class="pet add"><div class="av">＋</div>${T('Add','Tambah')}</div>
+  </div>
+  <div class="card who" data-k="who">
+    <div class="m">
+      <div class="row"><div><b>${T("Mochi's day","Hari Mochi")}</b><span class="meta">Toy Poodle · 3 ${T('yrs','thn')} · 4,2 kg</span></div><span class="chip co ml">🎂 ${T('in 41 days','41 hari lagi')}</span></div>
+      <ul class="tl">
+        <li class="done"><span class="ck">✓</span><span class="tm">07:30</span><span>${T('Morning walk','Jalan pagi')}</span></li>
+        <li class="done"><span class="ck">✓</span><span class="tm">08:00</span><span>${T('Salmon kibble · 60 g','Kibble salmon · 60 g')}</span></li>
+        <li><span class="ck"></span><span class="tm">18:00</span><span>${T('Dinner 60 g + 1 chicken treat','Makan malam 60 g + 1 treat ayam')}</span></li>
+      </ul>
+      <div class="alert">💉 ${T('Rabies booster due in 12 days','Vaksin rabies jatuh tempo 12 hari lagi')}</div>
+    </div>
+    <div class="b">
+      <div class="row"><div><b>${T("Bento's day","Hari Bento")}</b><span class="meta">Shih Tzu · 5 ${T('yrs','thn')} · 6,8 kg</span></div><span class="chip ml">😴 ${T('Lazy king','Raja rebahan')}</span></div>
+      <ul class="tl">
+        <li class="done"><span class="ck">✓</span><span class="tm">08:00</span><span>${T('Lamb & rice · 90 g','Domba & nasi · 90 g')}</span></li>
+        <li><span class="ck"></span><span class="tm">17:30</span><span>💧 ${T('Eye drops','Tetes mata')}</span></li>
+        <li><span class="ck"></span><span class="tm">18:00</span><span>${T('Dinner 90 g · no chicken','Makan malam 90 g · tanpa ayam')}</span></li>
+      </ul>
+      <div class="alert">✂️ ${T('7 weeks since his last groom','7 minggu sejak grooming terakhir')}</div>
+    </div>
+  </div>
+  <h3 class="sec" data-k="nx">${T('Next up','Jadwal berikutnya')}</h3>
+  <div class="card next" data-k="next"><div class="date"><small>${T('SAT','SAB')}</small><b>20</b><small>${T('DEC','DES')}</small></div>
+    <div><b>Full Grooming · Mochi</b><span class="meta">10:00 · Pawship Timur</span><span class="meta">🚐 ${T('Pick-up 09:15','Jemput 09:15')}</span></div>
+    <span class="chip ok ml">${T('Confirmed','Terkonfirmasi')}</span></div>
+  <h3 class="sec" data-k="rw">${T('Rewards','Hadiah')} <small>${T('See all','Lihat semua')}</small></h3>
+  ${memCard()}
+  <h3 class="sec" data-k="sh">${T('Shop for Mochi','Belanja untuk Mochi')} <small>${T('See all','Lihat semua')}</small></h3>
+  <div class="item reo" data-k="reo"><div class="thumb">🥣</div><div><b>${T('Salmon kibble 1,5 kg','Kibble salmon 1,5 kg')}</b><span class="meta" style="color:var(--coral-d);font-weight:700">${T('Running low · ~9 days left','Hampir habis · sisa ±9 hari')}</span></div><span class="btn sm ml">${T('Reorder','Pesan lagi')}</span></div>
+  <div class="cats home">${CATS().map(cat).join('')}</div>
+  <h3 class="sec">${T('New at Pawship','Baru di Pawship')} ✨</h3>
+  <div class="card hotel" data-k="hotel"><div class="e">🏨</div><div><b>Pawship Hotel</b><small>${T('Timur & Barat · request a stay','Timur & Barat · ajukan menginap')}</small></div><span class="btn sm ml">${T('Book','Pesan')}</span></div>
+  <div style="height:110px"></div>
+</div>
+<div class="sheet" data-k="a2sheet"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h4 style="font-family:var(--head);font-size:20px;margin:0 0 4px">${T('Add Pawship to your home screen','Tambah Pawship ke layar utama')}</h4>
+  <p class="meta" style="margin:0 0 10px">${T('3 taps in Safari. No App Store needed.','3 ketukan di Safari. Tanpa App Store.')}</p>
+  <div class="a2s"><span class="n">1</span><div>${T('Tap','Ketuk')} <b>${T('Share','Bagikan')}</b> <span class="ios">⬆︎</span> ${T('at the bottom of Safari','di bawah Safari')}</div></div>
+  <div class="a2s"><span class="n">2</span><div>${T('Choose','Pilih')} <b>${T('Add to Home Screen','Tambah ke Layar Utama')}</b> <span class="ios">＋</span></div></div>
+  <div class="a2s"><span class="n">3</span><div>${T('Tap','Ketuk')} <b>${T('Add','Tambah')}</b>. ${T('Pawship sits next to your apps','Pawship ada di antara aplikasimu')}</div><img class="appic" src="https://pawship.id/images/transparent-logo-2.png" alt=""></div>
+  <p class="meta" style="margin:10px 0 12px">🤖 Android: ${T('tap','ketuk')} <b>${T('Install app','Instal aplikasi')}</b> ${T('in the pop-up','di pop-up')}</p>
+  <span class="btn" data-k="a2done" style="width:100%">${T("Done, it's on my home screen","Sudah, ada di layar utama")}</span>
+</div></div>
+<div class="osd" data-k="osd"><div class="box"><b>${T('"Pawship" would like to send you notifications','"Pawship" ingin mengirimi Anda notifikasi')}</b><p>${T('Alerts, sounds and badges. You can change this in Settings.','Peringatan, suara, dan badge. Bisa diubah di Pengaturan.')}</p><div class="obtn"><span data-k="ndeny">${T("Don't allow",'Jangan izinkan')}</span><span data-k="nallow">${T('Allow','Izinkan')}</span></div></div></div>
+<div class="push" data-k="push"><img src="https://pawship.id/images/transparent-logo-2.png" alt=""><div><b>Pawship</b> <small>${T('now','sekarang')}</small><br>${T("Mochi's groom is tomorrow, 10:00 at Pawship Timur. Pick-up 09:15 🚐","Grooming Mochi besok 10:00 di Pawship Timur. Jemput 09:15 🚐")}</div></div>
+</div>`;
+
+S.pet=()=>`<div class="scr" data-s="pet"><div class="in">
+  <div class="hero"><img src="${P.mochi(720,960)}" alt=""><span class="shr" data-k="shr">↗ ${T('Share','Bagikan')}</span></div>
+  <div class="pname"><div class="pbadge">${badge('exp',{member:1})}<span class="since">${T('since Mar 2026','sejak Mar 2026')}</span></div><h2>Mochi</h2><span class="meta">Toy Poodle · ${T('girl','betina')} · 3 ${T('yrs','thn')} 2 ${T('mo','bln')} · 4,2 kg · ${T('size','ukuran')} S</span></div>
+  <div class="tags" data-k="tags"><span class="chip co">👑 ${T('Drama queen','Ratu drama')}</span><span class="chip">🤍 ${T('Belly rubs','Suka dielus perut')}</span><span class="chip warn">😨 ${T('Scared of dryer','Takut hair dryer')}<span class="src">✂️</span></span><span class="chip co" data-k="tnew">🎾 ${T('Ball obsessed','Gila bola')}</span><span class="chip add" data-k="tadd">＋ ${T('Add','Tambah')}</span></div>
+  <div class="meter"><span>${T('Profile','Profil')} 85%</span><div class="bar"><span data-k="mtr"></span></div><span>🎂</span></div>
+  <div class="tabs"><button class="on" data-t="about">${T('About','Tentang')}</button><button data-t="food">${T('Food','Makan')}</button><button data-t="health">${T('Health','Kesehatan')}</button><button data-t="sizes">${T('Sizes','Ukuran')}</button></div>
+  <div class="pane on" data-p="about">
+    <div class="kv">
+      <div><small>${T('Birthday','Ulang tahun')}</small><b>25 Jan 2023</b></div>
+      <div><small>${T('With Pawship since','Bersama Pawship sejak')}</small><b>Mar 2026</b></div>
+      <div><small>${T('Grooms','Grooming')}</small><b>14 🛁</b></div>
+      <div><small>${T('Outfits','Baju')}</small><b>3 👗</b></div>
+    </div>
+    <div class="note2">💬 ${T('"Loves the groomer Eduardo. Bring her pink bow back home!"','"Suka groomer Eduardo. Pita pinknya dibawa pulang ya!"')}</div>
+  </div>
+  <div class="pane" data-p="food">
+    <div class="card"><div class="food"><div class="bowl">🥣</div><div><b>${T('Salmon kibble, small breed','Kibble salmon, ras kecil')}</b><span class="meta">${T('60 g · 08:00 & 18:00','60 g · 08:00 & 18:00')}</span></div></div>
+      <div class="lvl"><small>${T('Bag: about 9 days left','Sisa kantong: ±9 hari')}</small><div class="bar"><span></span></div></div></div>
+    <div class="card"><div class="food"><div class="bowl" style="background:var(--coral-l)">🍗</div><div><b>${T('Treats','Camilan')}</b><span class="meta">${T('Chicken jerky · max 2 a day','Jerky ayam · maks 2 sehari')}</span></div></div></div>
+    <div class="alert" style="background:#fff;border:1px solid var(--line)">⚠️ ${T('Allergic to beef · shared with groomer & hotel','Alergi daging sapi · dibagikan ke groomer & hotel')}</div>
+  </div>
+  <div class="pane" data-p="health">
+    <div class="kv">
+      <div><small>${T('Rabies','Rabies')}</small><b style="color:var(--coral-d)">${T('Due 27 Dec','Jatuh tempo 27 Des')}</b></div>
+      <div><small>DHPP</small><b>${T('OK until Jun','Aman s.d. Jun')}</b></div>
+      <div><small>${T('Allergy','Alergi')}</small><b>${T('Beef','Daging sapi')}</b></div>
+      <div><small>${T('Vet','Dokter hewan')}</small><b>drh. Sinta</b></div>
+    </div>
+  </div>
+  <div class="pane" data-p="sizes">
+    <div class="kv">
+      <div><small>${T('Neck','Leher')}</small><b>24 cm</b></div>
+      <div><small>${T('Chest','Dada')}</small><b>32 cm</b></div>
+      <div><small>${T('Back','Punggung')}</small><b>28 cm</b></div>
+      <div><small>${T('Usual size','Ukuran biasa')}</small><b>S ✓</b></div>
+    </div>
+    <div class="note2">👗 ${T('The shop now shows what fits Mochi.','Toko sekarang menampilkan yang pas untuk Mochi.')}</div>
+  </div>
+  <div style="height:110px"></div>
+</div>
+<div class="sheet" data-k="tsheet"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${T("What is Mochi like?","Mochi itu seperti apa?")}</h3>
+  <div class="tgroup"><h5>${T('Personality','Sifat')}</h5><div class="tpick"><span class="chip on">👑 ${T('Drama queen','Ratu drama')}</span><span class="chip">😴 ${T('Lazy','Pemalas')}</span><span class="chip">⚡ ${T('Zoomies','Hiperaktif')}</span><span class="chip">🥰 ${T('Clingy','Manja')}</span><span class="chip" data-k="tball">🎾 ${T('Ball obsessed','Gila bola')}</span></div></div>
+  <div class="tgroup"><h5>${T('Loves','Suka')}</h5><div class="tpick"><span class="chip on">🤍 ${T('Belly rubs','Dielus perut')}</span><span class="chip">🍗 ${T('Chicken','Ayam')}</span><span class="chip">🚗 ${T('Car rides','Naik mobil')}</span><span class="chip">🐶 ${T('Other dogs','Anjing lain')}</span></div></div>
+  <div class="tgroup"><h5>${T('Careful with','Hati-hati dengan')}</h5><div class="tpick"><span class="chip on">😨 ${T('Dryer','Hair dryer')} ✂️</span><span class="chip">💅 ${T('Nail trim','Potong kuku')}</span><span class="chip">🐱 ${T('Cats','Kucing')}</span><span class="chip">👶 ${T('Kids','Anak kecil')}</span></div></div>
+  <p class="tnote">✂️ ${T('= suggested by your groomer after a visit. You approve it. Or type your own tag.','= saran groomer setelah kunjungan, kamu yang setujui. Atau tulis tag sendiri.')}</p>
+  <span class="btn w" data-k="tdone">${T('Done','Selesai')}</span>
+</div></div>
+</div>`;
+
+const story=()=>`<div class="story s4 loc" data-k="story">
+  <img class="bg" src="${P.mochi(560,996)}" alt="">
+  <div class="s4-shade"></div>
+  <svg class="s4-paw p1" viewBox="0 0 24 24">${PAWS}</svg><svg class="s4-paw p2" viewBox="0 0 24 24">${PAWS}</svg><svg class="s4-paw p3" viewBox="0 0 24 24">${PAWS}</svg>
+  
+  <div class="s4-pawmark"><svg viewBox="0 0 24 24">${PAWS}</svg></div>
+  <div class="s4-badge"><small>TOP DOG</small><b>#4</b><small>${T('Surabaya','Surabaya')}</small></div>
+  <div class="s4-safe">
+    <div class="s4-head"><div class="s4-top"><img src="https://pawship.id/images/transparent-logo-2.png" alt="Pawship"><span>${T('DECEMBER RECAP','REKAP DESEMBER')}</span></div></div>
+    <div class="s4-main">
+      ${badge('exp',{member:1})}
+      <div class="s4-nrow"><div class="s4-name">Mochi</div><div class="s4-sub">Toy Poodle<br>3 ${T('yrs','thn')}</div></div>
+      <div class="s4-tg"><span>👑 ${T('Drama queen','Ratu drama')}</span><span>🎾 ${T('Ball obsessed','Gila bola')}</span><span>🛁 ${T('Spa lover','Suka spa')}</span></div>
+      <div class="s4-grid">
+        <div><i>🛁</i><b>2</b><small>${T('grooms','grooming')}</small></div>
+        <div><i>🔥</i><b>5</b><small>${T('mo streak','bln streak')}</small></div>
+        <div><i class="pw"><svg viewBox="0 0 24 24">${PAWS}</svg></i><b>+2</b><small>${T('stamps','stempel')}</small></div>
+        <div><i>🏨</i><b>3</b><small>${T('hotel nights','malam hotel')}</small></div>
+        <div><i>👗</i><b>1</b><small>${T('new outfit','baju baru')}</small></div>
+        <div><i>⭐</i><b>+290</b><small>${T('points','poin')}</small></div>
+      </div>
+      <div class="s4-sign"><img src="https://pawship.id/images/transparent-logo-2.png" alt="Pawship"></div>
+    </div>
+  </div>
+  <div class="s4-zone t"></div><div class="s4-zone b"><span>${T('Instagram reply bar · kept clear','Area balas Instagram · dikosongkan')}</span></div>
+</div>`;
+S.card=()=>`<div class="scr dark" data-s="card"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('Share Mochi','Bagikan Mochi')}</h4></div>
+  ${story()}
+  <div class="sbtns"><span class="igb" data-k="ig">📸 Instagram Story</span><span>WhatsApp</span><span>${T('Save','Simpan')}</span></div>
+  <p class="ref">🎁 ${T('Friends who tap your link get Rp 25.000 off their first groom. You get 100 points.','Teman yang klik link-mu dapat potongan Rp 25.000 untuk grooming pertama. Kamu dapat 100 poin.')}</p>
+</div></div>`;
+
+S.ig=()=>`<div class="scr igs" data-s="ig"><div class="in">
+  <div class="igbar"><i><b></b></i><i></i></div>
+  <div class="igu"><img src="${P.mochi(60,60)}" alt="">sarah.and.mochi · ${T('now','baru saja')}</div>
+  <div class="igwrap">${story()}</div>
+  <div class="sticker">🔗 PAWSHIP.ID/MOCHI</div>
+  <div class="igreply">${T('Send message','Kirim pesan')}</div>
+  <div class="toast" data-k="lead"><img src="${P.bento(80,80)}" alt=""><div>${T('Dina tapped your link and signed up. +100 pts after her first groom 🎉','Dina klik link-mu & daftar. +100 poin setelah grooming pertamanya 🎉')}</div></div>
+</div></div>`;
+
+S.rewards=()=>`<div class="scr" data-s="rewards"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('Rewards','Hadiah')}</h4></div>
+  <div class="card owner">
+    <div class="tier" style="margin:0;gap:8px">${badge('exp',{member:1})}<span style="color:rgba(255,255,255,.75);font-size:11.5px">${T('1 of 47 · from Mochi','1 dari 47 · dari Mochi')}</span></div>
+    <div class="pts" data-k="pts2">1.240</div><span class="meta">${T('paw points · worth Rp 12.400','poin paw · senilai Rp 12.400')}</span>
+    <div class="prog"><span></span></div>
+    <span class="meta" style="margin-top:8px">${T('Give Bento VOYAGER → you become VOYAGER','Ambil VOYAGER untuk Bento → kamu jadi VOYAGER')}</span>
+  </div>
+  <div class="card nexttier"><div class="ntop">${badge('voy',{lock:1})}<span class="meta">${T('Next tier','Tier berikutnya')}</span></div>
+    <b>${T('Unlock VOYAGER','Buka VOYAGER')}</b><span class="meta">${T('Weekly grooming, home visits and 6 free hotel nights. Only 1 VOYAGER in Pawship.','Grooming tiap minggu, home visit, 6 malam hotel gratis. Baru 1 VOYAGER di Pawship.')}</span>
+    <span class="btn sm" data-k="upg" style="margin-top:10px">${T('See the upgrade','Lihat upgrade')} ✨</span></div>
+  <div class="card lbcard" data-k="lbopen"><span class="lbtro">🏆</span><div><b>${T('Pawship leaderboard','Leaderboard Pawship')}</b><span class="meta">${T('Mochi is #4 in Top Dogs · 85 pts to #3','Mochi #4 di Top Dogs · 85 poin lagi ke #3')}</span></div><span class="chev">›</span></div>
+  <h3 class="sec">${T("Mochi's stamp card",'Kartu stempel Mochi')} <small>${T('10 = free add-on','10 = add-on gratis')}</small></h3>
+  <div class="card"><div class="sgrid" data-k="sg">${'<i class="f">🐾</i>'.repeat(7)}<i data-k="s8">🐾</i><i>🐾</i><i class="gift">🎁</i></div></div>
+  <h3 class="sec">${T('Groom streak','Streak grooming')} <small>🔥 4</small></h3>
+  <div class="card"><div class="months">
+    <div class="y"><span>✂️</span>${T('Sep','Sep')}</div><div class="y"><span>✂️</span>${T('Oct','Okt')}</div><div class="y"><span>✂️</span>${T('Nov','Nov')}</div><div class="y" data-k="dec"><span>✂️</span>${T('Dec','Des')}</div><div class="now"><span>?</span>${T('Jan','Jan')}</div>
+  </div><div class="alert">🏆 ${T('6 months in a row = +300 points','6 bulan berturut-turut = +300 poin')}</div></div>
+  <h3 class="sec" data-k="pc">${T('Pet cards','Kartu hewan')}</h3>
+  ${memCard()}
+  <div class="card" data-k="bup"><div class="row"><img class="sm" src="${P.bento(100,100)}" alt=""><div><b>Bento</b><span class="meta">${T('No membership yet','Belum punya membership')}</span></div><span class="btn sm ml">${T('LITE from Rp 1,2 jt','LITE mulai Rp 1,2 jt')}</span></div></div>
+  <div style="height:110px"></div>
+  <div class="plus" data-k="plus">+1 ${T('stamp','stempel')} · +50 ${T('pts','poin')} 🎉</div>
+</div><div class="upgov" data-k="upgov"><div class="upgin"><div class="burst"></div><div class="conf" data-k="conf2"></div><div class="ufrom">${badge('exp',{member:1})}</div><div class="uto">${badge('voy',{member:1})}</div><b class="ut">${T('You are now VOYAGER','Kamu sekarang VOYAGER')}</b><span class="us">${T('Mochi unlocked weekly grooming + hotel nights','Mochi dapat grooming mingguan + malam hotel')}</span><span class="btn sm" data-k="upgclose" style="margin-top:14px">${T('Share it','Bagikan')} ↗</span></div></div></div>`;
+
+const sheet=()=>`<div class="sheet" data-k="sheet"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${T('Book for your pets','Booking untuk hewanmu')}</h3>
+  <div class="opt" data-k="o-groom"><div class="e" style="background:var(--coral-l)">✂️</div><div><b>${T('Grooming','Grooming')}</b><span class="meta">${T('In store or at home','Di toko atau di rumah')}</span></div><span class="chip ok ml">${T('2 free','2 gratis')}</span></div>
+  <div class="opt" data-k="o-hotel"><div class="e" style="background:var(--sky)">🏨</div><div><b>${T('Hotel stay','Hotel / penitipan')}</b><span class="meta">${T('Request a stay','Ajukan menginap')}</span></div></div>
+  <div class="opt"><div class="e" style="background:var(--mint)">🚐</div><div><b>${T('Pick-up & drop-off','Antar-jemput')}</b><span class="meta">${T('From Rp 10.000','Mulai Rp 10.000')}</span></div></div>
+</div></div>`;
+
+S.svc=()=>`<div class="scr" data-s="svc"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('Book grooming','Booking grooming')}</h4></div>
+  <div class="lbl2">${T('Who','Siapa')}</div>
+  <div class="pchips"><span class="pchip on"><img src="${P.mochi(80,80)}" alt="">Mochi</span><span class="pchip"><img src="${P.bento(80,80)}" alt="">Bento</span></div>
+  <div class="lbl2">${T("Service · priced for Mochi (S, long coat)",'Layanan · harga untuk Mochi (S, bulu panjang)')}</div>
+  <div class="svc" data-k="sv1"><div class="e">🛁</div><div><b>Basic Grooming</b><span class="meta">${T('60 min · bath, blow-dry, nails','60 mnt · mandi, blow, kuku')}</span></div><div class="pr ml"><s>Rp 109.000</s><b>${T('Free · 2 left','Gratis · sisa 2')}</b></div></div>
+  <div class="svc" data-k="sv2"><div class="e">✂️</div><div><b>Full Grooming</b><span class="meta">${T('120 min · + haircut & styling','120 mnt · + potong & styling')}</span></div><div class="pr ml"><s>Rp 169.000</s><b>${T('Free · 1 left','Gratis · sisa 1')}</b></div></div>
+  <div class="svc"><div class="e">🫧</div><div><b>${T('Add-on: Blueberry facial','Add-on: Blueberry facial')}</b><span class="meta">15 ${T('min','mnt')}</span></div><div class="pr ml"><b style="color:var(--ink)">Rp 35.000</b></div></div>
+  </div>
+  <div class="foot"><span class="btn w" data-k="nx1">${T('Next: when & where','Lanjut: kapan & di mana')}</span></div>
+</div>`;
+
+S.when=()=>`<div class="scr" data-s="when"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('When & where','Kapan & di mana')}</h4></div>
+  <div class="seg"><button class="on">🏬 ${T('In store','Di toko')}</button><button>🏠 ${T('At home','Di rumah')}</button></div>
+  <div class="stores"><span class="store on">📍 Pawship Timur<small>Klampis Jaya · 3,1 km</small></span><span class="store">📍 Pawship Barat<small>Niaga Gapura · 9,4 km</small></span></div>
+  <div class="lbl2">${T('December','Desember')}</div>
+  <div class="days"><div class="day"><small>${T('TUE','SEL')}</small><b>16</b></div><div class="day"><small>${T('WED','RAB')}</small><b>17</b></div><div class="day"><small>${T('THU','KAM')}</small><b>18</b></div><div class="day"><small>${T('FRI','JUM')}</small><b>19</b></div><div class="day" data-k="d20"><small>${T('SAT','SAB')}</small><b>20</b></div></div>
+  <div class="lbl2">${T('Free times','Jam kosong')}</div>
+  <div class="times"><div class="time x">09:00</div><div class="time" data-k="t10">10:00</div><div class="time">11:30</div><div class="time x">13:00</div><div class="time">14:00</div><div class="time">15:30</div></div>
+  <div class="tog"><span style="font-size:22px">🚐</span><div><b>${T('Pick up Mochi from home','Jemput Mochi di rumah')}</b><span class="meta">${T('Zone A · +Rp 10.000','Zona A · +Rp 10.000')}</span></div><span class="sw" data-k="sw"></span></div>
+  </div>
+  <div class="foot"><div class="sum"><span>${T('Total','Total')}</span><b data-k="tot">Rp 0</b></div><span class="btn w" data-k="req">${T('Request booking','Ajukan booking')}</span></div>
+</div>`;
+
+S.done=()=>`<div class="scr" data-s="done"><div class="in big">
+  <div class="check">✓</div>
+  <h4>${T('Booked for Mochi!','Booking Mochi masuk!')}</h4>
+  <p>${T('Sat 20 Dec · 10:00 · Full Grooming. Pick-up at 09:15.','Sab 20 Des · 10:00 · Full Grooming. Jemput 09:15.')}</p>
+  <span class="stat" data-k="st">⏳ ${T('Waiting for the shop to confirm','Menunggu konfirmasi toko')}</span>
+  <p style="margin-top:22px">🐾 ${T('You will get 1 stamp + 50 points after the visit.','Dapat 1 stempel + 50 poin setelah kunjungan.')}</p>
+</div><div class="conf" data-k="conf"></div></div>`;
+
+S.live=()=>`<div class="scr" data-s="live"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T("Mochi's groom",'Grooming Mochi')}</h4></div>
+  <div class="livep"><img src="${P.mochi(680,340)}" alt=""><span class="badge"><span class="dot"></span>${T('Live · today','Live · hari ini')}</span></div>
+  <ul class="track" data-k="trk">
+    <li><span class="o">🚐</span><div>${T('Picked up','Sudah dijemput')}<small>09:15</small></div></li>
+    <li><span class="o">🏬</span><div>${T('Arrived at Pawship Timur','Tiba di Pawship Timur')}<small>09:52</small></div></li>
+    <li><span class="o">🛁</span><div>${T('Bath & blow-dry','Mandi & blow-dry')}<small>${T('with Eduardo','bersama Eduardo')}</small></div></li>
+    <li><span class="o">✂️</span><div>${T('Haircut & styling','Potong & styling')}<small>${T('about 60 min','sekitar 60 mnt')}</small></div></li>
+    <li><span class="o">💖</span><div>${T('Ready! On the way home','Selesai! Diantar pulang')}<small>${T('ETA 12:30','Tiba ±12:30')}</small></div></li>
+  </ul>
+</div></div>`;
+
+S.after=()=>`<div class="scr" data-s="after"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('So fluffy!','Wangi & fluffy!')} ✨</h4></div>
+  <div class="ba" data-k="ba"><img src="${P.mochi(680,600)}" alt=""><img class="bf" src="${P.mochi(680,600)}" alt=""><span class="lb" style="left:12px">${T('Before','Sebelum')}</span><span class="lb" style="right:12px">${T('After','Sesudah')}</span></div>
+  <div class="note2"><div class="row"><span style="font-size:22px">✂️</span><b>${T('Note from Eduardo','Catatan dari Eduardo')}</b></div>${T('Mochi was a star! Trimmed her paws and cleaned her ears. A little nervous at the dryer, so we used the quiet one.','Mochi pintar banget! Kaki dirapikan, telinga dibersihkan. Sedikit takut dryer, jadi kami pakai yang senyap.')}</div>
+  <div class="earn"><span class="chip co">🐾 ${T('Stamp 8/10','Stempel 8/10')}</span><span class="chip warn">🔥 ${T('5-month streak','Streak 5 bulan')}</span><span class="chip ok">+50 ${T('pts','poin')}</span></div>
+  <div class="grev" data-k="grevc"><div class="row"><span class="gl">G</span><div><b>${T('How was it at Pawship Timur?','Gimana di Pawship Timur?')}</b><span class="meta">${T('Review us on Google · +50 points','Ulas kami di Google · +50 poin')}</span></div></div>
+    <div class="stars">${[1,2,3,4,5].map(i=>`<span data-k="star" data-v="${i}">★</span>`).join('')}</div>
+    <span class="btn sm gbtn" data-k="grev">${T('Post on Google','Kirim ke Google')}</span></div>
+  <div style="display:flex;gap:10px;margin-top:14px"><span class="btn" data-k="share" style="flex:1">${T('Share','Bagikan')} ↗</span><span class="btn ghost" style="flex:1">${T('Book again','Booking lagi')}</span></div>
+  <div style="height:110px"></div>
+</div><div class="toast" data-k="toast3"><span style="font-size:20px">⭐</span><div>${T('Thanks! Review posted','Terima kasih! Ulasan terkirim')} · <b>+50 ${T('pts','poin')}</b></div></div></div>`;
+
+S.hotel=()=>`<div class="scr" data-s="hotel"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('Request a stay','Ajukan menginap')}</h4></div>
+  <div class="lbl2">${T('Who is staying','Siapa yang menginap')}</div>
+  <div class="card" style="padding:10px 14px">
+    <div class="row" style="padding:4px 0"><img class="sm" src="${P.mochi(90,90)}" alt=""><div><b>Mochi</b><span class="meta">Toy Poodle · S</span></div><span class="ck2 on">✓</span></div>
+    <div class="row" style="padding:8px 0 4px"><img class="sm" src="${P.bento(90,90)}" alt=""><div><b>Bento</b><span class="meta">Shih Tzu · M</span></div><span class="ck2" data-k="cb">✓</span></div>
+  </div>
+  <div class="lbl2">${T('Dates','Tanggal')}</div>
+  <div class="dates"><div><small>${T('Check-in','Masuk')}</small><b>${T('Wed 24 Dec','Rab 24 Des')}</b></div><span class="nights">3 ${T('nights','malam')}</span><div><small>${T('Check-out','Keluar')}</small><b>${T('Sat 27 Dec','Sab 27 Des')}</b></div></div>
+  <div class="lbl2">${T('Care plan · from their profiles','Rencana perawatan · dari profil')}</div>
+  <div class="card"><ul class="plan" data-k="plan">
+    <li>🥣 <span>${T('Mochi: salmon kibble 60 g, 08:00 & 18:00','Mochi: kibble salmon 60 g, 08:00 & 18:00')}</span></li>
+    <li>⚠️ <span>${T('Mochi: no beef','Mochi: tanpa daging sapi')}</span></li>
+    <li>💧 <span>${T('Bento: eye drops 17:30','Bento: tetes mata 17:30')}</span></li>
+    <li>📸 <span>${T('Daily photo update on WhatsApp','Update foto harian via WhatsApp')}</span></li>
+  </ul></div>
+  </div>
+  <div class="foot"><div class="sum"><span>${T('Price','Harga')}</span><b style="font-size:13px">${T('Confirmed by our team','Dikonfirmasi tim kami')}</b></div><span class="btn w" data-k="hreq">${T('Send request','Kirim pengajuan')}</span></div>
+</div>`;
+
+S.hotelok=()=>`<div class="scr" data-s="hotelok"><div class="in big">
+  <div class="check" style="background:var(--sky);color:#1d4f91">🏨</div>
+  <h4>${T('Request sent!','Pengajuan terkirim!')}</h4>
+  <p>${T('Mochi & Bento · 24–27 Dec. We will WhatsApp you the room and price within 1 hour.','Mochi & Bento · 24–27 Des. Kami kabari kamar & harga via WhatsApp dalam 1 jam.')}</p>
+  <span class="stat">⏳ ${T('Waiting for confirmation','Menunggu konfirmasi')}</span>
+</div></div>`;
+
+const CATS=()=>[['👗',T('Clothes','Pakaian'),'#F9CFCB'],['🥣',T('Food','Makanan'),'#FFE3A6'],['🦴',T('Snacks','Camilan'),'#FFD9C2','cs'],['🧴',T('Care','Perawatan'),'#BFE6D3'],['🎀',T('Accessories','Aksesoris'),'#CFE3FF'],['🎾',T('Toys','Mainan'),'#E9DDFB']];
+const cat=c=>`<div class="cat" style="background:${c[2]}" ${c[3]?`data-k="${c[3]}"`:''}><span class="ce">${c[0]}</span><b>${c[1]}</b></div>`;
+S.shop=()=>`<div class="scr" data-s="shop"><div class="in">
+  <div class="top"><div class="hi" style="font-size:26px">${T('Shop','Belanja')}</div><div class="icbtn">${IC.bag}</div></div>
+  <div class="search">🔍 ${T('Search food, snacks, outfits…','Cari makanan, camilan, baju…')}</div>
+  <div class="shopfor">${T('Shopping for','Belanja untuk')} <span class="pchip on"><img src="${P.mochi(80,80)}" alt="">Mochi</span><span class="pchip"><img src="${P.bento(80,80)}" alt="">Bento</span></div>
+  <div class="cats" data-k="cats">${CATS().map(cat).join('')}</div>
+  <h3 class="sec" data-k="usu">${T("Mochi's usuals","Langganan Mochi")} <small>${T('Reorder','Pesan lagi')}</small></h3>
+  <div class="item"><div class="thumb" style="background:var(--sun)">🥣</div><div><b>${T('Salmon kibble, small breed 1,5 kg','Kibble salmon ras kecil 1,5 kg')}</b><span class="meta">Rp 185.000 · <span style="color:var(--coral-d);font-weight:700">${T('~9 days left','sisa ±9 hari')}</span></span></div><span class="add">＋</span></div>
+  <div class="item"><div class="thumb" style="background:#FFD9C2">🍗</div><div><b>${T('Chicken jerky 100 g','Jerky ayam 100 g')}</b><span class="meta">Rp 45.000 · ${T('bought 3×','dibeli 3×')}</span></div><span class="add">＋</span></div>
+  <h3 class="sec">${T('New drop · fits Mochi','Koleksi baru · pas Mochi')} <small>${T('See all','Lihat')}</small></h3>
+  <div class="grid">${PROD.filter(p=>p.fit).slice(0,2).map(p=>`<div class="prodc"><div class="ph"><img src="${p.i(320,320)}" alt=""><span class="fit">✓ S</span></div><b>${p.n}</b><div class="pr">${p.p}</div></div>`).join('')}</div>
+  <div style="height:110px"></div>
+</div></div>`;
+
+S.snacks=()=>`<div class="scr" data-s="snacks"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('Snacks & treats','Camilan & treats')}</h4></div>
+  <div class="fchips"><span class="fchip on">${T('All','Semua')}</span><span class="fchip">${T('Treats','Treats')}</span><span class="fchip">${T('Freeze-dried','Freeze-dried')}</span><span class="fchip">${T('Milk & toppers','Susu & topper')}</span></div>
+  <div class="tog" style="margin:0 0 12px"><span style="font-size:20px">🛡️</span><div><b>${T('Safe for Mochi','Aman untuk Mochi')}</b><span class="meta">${T('Hides beef (her allergy)','Sembunyikan daging sapi (alerginya)')}</span></div><span class="sw" data-k="safe"></span></div>
+  <div class="plist" data-k="pl">
+    <div class="item"><div class="thumb" style="background:#FFD9C2">🍗</div><div><b>${T('Chicken jerky 100 g','Jerky ayam 100 g')}</b><span class="meta">Rp 45.000 · ⭐ ${T("Mochi's favourite","Favorit Mochi")}</span></div><span class="add">＋</span></div>
+    <div class="item beef"><div class="thumb" style="background:#F3D3CF">🥩</div><div><b>${T('Beef sticks 80 g','Stik daging sapi 80 g')}</b><span class="meta">Rp 35.000</span><span class="warnl">⚠️ ${T('Contains beef · Mochi is allergic','Mengandung sapi · Mochi alergi')}</span></div><span class="add">＋</span></div>
+    <div class="item"><div class="thumb" style="background:var(--sky)">🦆</div><div><b>${T('Freeze-dried duck neck','Leher bebek freeze-dried')}</b><span class="meta">Rp 65.000</span></div><span class="add" data-k="addd">＋</span></div>
+    <div class="item"><div class="thumb" style="background:var(--mint)">🥛</div><div><b>${T('Goat milk 200 ml','Susu kambing 200 ml')}</b><span class="meta">Rp 38.000</span></div><span class="add">＋</span></div>
+    <div class="item"><div class="thumb" style="background:var(--sun)">🐟</div><div><b>${T('Salmon skin chips','Keripik kulit salmon')}</b><span class="meta">Rp 42.000</span></div><span class="add">＋</span></div>
+  </div>
+  <div style="height:110px"></div>
+</div>
+<div class="toast" data-k="toast2"><div class="thumb" style="background:var(--sky);width:36px;height:36px;font-size:18px">🦆</div><div>${T('Added for Mochi','Ditambahkan untuk Mochi')} · <b>+65 ${T('pts','poin')}</b> 🎉</div></div>
+</div>`;
+const LB={
+ dogs:{u:()=>T('pts this month','poin bulan ini'),rows:[['Coco','🐩','#FFE3A6','Pomeranian',1420],['Kopi','🐕','#CFE3FF','Shiba Inu',1310],['Luna','🐶','#BFE6D3','Maltese',1180],['Mochi','me','','Toy Poodle',1095],['Milo','🐕‍🦺','#F6D5D3','Golden',990],['Bubu','🐾','#E9DDFB','Shih Tzu',940]]},
+ act:{u:()=>T('activities','aktivitas'),rows:[['Kopi','🐕','#CFE3FF',()=>T('6 check-ins · 3 reviews','6 check-in · 3 ulasan'),24],['Mochi','me','',()=>T('4 grooms · 2 stories','4 grooming · 2 story'),21],['Coco','🐩','#FFE3A6',()=>T('5 stories','5 story'),19],['Luna','🐶','#BFE6D3',()=>T('3 check-ins','3 check-in'),15],['Bubu','🐾','#E9DDFB',()=>T('2 reviews','2 ulasan'),12],['Milo','🐕‍🦺','#F6D5D3',()=>T('2 grooms','2 grooming'),10]]},
+ paw:{u:()=>T('pts earned','poin didapat'),rows:[['Rina','👩','#FFE3A6',()=>T('Coco & Kiki','Coco & Kiki'),2380],['Dimas','🧑','#CFE3FF','Kopi',2110],['Sarah','me','','Mochi & Bento',1960],['Jessica','👩‍🦱','#BFE6D3','Luna',1740],['Andre','🧔','#F6D5D3','Milo',1520],['Mei','👧','#E9DDFB','Bubu',1300]]}
+};
+const lbAv=r=>r[1]==='me'?`<img src="${r[0]==='Sarah'?P.mochi(120,120):P.mochi(120,120)}" alt="">`:`<span style="background:${r[2]}">${r[1]}</span>`;
+const lbSub=r=>typeof r[3]==='function'?r[3]():r[3];
+function lbBody(t){const d=LB[t],r=d.rows,top=r.slice(0,3),o=[top[1],top[0],top[2]],h=['h2','h1','h3'],m=['🥈','🥇','🥉'];
+ return `<div class="podium">${o.map((x,i)=>`<div class="pd ${h[i]} ${x[1]==='me'?'me':''}"><div class="pav ring ${TIER_OF[x[0]]}">${lbAv(x)}<i>${m[i]}</i></div><b>${x[0]}</b><div class="pdb">${badge(TIER_OF[x[0]],{xs:1})}</div><small>${x[4].toLocaleString('id-ID')}</small><div class="blk">${[2,1,3][i]}</div></div>`).join('')}</div>
+ <div class="lbl">${r.slice(3).map((x,i)=>`<div class="lr ${x[1]==='me'?'me':''} t-${TIER_OF[x[0]]}"><span class="rk">${i+4}</span><div class="lav ring ${TIER_OF[x[0]]}">${lbAv(x)}</div><div><b>${x[0]} ${badge(TIER_OF[x[0]],{xs:1})}${x[1]==='me'?` <em>${T('you','kamu')}</em>`:''}</b><small>${lbSub(x)}</small></div><span class="sc">${x[4].toLocaleString('id-ID')}<small>${d.u()}</small></span></div>`).join('')}</div>`}
+S.lb=()=>`<div class="scr" data-s="lb"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><h4>${T('Leaderboard','Leaderboard')} 🏆</h4></div>
+  <div class="lbtabs"><span class="on" data-k="lbt" data-lt="dogs">🐶 Top Dogs</span><span data-k="lbt" data-lt="act">⚡ ${T('Most active','Paling aktif')}</span><span data-k="lbt" data-lt="paw">👑 Top Pawrents</span></div>
+  <div class="lbmeta">${T('December · resets in 16 days','Desember · reset 16 hari lagi')}</div>
+  <div data-k="lbbody">${lbBody('dogs')}</div>
+  <div class="team"><div class="tt"><b>Timur</b><span>12.400</span></div><div class="tbar"><i style="width:51%"></i></div><div class="tt r"><b>Barat</b><span>11.900</span></div></div>
+  <p class="meta" style="text-align:center;margin:6px 0 0">${T('Store battle: your points count for Pawship Timur','Battle toko: poinmu dihitung untuk Pawship Timur')}</p>
+  <div class="prize">🎁 <div><b>${T('Monthly prizes','Hadiah bulanan')}</b>${T('#1 each board: free Full Grooming + featured on @pawship.id. Top 10: double stamps next month.','#1 tiap papan: Full Grooming gratis + tampil di @pawship.id. Top 10: stempel dobel bulan depan.')}</div></div>
+  <p class="meta" style="font-size:11px;margin:10px 2px 0">🔒 ${T('Ranked by paw points, never by money spent. Only pet names and first names are shown. You can hide yourself in Settings.','Diurutkan dari poin paw, bukan uang belanja. Hanya nama hewan & nama depan. Bisa disembunyikan di Pengaturan.')}</p>
+  <div style="height:110px"></div>
+</div></div>`;
+
+
+/* ============ landing (logged out) + login screens ============ */
+const LOGO='https://pawship.id/images/transparent-logo-2.png';
+const withLang=(l,f)=>{const o=LANG;LANG=l;try{return f()}finally{LANG=o}};
+const PRICE_HK=['HK$ 129','HK$ 99','HK$ 95','HK$ 49','HK$ 85','HK$ 95'];
+const ltop=intl=>`<div class="top"><img src="${LOGO}" alt="Pawship"><div class="tr">
+  <span class="lpill" data-k="loc">${intl?'🌏 HK$':'📍 ID · Rp'}</span>
+  <span class="lpill" data-k="lng">🌐 ${LANG.toUpperCase()}</span>
+  <span class="btn sm dark" data-k="masuk">${T('Log in','Masuk')}</span></div></div>`;
+const gate=(k,title,body,extra='')=>`<div class="sheet" data-k="${k}"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${title}</h3><p class="meta" style="margin:-4px 0 12px;font-size:13px;line-height:1.5">${body}</p>${extra}
+  <span class="btn w" data-k="${k}-in">${T('Log in / sign up','Masuk / daftar')}</span>
+  <p class="meta" style="text-align:center;margin-top:12px">${T('Takes about a minute · email, no password','Cuma ±1 menit · pakai email, tanpa password')}</p></div></div>`;
+const locSheet=intl=>`<div class="sheet" data-k="locs"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${T('Where are you shopping from?','Belanja dari mana?')}</h3>
+  <p class="meta" style="margin:-4px 0 12px">📍 ${T('Detected automatically','Terdeteksi otomatis')}: <b style="color:var(--ink)">${intl?'Hong Kong':'Indonesia'}</b></p>
+  <div class="opt ${intl?'':'on'}" data-k="o-id"><div class="e" style="background:var(--coral-l)">📍</div><div><b>Indonesia</b><span class="meta">${T('Rupiah · grooming, hotel & shop','Rupiah · grooming, hotel & belanja')}</span></div><span class="rad"></span></div>
+  <div class="opt ${intl?'on':''}" data-k="o-intl"><div class="e" style="background:var(--sky)">🌏</div><div><b>International</b><span class="meta">${T('Shop & reseller · your currency','Belanja & reseller · mata uangmu')}</span></div><span class="rad"></span></div>
+  <div class="curs ${intl?'show':''}" data-k="curs"><div class="lbl2">${T('Currency · follows your country','Mata uang · ikut negaramu')}</div><div class="seg"><button data-k="c-hkd" class="${intl?'on':''}">HK$</button><button data-k="c-sgd">S$</button><button data-k="c-usd">US$</button></div></div>
+  <span class="btn w" data-k="locok" style="margin-top:14px">${T('Save','Simpan')}</span></div></div>`;
+const langSheet=()=>`<div class="sheet" data-k="langs"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${T('Language','Bahasa')}</h3>
+  <div class="opt ${LANG==='id'?'on':''}" data-k="o-lid"><div class="e" style="background:var(--coral-l);font-size:15px;font-weight:800">ID</div><div><b>Bahasa Indonesia</b></div><span class="rad"></span></div>
+  <div class="opt ${LANG==='en'?'on':''}" data-k="o-len"><div class="e" style="background:var(--sky);font-size:15px;font-weight:800">EN</div><div><b>English</b></div><span class="rad"></span></div>
+  <span class="btn w" data-k="lok" style="margin-top:4px">${T('Save','Simpan')}</span></div></div>`;
+const pgrid=intl=>`<div class="grid" data-k="igrid">${PROD.slice(0,4).map((p,i)=>`<div class="prodc" ${i===0?'data-k="p1"':''}><div class="ph"><img src="${p.i(320,320)}" alt=""></div><b>${p.n}</b><div class="pr">${intl?PRICE_HK[i]:p.p}</div>${intl?`<span class="lock">🔒 ${T('Reseller price: log in','Harga reseller: masuk')}</span>`:''}</div>`).join('')}</div>`;
+
+S.lhome=()=>`<div class="scr" data-s="lhome"><div class="in">
+  ${ltop(false)}
+  <div class="lhero"><img src="${P.mochi(640,520)}" alt=""><div class="lht"><span class="chip co">📍 Surabaya · Timur & Barat</span><h2>${T('Everything for your pet, in one place','Semua untuk anabulmu, di satu tempat')}</h2><span class="btn sm" data-k="hbook">${T('Book a groom','Booking grooming')}</span></div></div>
+  <div class="promo" data-k="promo">🎁<div><b>${T('New here? Rp 25.000 off','Pelanggan baru: potongan Rp 25.000')}</b><span class="meta">${T('Your first groom · sign up with email','Grooming pertama · daftar pakai email')}</span></div><span class="btn sm dark ml">${T('Sign up','Daftar')}</span></div>
+  <h3 class="sec" data-k="svch">${T('Services','Layanan')} <small>Surabaya</small></h3>
+  <div class="svc"><div class="e">✂️</div><div><b>Grooming</b><span class="meta">${T('Basic or Full · store or home','Basic / Full · di toko atau rumah')}</span></div><div class="pr ml"><b style="color:var(--ink)">${T('from','mulai')} Rp 89rb</b></div></div>
+  <div class="svc"><div class="e" style="background:var(--sun)">💳</div><div><b>Membership</b><span class="meta">${T('Monthly grooms + shop perks','Jatah grooming + promo belanja')}</span></div><div class="pr ml"><b style="color:var(--ink)">LITE Rp 1,2 jt</b></div></div>
+  <div class="svc"><div class="e" style="background:var(--sky)">🏨</div><div><b>Pet hotel</b><span class="meta">${T('Request · confirmed on WhatsApp','Ajukan · konfirmasi via WhatsApp')}</span></div></div>
+  <div class="svc"><div class="e" style="background:var(--mint)">🚐</div><div><b>${T('Pick-up & drop-off','Antar-jemput')}</b><span class="meta">${T('Surabaya area · priced by zone','Area Surabaya · harga per zona')}</span></div></div>
+  <h3 class="sec" data-k="shoph">${T('Shop','Belanja')} <small>${T('See all','Lihat semua')}</small></h3>
+  <div class="cats home">${CATS().map(cat).join('')}</div>
+  <h3 class="sec">${T('New drop','Koleksi baru')} ✨</h3>
+  ${pgrid(false)}
+  <div class="card" data-k="join" style="margin-top:14px"><b style="font-family:var(--head);font-size:18px">${T('Been to Pawship before?','Sudah pernah ke Pawship?')}</b><span class="meta" style="margin-top:4px;line-height:1.45">${T('Log in with email. We check your WhatsApp number so your pets show up.','Masuk pakai email. Kami cek nomor WhatsApp-mu, anabulmu langsung muncul.')}</span><span class="btn w" style="margin-top:12px">${T('Log in / sign up','Masuk / daftar')}</span></div>
+  <div style="height:110px"></div>
+</div>
+${locSheet(false)}${langSheet()}
+<div class="toast" data-k="det"><span style="font-size:20px">📍</span><div>${T('You are in <b>Indonesia</b> · prices in Rp','Kamu di <b>Indonesia</b> · harga dalam Rp')}</div></div>
+${gate('gpets',T('Log in to see your pets','Masuk untuk lihat anabulmu'),T('Your pets, membership and grooming history live in your account. Been to Pawship before? We find them by your WhatsApp number.','Anabul, membership & riwayat grooming ada di akunmu. Pernah ke Pawship? Kami temukan lewat nomor WhatsApp-mu.'))}
+</div>`;
+
+const intlScreen=(name,lang)=>withLang(lang,()=>`<div class="scr" data-s="${name}"><div class="in">
+  ${ltop(true)}
+  <div class="lhero"><img src="${PROD[4].i(640,520)}" alt=""><div class="lht"><span class="chip co">✈️ ${T('Handmade in Indonesia · shipped worldwide','Handmade di Indonesia · kirim ke seluruh dunia')}</span><h2>${T('Your pawfriends deserve the best','Anabulmu layak yang terbaik')}</h2><span class="btn sm">${T('Shop new drop','Belanja koleksi baru')}</span></div></div>
+  <div class="promo dark" data-k="rban">🤝<div><b>${T('Pet shop or reseller?','Pet shop atau reseller?')}</b><span class="meta">${T('Log in to see reseller prices & info','Masuk untuk lihat harga & info reseller')}</span></div><span class="btn sm ml">${T('Apply','Daftar')}</span></div>
+  <h3 class="sec">${T('Shop','Belanja')} <small>${T('Prices in HK$','Harga dalam HK$')}</small></h3>
+  <div class="cats home">${[['👗','Shirts & Dresses','#F9CFCB'],['🎀','Bibs & Collars','#CFE3FF'],['🎭','Costumes','#E9DDFB'],['🦮','Harness','#BFE6D3'],['👕','Basics','#FFE3A6'],['🧺','Sets','#FFD9C2']].map(cat).join('')}</div>
+  <h3 class="sec">${T('New drop','Koleksi baru')} ✨</h3>
+  ${pgrid(true)}
+  <div class="card" data-k="resc" style="margin-top:14px"><b style="font-family:var(--head);font-size:18px">${T('Reseller program','Program reseller')}</b>
+    <ul class="perks"><li><i>✓</i><span>${T('Reseller price per currency, with a minimum order','Harga reseller per mata uang, dengan minimal order')}</span></li><li><i>✓</i><span>${T('Pre-order when an item is out of stock','Pre-order saat stok habis')}</span></li><li><i>✓</i><span>${T('Reseller tab on every product: photo folder (Google Drive)','Tab Reseller di tiap produk: folder foto (Google Drive)')}</span></li><li><i>✓</i><span>${T('Reseller-only promos','Promo khusus reseller')}</span></li></ul>
+    <span class="btn w" style="margin-top:12px">${T('Apply as a reseller','Daftar jadi reseller')}</span></div>
+  <div style="height:110px"></div>
+</div>${locSheet(true)}${langSheet()}<div class="toast" data-k="det"><span style="font-size:20px">📍</span><div>${T('Hong Kong detected · prices in <b>HK$</b>','Terdeteksi Hong Kong · harga dalam <b>HK$</b>')}</div></div></div>`);
+S.lintl=()=>intlScreen('lintl','en');
+S.lintlid=()=>intlScreen('lintlid','id');
+
+S.pdet=()=>withLang('en',()=>`<div class="scr" data-s="pdet"><div class="in">
+  <div class="pdimg"><img src="${PROD[0].i(720,700)}" alt=""><div class="hdr"><span class="bk">‹</span></div></div>
+  <div class="pdn">${PROD[0].n}</div><div class="pdp">${PRICE_HK[0]} <span class="chip" style="margin-left:6px">🔒 ${T('Reseller price: log in','Harga reseller: masuk')}</span></div>
+  <div class="sizes"><span>XS</span><span class="on">S</span><span>M</span><span>L</span><span>XL</span></div>
+  <div class="tabs"><button class="on">${T('Details','Detail')}</button><button>${T('Size guide','Ukuran')}</button><button data-k="rtab">🔒 Reseller</button></div>
+  <p class="meta" style="font-size:13px;line-height:1.55">${T('Ethically handmade, soft and breathable. Hand wash, air dry.','Handmade, lembut dan adem. Cuci tangan, angin-anginkan.')}</p>
+  <div style="height:120px"></div>
+</div>
+<div class="foot"><span class="btn w">${T('Add to cart','Tambah ke keranjang')}</span></div>
+${gate('rs',T('For resellers','Khusus reseller'),T('Log in with your reseller account to see:','Masuk dengan akun reseller untuk melihat:'),`<ul class="perks" style="margin:0 0 14px"><li><i>✓</i><span>${T('Reseller price','Harga reseller')} · min. order 6 pcs</span></li><li><i>✓</i><span>${T('Photo folder for this product (Google Drive)','Folder foto produk ini (Google Drive)')}</span></li><li><i>✓</i><span>${T('Pre-order when out of stock','Pre-order saat stok habis')}</span></li><li><i>✓</i><span>${T('Reseller promos','Promo reseller')}</span></li></ul>`)}
+</div>`);
+
+S.lg1=()=>`<div class="scr" data-s="lg1"><div class="in">
+  <div class="hdr"><span class="bk">‹</span><img src="${LOGO}" alt="Pawship" style="height:22px"></div>
+  <div class="lgt">${T('Log in or sign up','Masuk atau daftar')}</div>
+  <div class="lgp">${T('Start with your WhatsApp number. We check if you have been to Pawship before.','Mulai dengan nomor WhatsApp-mu. Kami cek apakah kamu sudah pernah ke Pawship.')}</div>
+  <div class="fl">${T('WhatsApp number','Nomor WhatsApp')}</div>
+  <div class="fld"><span class="cc">+62</span><div class="inp" data-k="wa"><span class="ph">812 3456 7890</span></div></div>
+  <div class="hint">${T('0812…, 812… or 62812… all work: we tidy it to +62.','0812…, 812… atau 62812… boleh: kami rapikan jadi +62.')}</div>
+  <span class="btn w" data-k="lg1n">${T('Continue','Lanjut')}</span>
+  <div class="alert" style="margin-top:16px">🔒 ${T('We show no details until your number and email are verified.','Data apa pun baru tampil setelah nomor & email terverifikasi.')}</div>
+</div></div>`;
+S.lg2=()=>`<div class="scr" data-s="lg2"><div class="in">
+  <div class="hdr"><span class="bk">‹</span></div>
+  <span class="chip ok">✓ +62 812-3456-7890</span>
+  <div class="lgt" style="margin-top:12px">${T('This number is already registered','Nomor ini sudah terdaftar')}</div>
+  <div class="lgp">${T('Enter your email. Have a pawship.id account? Use the same email.','Masukkan email-mu. Punya akun pawship.id? Pakai email yang sama.')}</div>
+  <div class="fl">Email</div><div class="inp" data-k="em"><span class="ph">nama@email.com</span></div>
+  <span class="btn w" data-k="lg2n">${T('Send code to email','Kirim kode ke email')}</span>
+  <span class="lnk">${T('Not my number','Bukan nomor saya')}</span>
+</div></div>`;
+S.lg2b=()=>`<div class="scr" data-s="lg2b"><div class="in">
+  <div class="hdr"><span class="bk">‹</span></div>
+  <span class="chip" style="background:var(--sky);color:#1d4f91">+62 857-1234-5678 · ${T('new','baru')}</span>
+  <div class="lgt" style="margin-top:12px">${T("Let's create your account",'Yuk, buat akun')}</div>
+  <div class="lgp">${T('This number is new to us. Just your name and email.','Nomor ini belum terdaftar. Cukup nama dan email.')}</div>
+  <div class="fl">${T('Name','Nama')}</div><div class="inp" data-k="nm"><span class="ph">${T('Your name','Namamu')}</span></div>
+  <div class="fl">Email</div><div class="inp" data-k="em2"><span class="ph">nama@email.com</span></div>
+  <span class="btn w" data-k="lg2bn">${T('Send code to email','Kirim kode ke email')}</span>
+</div></div>`;
+S.lg3=()=>`<div class="scr" data-s="lg3"><div class="in">
+  <div class="hdr"><span class="bk">‹</span></div>
+  <div class="lgt">${T('Check your email','Cek email-mu')}</div>
+  <div class="lgp">${T('Enter the 6-digit code we just sent.','Masukkan 6 digit kode yang baru kami kirim.')}</div>
+  <div class="otp" data-k="otp"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <span class="btn w" data-k="lg3n">${T('Verify','Verifikasi')}</span>
+  <p class="meta" style="text-align:center;margin-top:12px">${T('Nothing yet? Resend in 0:42','Belum masuk? Kirim ulang 0:42')}</p>
+</div></div>`;
+S.lg4=()=>`<div class="scr" data-s="lg4"><div class="in">
+  <div class="hdr"><span class="bk">‹</span></div>
+  <div class="lgt">${T('One more step: verify WhatsApp','Satu langkah lagi: verifikasi WhatsApp')}</div>
+  <div class="lgp">${T('To keep your pets and membership safe, send this code from your WhatsApp to Pawship. Free, only once.','Supaya anabul & membership-mu aman, kirim kode ini dari WhatsApp-mu ke Pawship. Gratis, cukup sekali.')}</div>
+  <div class="wab"><small>${T('Message that will be sent','Pesan yang akan terkirim')}</small><div class="bub">${T('Hi Pawship, please verify my account:','Halo Pawship, verifikasi akun saya:')} <b>PAW-4821</b></div></div>
+  <span class="btn w wa" data-k="wa-send">💬 ${T('Send via WhatsApp','Kirim via WhatsApp')}</span>
+  <span class="lnk" data-k="wa-later">${T('Later, let me shop first','Nanti saja, belanja dulu')}</span>
+</div><div class="toast" data-k="watoast"><span style="font-size:20px">✅</span><div>${T('WhatsApp verified · +62 812-3456-7890','WhatsApp terverifikasi · +62 812-3456-7890')}</div></div></div>`;
+S.lg5=()=>`<div class="scr" data-s="lg5"><div class="in">
+  <div class="hdr"><span class="bk">‹</span></div>
+  <div class="lgt">${T('Meet your pet','Kenalkan anabulmu')}</div>
+  <div class="lgp">${T('Just one question. Add more later.','Satu pertanyaan saja. Sisanya nanti.')}</div>
+  <div class="pavadd">📷</div>
+  <div class="fl">${T("Pet's name",'Nama anabul')}</div><div class="inp" data-k="pn"><span class="ph">Mochi</span></div>
+  <div class="seg" style="margin-bottom:16px"><button data-k="pdog">🐶 ${T('Dog','Anjing')}</button><button>🐱 ${T('Cat','Kucing')}</button></div>
+  <span class="btn w" data-k="lg5n">${T('Save','Simpan')}</span>
+</div></div>`;
+S.lgok=()=>`<div class="scr" data-s="lgok"><div class="in big">
+  <div class="welp"><div><img src="${P.mochi(160,160)}" alt="">Mochi</div><div><img src="${P.bento(160,160)}" alt="">Bento</div></div>
+  <h4>${T('Welcome back, Sarah!','Selamat datang kembali, Sarah!')}</h4>
+  <p>${T('We found Mochi and Bento. Membership, bookings and history are connected.','Kami menemukan Mochi dan Bento. Membership, jadwal & riwayatnya sudah tersambung.')}</p>
+  ${memCard()}
+  <span class="btn w" data-k="tohome" style="margin-top:6px">${T('Go to home','Ke beranda')}</span>
+</div></div>`;
+S.lgnew=()=>`<div class="scr" data-s="lgnew"><div class="in big">
+  <div class="check">✓</div>
+  <h4>${T("Kopi's profile is ready!",'Profil Kopi sudah jadi!')}</h4>
+  <p>${T('You can shop and book now. Verify WhatsApp any time to link past visits.','Sekarang bisa belanja & booking. Verifikasi WhatsApp kapan saja untuk menyambungkan riwayat.')}</p>
+  <span class="vch">🎁 ${T('Rp 25.000 off your first groom','Potongan Rp 25.000 grooming pertama')}</span>
+</div><div class="conf" data-k="conf"></div></div>`;
+
+
+/* ============ clothing flow (benchmark: pawship.id catalog + product page) ============ */
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+S.cat=()=>`<div class="scr" data-s="cat"><div class="in">
+  <div class="top"><div class="hi" style="font-size:26px">${T('All products','Semua produk')} <small class="cnt">129</small></div><div class="tr"><div class="icbtn">${IC.bag}</div></div></div>
+  <div class="search">🔍 ${T('Search outfits…','Cari baju…')}</div>
+  <div class="fsrow"><span class="fsb">☰ Filter</span><span class="fsb">⇅ ${T('Sort: Newest','Urutkan: Terbaru')}</span></div>
+  <div class="fchips"><span class="fchip on" data-k="f-all">${T('All','Semua')}</span><span class="fchip">Shirts & Dresses</span><span class="fchip" data-k="f-bib">Bibs & Collars</span><span class="fchip">Costumes</span></div>
+  <div class="grid">${[2,0,1,5].map((n,i)=>{const p=PROD[n];return `<div class="prodc" ${i===0?'data-k="pc1"':''}><div class="ph"><img src="${p.i(320,320)}" alt=""><span class="newb">New</span><span class="hrt">${HEART}</span></div><b>${p.n}</b><div class="pr">${T('from','mulai')} ${p.p}</div></div>`}).join('')}</div>
+  <div style="height:110px"></div>
+</div></div>`;
+S.pd=()=>`<div class="scr" data-s="pd"><div class="in">
+  <div class="pdimg"><img src="${PROD[2].i(720,700)}" alt=""><div class="hdr"><span class="bk">‹</span></div><span class="newb" style="top:58px;left:auto;right:64px">New</span><span class="hrt" style="top:52px;right:14px">${HEART}</span></div>
+  <div class="pdcat">BIBS & COLLARS</div>
+  <div class="pdn">${PROD[2].n}</div>
+  <div class="pdp" data-k="pdp">${T('from','mulai')} ${PROD[2].p}</div>
+  <div class="szh" data-k="pdsz"><b>${T('Size','Ukuran')}</b><span class="lnkr" data-k="sg">${T('Size guide','Panduan ukuran')} ›</span></div>
+  <div class="sizes wrap" data-k="szs"><span>XS</span><span data-k="sz-s">S</span><span>M</span><span>L</span><span>XL</span><span>XXL</span><span>3L</span><span>4L</span></div>
+  <div class="stk" data-k="stk">📦 ${T('Pick a size to see stock','Pilih ukuran untuk lihat stok')}</div>
+  <div class="kv" data-k="attr" style="margin-top:12px"><div><small>${T('Texture','Tekstur')}</small><b>${T('Soft, breathable','Lembut, adem')}</b></div><div><small>${T('Opening','Bukaan')}</small><b>Velcro</b></div></div>
+  <div class="acc" data-k="acc"><div>${T('Description','Deskripsi')}<span>›</span></div><div>${T('Shipping & returns','Pengiriman & retur')}<span>›</span></div><div>${T('Custom size','Ukuran custom')}<span>›</span></div><div>Reseller<span>🔒</span></div></div>
+  <h3 class="sec">${T('You may also like','Mungkin kamu suka')}</h3>
+  <div class="shelf">${[0,1,4].map(n=>`<div class="prod"><div class="ph"><img src="${PROD[n].i(272,300)}" alt=""></div><b>${PROD[n].n}</b><div class="pr">${PROD[n].p}</div></div>`).join('')}</div>
+  <div style="height:120px"></div>
+</div>
+<div class="foot pdfoot"><div><b data-k="ftp">${PROD[2].p}</b><small data-k="fts">${T('Pick a size','Pilih ukuran')}</small></div><span class="btn off" data-k="addc">${T('Pick a size','Pilih ukuran')}</span></div>
+<div class="sheet" data-k="sgs"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${T('Size guide','Panduan ukuran')}</h3>
+  <div class="sgt"><div class="h"><span>${T('Size','Ukuran')}</span><span>${T('Neck (cm)','Leher (cm)')}</span></div>${[['XS',22],['S',25],['M',28],['L',32],['XL',37]].map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>
+  <div class="alert" style="margin:10px 0 12px">📏 ${T('Measure around the neck, add 2 cm. Between sizes? Take the bigger one.','Ukur lingkar leher, tambah 2 cm. Di antara dua ukuran? Ambil yang lebih besar.')}</div>
+  <span class="btn w" data-k="sgok">${T('Done','Selesai')}</span></div></div>
+<div class="sheet" data-k="cart"><div class="dim"></div><div class="pan"><div class="grab"></div>
+  <h3 class="sec" style="margin-top:0">${T('Your cart','Keranjang')} · 1</h3>
+  <div class="item"><img src="${PROD[2].i(120,120)}" alt="" style="width:52px;height:52px;border-radius:14px;object-fit:cover"><div><b>${PROD[2].n}</b><span class="meta">${T('Size','Ukuran')} S · 1×</span></div><b class="ml" style="font-size:13.5px">${PROD[2].p}</b></div>
+  <div class="sum"><span>Subtotal</span><b>${PROD[2].p}</b></div>
+  <span class="btn w">${T('Checkout','Checkout')}</span>
+  <div class="cartlog"><span>${T('No account needed · confirm on WhatsApp','Tanpa akun · konfirmasi via WhatsApp')}</span><b>${T('Log in to earn paw points','Masuk untuk dapat poin paw')}</b></div></div></div>
+</div>`;
+
+/* ============ scenes ============ */
+const $=(r,k)=>r.querySelector(`[data-k="${k}"]`);
+const A=(r,k)=>r.querySelector(`.scr.on [data-k="${k}"]`);
+const navEl=r=>r.querySelector('.nav');
+const openSh=(r,k)=>{A(r,k).classList.add('on');navEl(r).classList.add('hide')};
+const closeSh=r=>{r.querySelectorAll('.sheet.on').forEach(s=>s.classList.remove('on'));navEl(r).classList.remove('hide')};
+const pick=(r,k)=>{const el=A(r,k);el.parentElement.querySelectorAll(':scope>.opt,:scope>button').forEach(o=>o.classList.toggle('on',o===el))};
+function typeIn(el,txt,ms=75){if(!el)return;el.classList.add('f');el.innerHTML='<span class="tx"></span><span class="car"></span>';const tx=el.firstChild;let i=0;const id=setInterval(()=>{tx.textContent=txt.slice(0,++i);if(i>=txt.length)clearInterval(id)},ms)}
+const done=el=>{if(el){el.classList.remove('f');const c=el.querySelector('.car');if(c)c.remove()}};
+function fillOtp(r){const b=[...$(r,'otp').children];'482173'.split('').forEach((d,i)=>setTimeout(()=>{b[i].textContent=d;b[i].classList.add('f')},250+i*170))}
+const SC=[
+ {id:'id',num:'01',t:()=>T('Landing: Indonesia, not logged in','Landing: Indonesia, belum login'),why:()=>T('One landing for everyone in Indonesia. Services show which branch they are at, so more cities can be added later without a new page.','Satu landing untuk semua pengunjung Indonesia. Layanan menunjukkan cabangnya, jadi kota lain bisa ditambah nanti tanpa halaman baru.'),
+  screens:['lhome'],nav:'home',
+  steps:[
+   {c:[`Opened in Indonesia: location <b>detected automatically</b> → ID · Rp`,`Dibuka di Indonesia: lokasi <b>terdeteksi otomatis</b> → ID · Rp`],act:r=>$(r,'det').classList.add('on'),w:2600},
+   {c:[`Top bar: <b>location</b>, <b>language</b> and <b>Log in</b>; hero: <b>Book a groom</b>`,`Top bar: <b>lokasi</b>, <b>bahasa</b> dan <b>Masuk</b>; hero: <b>Booking grooming</b>`],act:r=>$(r,'det').classList.remove('on'),w:2200},
+   {c:[`New customer: <b>Rp 25.000 off</b> the first groom`,`Pelanggan baru: <b>potongan Rp 25.000</b> grooming pertama`],to:'promo',w:2000},
+   {c:[`<b>Services</b> with "from" prices, open to all of Indonesia; branches shown`,`<b>Layanan</b> dengan harga "mulai", terbuka untuk semua pengunjung Indonesia; cabang ditampilkan`],to:'svch',w:2400},
+   {c:[`<b>Shop</b>: clothes, food, snacks, care, accessories, toys`,`<b>Belanja</b>: pakaian, makanan, camilan, perawatan, aksesoris, mainan`],to:'shoph',w:2200},
+   {c:[`Been here before? <b>Log in</b>: we check the WhatsApp number`,`Pernah ke Pawship? <b>Masuk</b>: kami cek nomor WhatsApp`],to:'join',w:2200},
+   {c:[`Tap <b>Pets</b> in the navbar: log in first`,`Ketuk <b>Hewan</b> di navbar: masuk dulu`],to:0,tap:'.nav [data-n=pets]',act:r=>openSh(r,'gpets'),w:2800},
+  ]},
+ {id:'switch',num:'02',t:()=>T('Location auto-detected, currency & language','Lokasi otomatis, mata uang & bahasa'),why:()=>T('Location is detected from the visitor\'s country and the currency follows: Indonesia → Rp, Hong Kong → HK$, Singapore → S$, anywhere else → US$. Visitors can still change location, currency and language.','Lokasi terdeteksi dari negara pengunjung dan mata uang ikut: Indonesia → Rp, Hong Kong → HK$, Singapura → S$, negara lain → US$. Pengunjung tetap bisa mengganti lokasi, mata uang dan bahasa.'),
+  screens:['lintl','lintlid'],nav:'home',
+  steps:[
+   {c:[`Opened from Hong Kong: <b>International · HK$</b> set automatically`,`Dibuka dari Hong Kong: otomatis <b>International · HK$</b>`],act:r=>$(r,'det').classList.add('on'),w:2800},
+   {c:[`Fixed HK$ prices, no services, reseller banner`,`Harga tetap HK$, tanpa layanan, banner reseller`],act:r=>$(r,'det').classList.remove('on'),to:'rban',w:2200},
+   {c:[`The <b>location</b> pill shows what was detected`,`Pill <b>lokasi</b> menunjukkan hasil deteksi`],to:0,tap:'loc',act:r=>openSh(r,'locs'),w:2200},
+   {c:[`Currency can be changed too (S$, US$)`,`Mata uang juga bisa diganti (S$, US$)`],tap:'c-sgd',act:r=>pick(r,'c-sgd'),w:1400},
+   {c:[`Back to <b>HK$</b> and save`,`Kembali ke <b>HK$</b> lalu simpan`],tap:'c-hkd',act:r=>pick(r,'c-hkd'),w:900},
+   {c:[`Save`,`Simpan`],tap:'locok',act:r=>closeSh(r),w:1200},
+   {c:[`Tap the <b>language</b> pill`,`Ketuk pill <b>bahasa</b>`],tap:'lng',act:r=>openSh(r,'langs'),w:1400},
+   {c:[`Choose <b>Bahasa Indonesia</b>`,`Pilih <b>Bahasa Indonesia</b>`],tap:'o-lid',act:r=>pick(r,'o-lid'),w:1200},
+   {c:[`Same page in Bahasa, still <b>International · HK$</b>`,`Halaman sama dalam Bahasa, tetap <b>International · HK$</b>`],tap:'lok',act:r=>closeSh(r),go:'lintlid',w:2800},
+  ]},
+ {id:'intl',num:'03',t:()=>T('International: retail & reseller','International: retail & reseller'),why:()=>T('Works like pawship.id today. Everyone sees fixed prices in their currency; resellers log in to see their prices, minimum order, photo folder, promos and pre-order.','Seperti pawship.id sekarang. Semua melihat harga tetap dalam mata uangnya; reseller masuk untuk melihat harga, minimal order, folder foto, promo & pre-order.'),
+  screens:['lintl','pdet'],nav:'home',
+  steps:[
+   {c:[`<b>Handmade in Indonesia</b>, prices in HK$`,`<b>Handmade di Indonesia</b>, harga dalam HK$`],w:2000},
+   {c:[`Reseller banner: <b>log in for reseller prices</b>`,`Banner reseller: <b>masuk untuk harga reseller</b>`],to:'rban',w:2000},
+   {c:[`Fixed price per currency · 🔒 reseller price after login`,`Harga tetap per mata uang · 🔒 harga reseller setelah masuk`],to:'igrid',w:2400},
+   {c:[`<b>Reseller program</b>: what they get`,`<b>Program reseller</b>: apa yang didapat`],to:'resc',w:2400},
+   {c:[`Open a product`,`Buka produk`],to:'igrid',w:900},
+   {c:[`Product page with a <b>Reseller</b> tab`,`Halaman produk dengan tab <b>Reseller</b>`],tap:'p1',go:'pdet',act:r=>navEl(r).classList.add('hide'),w:1800},
+   {c:[`Reseller tab is locked: <b>log in</b> to see price, min. order, photo folder`,`Tab Reseller terkunci: <b>masuk</b> untuk lihat harga, min. order, folder foto`],tap:'rtab',act:r=>A(r,'rs').classList.add('on'),w:3200},
+  ]},
+ {id:'login',num:'04',t:()=>T('Log in: number already registered','Masuk: nomor sudah terdaftar'),why:()=>T('Email login is free. The WhatsApp number is checked first, but nothing personal shows until the customer proves the number is theirs by sending a code from WhatsApp.','Login email gratis. Nomor WhatsApp dicek dulu, tapi data pribadi baru tampil setelah pelanggan membuktikan nomornya dengan mengirim kode dari WhatsApp.'),
+  screens:['lg1','lg2','lg3','lg4','lgok','home'],nav:'home',hidenav:true,
+  steps:[
+   {c:[`Type the <b>WhatsApp number</b>`,`Ketik <b>nomor WhatsApp</b>`],act:r=>typeIn($(r,'wa'),'812 3456 7890'),w:2200},
+   {c:[`<b>Registered</b>: no names shown yet, ask for email`,`<b>Terdaftar</b>: belum ada nama, minta email`],tap:'lg1n',act:r=>done($(r,'wa')),go:'lg2',w:2200},
+   {c:[`Same email as the pawship.id account`,`Email sama dengan akun pawship.id`],act:r=>typeIn($(r,'em'),'sarah@email.com',60),w:2000},
+   {c:[`<b>6-digit code</b> by email (free)`,`<b>Kode 6 digit</b> lewat email (gratis)`],tap:'lg2n',go:'lg3',act:r=>{done($(r,'em'));fillOtp(r)},w:2400},
+   {c:[`<b>Verify WhatsApp</b>: she sends the code from her WhatsApp`,`<b>Verifikasi WhatsApp</b>: dia kirim kode dari WhatsApp-nya`],tap:'lg3n',go:'lg4',w:2400},
+   {c:[`Verified ✓`,`Terverifikasi ✓`],tap:'wa-send',act:r=>$(r,'watoast').classList.add('on'),w:1800},
+   {c:[`<b>Welcome back, Sarah!</b> Mochi & Bento found`,`<b>Selamat datang kembali, Sarah!</b> Mochi & Bento ditemukan`],go:'lgok',w:2800},
+   {c:[`Logged-in home`,`Beranda setelah masuk`],tap:'tohome',go:'home',act:r=>navEl(r).classList.remove('hide'),w:2600},
+  ]},
+ {id:'signup',num:'05',t:()=>T('Sign up: new number','Daftar: nomor baru'),why:()=>T('New pawrents get an account in about a minute. They can skip the WhatsApp step and shop straight away; verifying later links any past visits.','Pawrent baru punya akun dalam ±1 menit. Langkah WhatsApp bisa dilewati dan langsung belanja; verifikasi nanti menyambungkan riwayat kunjungan.'),
+  screens:['lg1','lg2b','lg3','lg4','lg5','lgnew'],nav:'home',hidenav:true,
+  steps:[
+   {c:[`Type a number, starting with 0 is fine`,`Ketik nomor, boleh diawali 0`],act:r=>typeIn($(r,'wa'),'0857 1234 5678'),w:2300},
+   {c:[`<b>Not registered</b> → create an account`,`<b>Belum terdaftar</b> → buat akun`],tap:'lg1n',act:r=>done($(r,'wa')),go:'lg2b',w:1800},
+   {c:[`Name and email only`,`Cukup nama dan email`],act:r=>{typeIn($(r,'nm'),'Dina',90);setTimeout(()=>{done($(r,'nm'));typeIn($(r,'em2'),'dina@email.com',60)},700)},w:2400},
+   {c:[`Code by email`,`Kode lewat email`],tap:'lg2bn',go:'lg3',act:r=>{done($(r,'em2'));fillOtp(r)},w:2300},
+   {c:[`Verify WhatsApp, or skip for now`,`Verifikasi WhatsApp, atau lewati dulu`],tap:'lg3n',go:'lg4',w:2200},
+   {c:[`<b>Later</b>: she can shop and book already`,`<b>Nanti saja</b>: sudah bisa belanja & booking`],tap:'wa-later',go:'lg5',w:1800},
+   {c:[`One question: the pet's name`,`Satu pertanyaan: nama anabul`],act:r=>typeIn($(r,'pn'),'Kopi',90),w:1500},
+   {c:[`Dog`,`Anjing`],tap:'pdog',act:r=>{done($(r,'pn'));$(r,'pdog').classList.add('on')},w:1100},
+   {c:[`<b>Done</b> + Rp 25.000 voucher for the first groom`,`<b>Selesai</b> + voucher Rp 25.000 grooming pertama`],tap:'lg5n',go:'lgnew',act:r=>confetti($(r,'conf')),w:3000},
+  ]},
+ {id:'clothes',num:'06',t:()=>T('Shop clothes: catalog to cart','Belanja baju: katalog sampai keranjang'),why:()=>T('Follows pawship.id today (filter, sort, types, New badge, wishlist, size chips, size guide, stock or pre-order, details, custom size, reseller, You may also like, guest checkout on WhatsApp), restyled for the app. Same for everyone in Indonesia, in or outside Surabaya.','Mengikuti pawship.id sekarang (filter, urutkan, tipe, badge New, wishlist, pilihan ukuran, panduan ukuran, stok atau pre-order, detail, ukuran custom, reseller, Mungkin kamu suka, checkout tamu via WhatsApp), dengan gaya aplikasi. Sama untuk semua pengunjung Indonesia, di dalam atau luar Surabaya.'),
+  screens:['lhome','cat','pd'],nav:'home',
+  steps:[
+   {c:[`Tap <b>Shop</b>: all 129 products, filter and sort`,`Ketuk <b>Belanja</b>: 129 produk, filter dan urutkan`],tap:'.nav [data-n=shop]',go:'cat',nav:'shop',w:2200},
+   {c:[`Filter by type: <b>Bibs & Collars</b>`,`Filter tipe: <b>Bibs & Collars</b>`],tap:'f-bib',act:r=>pick(r,'f-bib'),w:1400},
+   {c:[`Cards: photo, <b>New</b>, wishlist ♡, "from" price`,`Kartu: foto, <b>New</b>, wishlist ♡, harga "mulai"`],w:2000},
+   {c:[`Open <b>Hongbao Bip</b>`,`Buka <b>Hongbao Bip</b>`],tap:'pc1',go:'pd',act:r=>navEl(r).classList.add('hide'),w:1800},
+   {c:[`Size chips (XS, S, M… up to 7L) + <b>Size guide</b>`,`Pilihan ukuran (XS, S, M… sampai 7L) + <b>Panduan ukuran</b>`],to:'pdsz',w:1800},
+   {c:[`Size guide: neck in cm`,`Panduan ukuran: lingkar leher (cm)`],tap:'sg',act:r=>A(r,'sgs').classList.add('on'),w:2600},
+   {c:[`Done`,`Selesai`],tap:'sgok',act:r=>A(r,'sgs').classList.remove('on'),w:900},
+   {c:[`Pick <b>S</b>: stock shows, button turns on`,`Pilih <b>S</b>: stok tampil, tombol aktif`],tap:'sz-s',act:r=>{A(r,'sz-s').classList.add('on');const s=A(r,'stk');s.classList.add('ok');s.textContent=T('✓ Ready stock · ships in 1–3 days','✓ Ready stok · dikirim 1–3 hari');const b=A(r,'addc');b.classList.remove('off');b.textContent=T('Add to cart','Tambah ke keranjang');A(r,'fts').textContent=T('Size S','Ukuran S')},w:2200},
+   {c:[`Texture & opening · description, shipping, <b>custom size</b>, reseller`,`Tekstur & bukaan · deskripsi, pengiriman, <b>ukuran custom</b>, reseller`],to:'attr',w:2400},
+   {c:[`<b>Add to cart</b>: checkout without an account, or log in for points`,`<b>Tambah ke keranjang</b>: checkout tanpa akun, atau masuk untuk poin`],tap:'addc',act:r=>A(r,'cart').classList.add('on'),w:3200},
+  ]},
+];
+
+/* ============ engine ============ */
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function tab(r,t){r.querySelectorAll('.scr.on .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));r.querySelectorAll('.scr.on .pane').forEach(p=>p.classList.toggle('on',p.dataset.p===t))}
+function trk(r,i){[...$(r,'trk').children].forEach((li,j)=>{li.classList.toggle('d',j<i);li.classList.toggle('c',j===i)})}
+function countUp(el,a,b){let s=performance.now();const f=t=>{const k=Math.min(1,(t-s)/900);el.textContent=Math.round(a+(b-a)*k).toLocaleString('id-ID');if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function confetti(box){const c=['#D9655F','#FFE3A6','#BFE6D3','#CFE3FF','#1F1A1A'];box.innerHTML='';for(let i=0;i<40;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=c[i%5];e.style.animationDelay=Math.random()*.6+'s';box.appendChild(e)}}
+function find(sc,k){
+  const r=sc.screen;
+  if(k.startsWith('.')) return r.querySelector('.sheet.on '+k)||r.querySelector('.scr.on '+k)||r.querySelector(k);
+  return r.querySelector(`.sheet.on [data-k="${k}"]`)||r.querySelector(`.scr.on [data-k="${k}"]`)||$(r,k);
+}
+function setNav(sc,n){sc.screen.querySelectorAll('.nav .t').forEach(b=>b.classList.toggle('on',b.dataset.n===n))}
+function go(sc,name){
+  const cur=sc.screen.querySelector('.scr.on'),nx=sc.screen.querySelector(`.scr[data-s="${name}"]`);
+  if(!nx||cur===nx)return; nx.classList.remove('off'); nx.classList.add('on');
+  if(cur){cur.classList.remove('on');cur.classList.add('off')}
+  const sbe=sc.screen.querySelector('.sb');if(sbe)sbe.classList.toggle('dark',['card','ig'].includes(name));
+}
+function scrollTo(sc,to){
+  const scr=sc.screen.querySelector('.scr.on'),inn=scr.querySelector('.in');let y=0;
+  if(typeof to==='string'){const el=find(sc,to);if(el){let o=0,n=el;while(n&&n!==inn){o+=n.offsetTop;n=n.offsetParent}y=o-70}}
+  const max=Math.max(0,inn.scrollHeight-770);y=Math.max(0,Math.min(y,max));inn.style.transform=`translateY(${-y}px)`;
+}
+async function tapOn(sc,k){
+  const el=find(sc,k);if(!el)return;const p=sc.screen.getBoundingClientRect(),r=el.getBoundingClientRect();
+  const f=sc.finger;f.style.opacity=1;f.style.left=(r.left-p.left+r.width/2)+'px';f.style.top=(r.top-p.top+r.height/2)+'px';
+  await wait(650);f.classList.add('press');el.classList.add('pressed');await wait(220);f.classList.remove('press');el.classList.remove('pressed');await wait(180);
+}
+function build(sc){
+  const d=sc.def;
+  sc.screen.innerHTML=sb+d.screens.map(s=>S[s]()).join('')+(d.screens.includes('home')?sheet():'')+nav(d.nav)+'<div class="finger"></div>';
+  sc.finger=sc.screen.querySelector('.finger');if(d.hidenav)sc.screen.querySelector('.nav').classList.add('hide');
+  const first=sc.screen.querySelector('.scr');first.classList.add('on');
+  sc.caps.querySelectorAll('li').forEach(l=>l.classList.remove('on'));
+}
+async function run(sc,from=0){
+  const tok=++sc.tok;
+  while(sc.tok===tok){
+    build(sc);await wait(from?150:700);
+    for(const [i,st] of sc.def.steps.entries()){
+      if(i<from){if(st.to!==undefined)scrollTo(sc,st.to);if(st.act)st.act(sc.screen);if(st.go)go(sc,st.go);if(st.nav)setNav(sc,st.nav);await wait(60);if(sc.tok!==tok)return;continue}
+      while(sc.paused&&sc.tok===tok)await wait(200);
+      if(sc.tok!==tok)return;
+      sc.caps.querySelectorAll('li').forEach((l,j)=>l.classList.toggle('on',j===i));
+      if(st.to!==undefined){scrollTo(sc,st.to);await wait(900)}
+      if(st.tap)await tapOn(sc,st.tap);
+      if(sc.tok!==tok)return;
+      if(st.act)st.act(sc.screen);
+      if(st.go)go(sc,st.go);
+      if(st.nav)setNav(sc,st.nav);
+      await wait(st.w||1500);
+    }
+    sc.finger.style.opacity=0;await wait(1200);from=0;
+  }
+}
+
+/* ============ clickable prototype ============ */
+const MAIN=['home','pet','shop','snacks','rewards','lb'];
+function buildProto(){
+  const box=document.getElementById('proto');
+  box.innerHTML=`<section class="scene proto-sec" id="try">
+    <div class="phone proto"><div class="screen"></div></div>
+    <div class="info"><div class="num">${T('TRY IT','COBA')}</div><h2>${T('Clickable prototype','Prototipe bisa diklik')}</h2>
+      <p class="why">${T('Tap through the app yourself. Scroll inside the phone.','Coba sendiri. Scroll di dalam layar ponsel.')}</p>
+      <ul class="hint">
+        <li>🐾 <b>${T('Navbar','Navbar')}</b>: ${T('Home, Pets, Book (+), Shop, Ranks. Me = avatar top right','Beranda, Hewan, Booking (+), Belanja, Peringkat. Saya = avatar kanan atas')}</li>
+        <li>📲 ${T('Home: Add to home screen + Turn on reminders (phone pop-up, then a sample push)','Beranda: Tambah ke layar utama + Nyalakan pengingat (pop-up ponsel, lalu contoh notifikasi)')}</li>
+        <li>🏆 ${T('Ranks tab (or Me → Rewards): Top Dogs, Most active, Top Pawrents, Timur vs Barat','Tab Peringkat: Top Dogs, Paling aktif, Top Pawrents, Timur vs Barat')}</li>
+        <li>⭐ ${T('After a groom: tap stars → Post on Google.','Setelah grooming: ketuk bintang → Kirim ke Google.')}</li>
+        <li>🐶 ${T('Home: tap Mochi / Bento, the next appointment (live day), the pet card, Reorder, Snacks, Hotel','Beranda: ketuk Mochi / Bento, jadwal berikutnya (live), kartu hewan, Pesan lagi, Camilan, Hotel')}</li>
+        <li>✂️ ${T('Book (+) → Grooming → service → store, day, time, pick-up → Request','Booking (+) → Grooming → layanan → toko, hari, jam, jemput → Ajukan')}</li>
+        <li>📸 ${T('Pets → ＋ Add tags, tabs, ↗ Share → Instagram Story','Hewan → ＋ Tambah tag, tab, ↗ Bagikan → Instagram Story')}</li>
+      </ul>
+      <div class="ctrl"><button data-a="restart">${T('Restart','Mulai ulang')}</button></div></div>
+  </section>
+  <section class="tiers-sec"><div class="num">${T('TIER BADGES','BADGE TIER')}</div><h2>${T('Higher tier, more prestige','Tier lebih tinggi, lebih bergengsi')}</h2><p class="meta" style="margin:-10px 0 16px">${T('5 tiers from Buloo, ordered by price. 80 active members: EXPLORER 47, LITE 23, VIP 4, TRAVELLER 3, VOYAGER 1.','5 tier dari Buloo, urut harga. 80 member aktif: EXPLORER 47, LITE 23, VIP 4, TRAVELLER 3, VOYAGER 1.')}</p>
+    <div class="tiers">
+      ${[['lite','🐾','LITE','1',T('23 members','23 member')],['trav','✈️','TRAVELLER','2',T('1 of 3','1 dari 3')],['exp','👑','EXPLORER','3',T('since 2026','sejak 2026')],['voy','🧭','VOYAGER','4',T('The only one','Satu-satunya')],['vip','💎','VIP','5','VIP #003 · '+T('1 of 4','1 dari 4')]].map(t=>`<div class="tcard tc-${t[0]}"><img src="${P.mochi(360,420)}" alt=""><div class="tshade"></div><div class="tin">${badge(t[0])}<div class="tname">Mochi</div><div class="tsc">${t[4]}</div></div><span class="tlvl">${t[3]}</span></div>`).join('')}
+    </div></section>`;
+  const scr=box.querySelector('.screen');
+  const pc={screen:scr,hist:[]};
+  const build=()=>{scr.innerHTML=sb+['home','pet','rewards','svc','when','done','live','after','hotel','hotelok','shop','snacks','card','ig','lb'].map(s=>S[s]()).join('')+sheet()+nav('home');scr.querySelector('.scr').classList.add('on');pc.hist=[];pc.timers&&pc.timers.forEach(clearTimeout);pc.timers=[]};
+  const cur=()=>scr.querySelector('.scr.on')?.dataset.s;
+  const navEl=()=>scr.querySelector('.nav');
+  const show=(name,push=true)=>{const c=cur();if(c===name)return;if(push&&c)pc.hist.push(c);const nx=scr.querySelector(`.scr[data-s="${name}"]`);nx.querySelector('.in').scrollTop=0;go(pc,name);navEl().classList.toggle('hide',!MAIN.includes(name));const m={home:'home',pet:'pets',shop:'shop',snacks:'shop',rewards:'home',lb:'rank'};if(m[name])setNav(pc,m[name]);if(name==='live')runLive();if(name==='ig')later(()=>$(scr,'lead')&&scr.querySelector('.scr.on [data-k=lead]')?.classList.add('on'),1600)};
+  const later=(f,ms)=>pc.timers.push(setTimeout(f,ms));
+  const closeSheets=()=>{scr.querySelectorAll('.sheet.on').forEach(s=>s.classList.remove('on'));navEl().classList.toggle('hide',!MAIN.includes(cur()))};
+  const pick=(el,sel)=>{el.parentElement.querySelectorAll(sel).forEach(x=>x.classList.remove('on'));el.classList.add('on')};
+  function chkSetup(){if(scr.querySelectorAll('.setup .srow.done').length===2)later(()=>scr.querySelector('[data-k=setup]').classList.add('gone'),1200)}
+  function runLive(){const tr=scr.querySelector('[data-s=live] [data-k=trk]');[...tr.children].forEach(l=>l.classList.remove('d','c'));[0,1,2,3,4].forEach(i=>later(()=>{[...tr.children].forEach((li,j)=>{li.classList.toggle('d',j<i);li.classList.toggle('c',j===i)})},400+i*900));later(()=>{if(cur()==='live'){show('after');later(()=>scr.querySelector('[data-s=after] [data-k=ba]').classList.add('slide'),500)}},5200)}
+  scr.onclick=e=>{
+    const t=e.target,c=cur(),R=scr;
+    const nb=t.closest('.nav [data-n]');
+    if(nb){const n=nb.dataset.n;if(n==='book'){$(R,'sheet').classList.add('on');navEl().classList.add('hide')}else show({home:'home',pets:'pet',shop:'shop',rank:'lb'}[n]);return}
+    if(t.closest('.dim')){closeSheets();return}
+    if(t.closest('.hdr .bk')){const p=pc.hist.pop();if(p)show(p,false);else show('home',false);return}
+    if(c==='done'||c==='hotelok'){pc.hist=[];show('home',false);return}
+    const tb=t.closest('.tabs button');if(tb){tab(R,tb.dataset.t);return}
+    const tp=t.closest('.tpick .chip');if(tp){tp.classList.toggle('on');return}
+    const dy=t.closest('.day');if(dy){pick(dy,'.day');return}
+    const tm=t.closest('.time:not(.x)');if(tm){pick(tm,'.time');return}
+    const sv=t.closest('.svc');if(sv){pick(sv,'.svc');return}
+    const pch=t.closest('.pchip');if(pch){pick(pch,'.pchip');return}
+    const st=t.closest('.store');if(st){pick(st,'.store');return}
+    const sg=t.closest('.seg button');if(sg){pick(sg,'button');return}
+    const fc=t.closest('.fchip');if(fc){pick(fc,'.fchip');return}
+    const ad=t.closest('.add');if(ad){ad.classList.add('pressed');later(()=>ad.classList.remove('pressed'),200);const ts=R.querySelector('.scr.on [data-k=toast2]');if(ts){ts.classList.add('on');later(()=>ts.classList.remove('on'),2200)}return}
+    const kEl=t.closest('[data-k]');const k=kEl&&kEl.dataset.k;
+    switch(k){
+      case 'pm':case 'pb':{const b=k==='pb';$(R,'pb').classList.toggle('on',b);$(R,'pm').classList.toggle('on',!b);$(R,'who').classList.toggle('showb',b);break}
+      case 'mem':show('rewards');break;
+      case 'next':show('live');break;
+      case 'hotel':show('hotel');break;
+      case 'reo':case 'sh':show('shop');break;
+      case 'cs':show('snacks');break;
+      case 'o-groom':closeSheets();show('svc');break;
+      case 'o-hotel':closeSheets();show('hotel');break;
+      case 'nx1':show('when');break;
+      case 'sw':kEl.classList.toggle('on');if(c==='when')R.querySelector('[data-k=tot]').textContent=kEl.classList.contains('on')?'Rp 10.000':'Rp 0';break;
+      case 'safe':kEl.classList.toggle('on');R.querySelector('.scr.on [data-k=pl]').classList.toggle('safe');break;
+      case 'req':show('done');confetti(R.querySelector('[data-s=done] [data-k=conf]'));later(()=>{const s=R.querySelector('[data-s=done] [data-k=st]');s.classList.add('ok');s.innerHTML='✓ '+T('Confirmed · see you Saturday!','Terkonfirmasi · sampai Sabtu!')},1800);break;
+      case 'cb':kEl.classList.toggle('on');break;
+      case 'hreq':show('hotelok');break;
+      case 'tadd':R.querySelector('.scr.on [data-k=tsheet]').classList.add('on');navEl().classList.add('hide');break;
+      case 'tdone':closeSheets();R.querySelector('.scr.on [data-k=tags]').classList.add('added');break;
+      case 'shr':case 'share':show('card');break;
+      case 'ig':show('ig');break;
+      case 'a2hs':R.querySelector('.scr.on [data-k=a2sheet]').classList.add('on');navEl().classList.add('hide');break;
+      case 'a2done':closeSheets();R.querySelector('[data-k=a2hs]').classList.add('done');R.querySelector('[data-k=a2hs] .btn').textContent='✓';chkSetup();break;
+      case 'notif':R.querySelector('[data-k=osd]').classList.add('on');break;
+      case 'ndeny':R.querySelector('[data-k=osd]').classList.remove('on');break;
+      case 'nallow':{R.querySelector('[data-k=osd]').classList.remove('on');R.querySelector('[data-k=notif]').classList.add('done');R.querySelector('[data-k=notif] .btn').textContent='✓';const p=R.querySelector('[data-k=push]');later(()=>p.classList.add('on'),700);later(()=>p.classList.remove('on'),4200);chkSetup();break}
+      case 'lbopen':show('lb');break;
+      case 'upg':{const o=R.querySelector('[data-k=upgov]');o.classList.remove('go');void o.offsetWidth;o.classList.add('on','go');navEl().classList.add('hide');later(()=>confetti(R.querySelector('[data-k=conf2]')),1300);break}
+      case 'upgclose':R.querySelector('[data-k=upgov]').classList.remove('on','go');navEl().classList.remove('hide');break;
+      case 'mem2':case 'me':show('rewards');break;
+      case 'lbt':pick(kEl,'span');R.querySelector('[data-k=lbbody]').innerHTML=lbBody(kEl.dataset.lt);break;
+      case 'chk':kEl.classList.toggle('on');R.querySelectorAll('.story').forEach(s=>s.classList.toggle('loc',kEl.classList.contains('on')));break;
+      case 'star':{const v=+kEl.dataset.v;kEl.parentElement.querySelectorAll('span').forEach((s,i)=>s.classList.toggle('on',i<v));break}
+      case 'grev':{const ts=R.querySelector('.scr.on [data-k=toast3]');ts.classList.add('on');R.querySelector('.scr.on [data-k=grevc]').classList.add('sent');later(()=>ts.classList.remove('on'),2400);break}
+      default:if(c==='ig'){show('pet',false)}
+    }
+  };
+  box.querySelector('[data-a=restart]').onclick=build;
+  build();
+}
+
+/* ============ page ============ */
+const scenes=[];
+function render(){
+  document.documentElement.lang=LANG;
+  document.getElementById('ttl').textContent=T('Pawship · landing & login (not logged in)','Pawship · landing & masuk (belum login)');
+  document.getElementById('sub').textContent=T('Indonesia and International visitors, location, currency, language and the email + WhatsApp check login','Pengunjung Indonesia & International, lokasi, mata uang, bahasa, dan login email + cek WhatsApp');
+  document.getElementById('note').textContent=T('Sample data: Sarah with Mochi & Bento, Dina with Kopi. Product photos and Rp prices from pawship.id; HK$ prices and the reseller minimum order are examples only.','Data contoh: Sarah dengan Mochi & Bento, Dina dengan Kopi. Foto & harga Rp dari pawship.id; harga HK$ dan minimal order reseller hanya contoh.');
+  document.getElementById('jump').innerHTML=SC.map(d=>`<a href="#${d.id}">${d.num} · ${d.t()}</a>`).join('');
+  scenes.forEach(s=>s.tok++);scenes.length=0;
+  const box=document.getElementById('scenes');box.innerHTML='';
+  SC.forEach(d=>{
+    const sec=document.createElement('section');sec.className='scene';sec.id=d.id;
+    sec.innerHTML=`<div class="phone"><div class="screen"></div></div>
+      <div class="info"><div class="num">${d.num}</div><h2>${d.t()}${d.later?`<span class="tag-later">${T('Later','Nanti')}</span>`:''}</h2><p class="why">${d.why()}</p>
+      <ol class="steps">${d.steps.map((s,i)=>`<li><i>${i+1}</i><span>${LANG==='en'?s.c[0]:s.c[1]}</span></li>`).join('')}</ol>
+      <div class="ctrl"><button data-a="pause">${T('Pause','Jeda')}</button><button data-a="replay">${T('Replay','Ulang')}</button></div></div>`;
+    box.appendChild(sec);
+    const sc={def:d,screen:sec.querySelector('.screen'),caps:sec.querySelector('.steps'),tok:0,paused:false};
+    sec.querySelector('[data-a=pause]').onclick=e=>{sc.paused=!sc.paused;e.target.textContent=sc.paused?T('Play','Putar'):T('Pause','Jeda')};
+    sec.querySelector('[data-a=replay]').onclick=()=>{sc.paused=false;sec.querySelector('[data-a=pause]').textContent=T('Pause','Jeda');run(sc)};
+    sec.querySelectorAll('.steps li').forEach((li,i)=>li.onclick=()=>{sc.paused=false;sec.querySelector('[data-a=pause]').textContent=T('Pause','Jeda');run(sc,i)});
+    scenes.push(sc);run(sc);
+  });
+}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{LANG=b.dataset.l;document.querySelectorAll('.lang button').forEach(x=>x.classList.toggle('on',x===b));render()});
+render();
+</script>
+</body>
+</html>

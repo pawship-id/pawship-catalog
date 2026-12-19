@@ -28,6 +28,7 @@ import { createData, getById } from "@/lib/apiService";
 import { ProductData } from "@/lib/types/product";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useSession } from "next-auth/react";
+import { useT } from "@/context/LanguageContext";
 import LoadingPage from "@/components/loading";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { waLink } from "@/lib/helpers/storefront";
@@ -90,6 +91,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   const { data: session, status } = useSession();
 
   const { currency, format } = useCurrency();
+  const t = useT();
 
   const countries = [
     { country: "Indonesia", code: "ID" },
@@ -1760,7 +1762,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
               href={`/login?callbackUrl=${isBuyNow ? "/buy-now" : "/cart"}`}
               className="inline-flex h-12 items-center justify-center rounded-full bg-coral text-[15px] font-bold text-white"
             >
-              Sign in
+              {t("gate.cta")}
             </Link>
             <a
               href={waLink(
@@ -1774,18 +1776,18 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
             >
               Order via WhatsApp
             </a>
-            <Link
-              href="/register"
-              className="inline-flex h-11 items-center justify-center text-sm font-semibold text-coral-dark"
-            >
-              New here? Create an account
-            </Link>
           </div>
         }
       >
+        {/* LL-062: guest checkout on WhatsApp, or log in (paw points come later, O-13) */}
         <p className="pb-2 text-sm text-ink-2">
           Your cart is kept. Sign in so you can track this order, or send it to us on WhatsApp and we&apos;ll confirm it there.
         </p>
+        <div className="grid gap-1 pb-2 text-center text-xs text-ink-3">
+          <span>{t("cart.guest")}</span>
+          <b className="text-[12.5px] text-coral-dark">{t("cart.loginTrack")}</b>
+          <span>{t("gate.foot")}</span>
+        </div>
       </BottomSheet>
     </div>
   );

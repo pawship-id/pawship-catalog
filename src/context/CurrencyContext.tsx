@@ -1,167 +1,116 @@
 "use client";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { TCurrency } from "@/lib/types/product";
+import { PREF_MAX_AGE, REGION_COOKIE, countryForTimeZone, encodeRegion, regionForCountry, type Market, type Region } from "@/lib/region";
 
+/**
+ * Region + currency (LL-001, LL-020).
+ *
+ * The visitor's country comes from the host's geo header (Vercel) via the
+ * `pw_region` cookie set in middleware. When there is no header (localhost,
+ * other hosts) the browser's time zone decides — no location prompt and no
+ * third-party call. Choices made in the location sheet always win.
+ *
+ * Logged-in resellers always see their reseller category's currency.
+ */
 type CurrencyContextType = {
   currency: TCurrency;
   setCurrency: (c: TCurrency) => void;
   loading: boolean;
   format: (amount: number) => string;
+  /** ISO country code of the visitor, e.g. "ID", "HK". */
   userCountry: string;
+  market: Market;
+  region: Region;
+  setRegion: (r: Pick<Region, "market" | "currency">) => void;
+  /** Set when a logged-in reseller's currency comes from their category. */
+  lockedCurrency: TCurrency | null;
 };
 
-const CurrencyContext = createContext<CurrencyContextType | undefined>(
-  undefined
-);
+const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
-export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [currency, setCurrency] = useState<TCurrency>("USD");
-  const [userCountry, setUserCountry] = useState<string>("United States");
+const ALLOWED: TCurrency[] = ["IDR", "SGD", "USD", "HKD"];
+
+export const CurrencyProvider: React.FC<{ initialRegion: Region; children: React.ReactNode }> = ({ initialRegion, children }) => {
+  const [region, setRegionState] = useState<Region>(initialRegion);
+  const [lockedCurrency, setLockedCurrency] = useState<TCurrency | null>(null);
   const [loading, setLoading] = useState(true);
   const { data: session, status } = useSession();
+  const router = useRouter();
 
-  // Fungsi mapping country → currency
-  const getCurrencyByCountry = (countryCode: string): TCurrency => {
-    if (countryCode === "ID") return "IDR";
-    if (countryCode === "SG") return "SGD";
-    if (countryCode === "HK") return "HKD";
-    return "USD";
+  const writeCookie = (r: Region) => {
+    document.cookie = `${REGION_COOKIE}=${encodeRegion(r)}; path=/; max-age=${PREF_MAX_AGE}; samesite=lax`;
   };
 
-  // Fetch reseller currency
-  const fetchResellerCurrency = async () => {
+  // No geo header → refine the guess from the device time zone, once.
+  useEffect(() => {
+    if (initialRegion.source !== "f") return;
+    let tz = "";
     try {
-      const response = await fetch("/api/public/profile");
-      if (response.ok) {
-        const { data } = await response.json();
-        if (data.resellerCategory && data.resellerCategory.currency) {
-          const resellerCurrency = data.resellerCategory.currency.toUpperCase();
-          if (
-            resellerCurrency === "IDR" ||
-            resellerCurrency === "SGD" ||
-            resellerCurrency === "USD" ||
-            resellerCurrency === "HKD"
-          ) {
-            setCurrency(resellerCurrency as TCurrency);
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {}
+    const country = countryForTimeZone(tz);
+    const next: Region = country ? regionForCountry(country, "b") : { ...initialRegion, source: "b" };
+    writeCookie(next);
+    setRegionState(next);
+    // server-rendered parts (Indonesia vs International landing) follow the cookie
+    if (country && (next.market !== initialRegion.market || next.currency !== initialRegion.currency)) router.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-            // Detect user country from geolocation
-            if (navigator.geolocation) {
-              navigator.geolocation.getCurrentPosition(
-                async (pos) => {
-                  try {
-                    const { latitude, longitude } = pos.coords;
-                    const res = await fetch(
-                      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
-                    );
-                    const data = await res.json();
-                    setUserCountry(data.countryName);
-                  } catch (err) {
-                    console.log("Failed to detect location:", err);
-                    setUserCountry("United States");
-                  }
-                },
-                (err) => {
-                  console.log("Geolocation error:", err);
-                  setUserCountry("United States");
-                }
-              );
-            } else {
-              setUserCountry("United States");
-            }
+  const setRegion = useCallback(
+    (r: Pick<Region, "market" | "currency">) => {
+      setRegionState((prev) => {
+        const next: Region = { ...prev, market: r.market, currency: r.currency, source: "m" };
+        writeCookie(next);
+        return next;
+      });
+    },
+    [],
+  );
 
-            setLoading(false);
-            return true;
-          }
-        }
-      }
-      return false;
-    } catch (err) {
-      console.error("Failed to fetch reseller currency:", err);
-      return false;
-    }
-  };
-
-  // Geolocation-based currency detection
-  const detectCurrencyByGeolocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            const { latitude, longitude } = pos.coords;
-            // call reverse geocoding API
-            const res = await fetch(
-              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
-            );
-            const data = await res.json();
-
-            const countryCode = data.countryCode;
-            setUserCountry(data.countryName); // Save country code
-            setCurrency(getCurrencyByCountry(countryCode));
-          } catch (err) {
-            console.log("Failed to detect location:", err);
-            setUserCountry("United States");
-            setCurrency("USD");
-          } finally {
-            setLoading(false);
-          }
-        },
-        (err) => {
-          console.log("Geolocation error:", err);
-          setUserCountry("United States");
-          setCurrency("USD");
-          setLoading(false);
-        }
-      );
-    } else {
-      setUserCountry("United States");
-      setCurrency("USD");
-      setLoading(false);
-    }
-  };
+  const setCurrency = useCallback(
+    (c: TCurrency) => setRegion({ market: c === "IDR" ? "ID" : "INTL", currency: c }),
+    [setRegion],
+  );
 
   useEffect(() => {
-    const initializeCurrency = async () => {
-      // Wait for session to load
-      if (status === "loading") {
-        return;
-      }
-
-      // If user is logged in as reseller, fetch currency from reseller category
+    if (status === "loading") return;
+    let cancelled = false;
+    (async () => {
       if (status === "authenticated" && session?.user?.role === "reseller") {
-        const success = await fetchResellerCurrency();
-        if (success) {
-          return; // Currency set from reseller category
+        try {
+          const response = await fetch("/api/public/profile");
+          if (response.ok) {
+            const { data } = await response.json();
+            const c = data?.resellerCategory?.currency?.toUpperCase();
+            if (!cancelled && ALLOWED.includes(c)) setLockedCurrency(c as TCurrency);
+          }
+        } catch (err) {
+          console.error("Failed to fetch reseller currency:", err);
         }
+      } else if (!cancelled) {
+        setLockedCurrency(null);
       }
-
-      // For retail users or if reseller currency fetch failed, use geolocation
-      detectCurrencyByGeolocation();
+      if (!cancelled) setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [status, session?.user?.role]);
 
-    initializeCurrency();
-  }, [status, session]);
+  const currency = lockedCurrency || region.currency;
 
   const format = (amount: number) => {
-    const locale =
-      currency === "IDR"
-        ? "id-ID"
-        : currency === "SGD"
-          ? "en-SG"
-          : currency === "HKD"
-            ? "zh-HK"
-            : "en-US";
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-    }).format(amount);
+    const locale = currency === "IDR" ? "id-ID" : currency === "SGD" ? "en-SG" : currency === "HKD" ? "zh-HK" : "en-US";
+    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
   };
 
   return (
     <CurrencyContext.Provider
-      value={{ currency, setCurrency, loading, format, userCountry }}
+      value={{ currency, setCurrency, loading, format, userCountry: region.country, market: region.market, region, setRegion, lockedCurrency }}
     >
       {children}
     </CurrencyContext.Provider>
