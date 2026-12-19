@@ -1,0 +1,93 @@
+import { NextRequest } from "next/server";
+import dbConnect from "@/lib/mongodb";
+import User from "@/lib/models/User";
+import { OtpCode } from "@/lib/models/AuthCode";
+import {
+  LOGIN_TOKEN_TTL_MS,
+  OTP_MAX_ATTEMPTS,
+  authLog,
+  clientIp,
+  findUserByPhone,
+  hashSecret,
+  isEmail,
+  json,
+  randomToken,
+  rateLimit,
+  safeEqual,
+} from "@/lib/auth-otp";
+
+/**
+ * LL-042: check the 6-digit code. On success returns a one-time `loginToken`
+ * (5 minutes) that the "email-otp" NextAuth provider exchanges for a session.
+ * Sign-up: the account is created here, after the email is proven.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const email = String(body.email || "").trim().toLowerCase();
+    const code = String(body.code || "").replace(/\D/g, "");
+    if (!isEmail(email) || code.length !== 6) return json({ success: false, code: "bad_code" }, 400);
+
+    await dbConnect();
+    const ip = clientIp(req);
+    if (!(await rateLimit(`otp-verify-ip:${ip}`, 20, 600))) {
+      authLog("otp verify rate limited", { ip });
+      return json({ success: false, code: "rate_limited" }, 429);
+    }
+
+    const otp = await OtpCode.findOne({ email, verifiedAt: null, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
+    if (!otp) return json({ success: false, code: "expired" }, 400);
+    if (otp.attempts >= OTP_MAX_ATTEMPTS) {
+      authLog("otp locked", { email, ip });
+      return json({ success: false, code: "too_many_attempts" }, 429);
+    }
+
+    if (!safeEqual(otp.codeHash, hashSecret(`${email}:${code}`))) {
+      otp.attempts += 1;
+      if (otp.attempts >= OTP_MAX_ATTEMPTS) otp.expiresAt = new Date();
+      await otp.save();
+      authLog("otp wrong code", { email, ip, attempts: otp.attempts });
+      return json({ success: false, code: "wrong_code", attemptsLeft: Math.max(0, OTP_MAX_ATTEMPTS - otp.attempts) }, 400);
+    }
+
+    let user = otp.userId ? await User.findById(otp.userId) : null;
+    let isNew = false;
+    if (otp.purpose === "signup") {
+      // someone may have registered the number / email meanwhile
+      user = (await findUserByPhone(otp.phone)) || (await User.findOne({ email }));
+      if (user) return json({ success: false, code: "already_registered" }, 409);
+      user = await User.create({
+        fullName: otp.name || email.split("@")[0],
+        phoneNumber: otp.phone,
+        email,
+        role: "retail",
+        emailVerifiedAt: new Date(),
+      });
+      isNew = true;
+    } else {
+      if (!user) return json({ success: false, code: "expired" }, 400);
+      const set: Record<string, unknown> = { emailVerifiedAt: user.emailVerifiedAt || new Date() };
+      // tidy an old-format number now that we know it is this account's
+      if (user.phoneNumber !== otp.phone) set.phoneNumber = otp.phone;
+      await User.updateOne({ _id: user._id }, { $set: set });
+    }
+
+    const loginToken = randomToken();
+    otp.verifiedAt = new Date();
+    otp.userId = user._id;
+    otp.loginTokenHash = hashSecret(loginToken);
+    otp.loginTokenExpiresAt = new Date(Date.now() + LOGIN_TOKEN_TTL_MS);
+    await otp.save();
+
+    return json({
+      success: true,
+      loginToken,
+      isNew,
+      firstName: String(user.fullName || "").split(" ")[0],
+      phoneVerified: !!user.phoneVerifiedAt,
+    });
+  } catch (err) {
+    console.error("otp/verify", err);
+    return json({ success: false, code: "server_error" }, 500);
+  }
+}

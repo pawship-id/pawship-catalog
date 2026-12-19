@@ -40,6 +40,7 @@ import { TagForm } from "@/lib/types/tag";
 import Link from "next/link";
 import Image from "next/image";
 import { compressImagesIfNeeded } from "@/lib/helpers/image-compression";
+import { countryName, toCountryCode } from "@/lib/region";
 
 interface ProductFormProps {
   initialData?: ProductData;
@@ -1041,59 +1042,42 @@ export default function FormProduct({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 border-1 p-4 rounded-lg">
-                    {[
-                      "Indonesia",
-                      "Singapora",
-                      "Malaysia",
-                      "Hongkong",
-                      "Taiwan",
-                      "Australia",
-                    ].map((country) => (
+                    {(["ID", "SG", "MY", "HK", "TW", "AU"] as const).map((code) => {
+                      // stored as ISO codes (LL-001); old names ("Singapora") still count as checked
+                      const list = formData.exclusive?.country || [];
+                      const checked = list.some((c) => toCountryCode(c) === code);
+                      return (
                       <div
-                        key={country}
+                        key={code}
                         className="flex items-center space-x-2"
                       >
                         <input
                           type="checkbox"
-                          id={`country-${country}`}
-                          checked={
-                            formData.exclusive?.country?.includes(country) ||
-                            false
-                          }
+                          id={`country-${code}`}
+                          checked={checked}
                           onChange={(e) => {
-                            if (e.target.checked) {
-                              setFormData((prev) => ({
+                            setFormData((prev) => {
+                              const rest = (prev.exclusive.country || []).filter((c) => toCountryCode(c) !== code);
+                              return {
                                 ...prev,
                                 exclusive: {
                                   ...prev.exclusive,
-                                  country: [
-                                    ...(prev.exclusive.country || []),
-                                    country,
-                                  ],
+                                  country: e.target.checked ? [...rest, code] : rest,
                                 },
-                              }));
-                            } else {
-                              setFormData((prev) => ({
-                                ...prev,
-                                exclusive: {
-                                  ...prev.exclusive,
-                                  country: (
-                                    prev.exclusive.country || []
-                                  ).filter((c) => c !== country),
-                                },
-                              }));
-                            }
+                              };
+                            });
                           }}
                           className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
                         />
                         <Label
-                          htmlFor={`country-${country}`}
+                          htmlFor={`country-${code}`}
                           className="text-sm font-medium text-gray-700 cursor-pointer"
                         >
-                          {country}
+                          {countryName(code)}
                         </Label>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

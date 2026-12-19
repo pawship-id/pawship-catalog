@@ -9,6 +9,8 @@ import PricingDisplay from "@/components/product/product-pricing";
 import RelatedProduct from "@/components/product/related-product";
 import { ProductGallery } from "@/components/product/product-galery";
 import BottomSheet from "@/components/site/bottom-sheet";
+import LoginGate from "@/components/site/login-gate";
+import { useT } from "@/context/LanguageContext";
 import SizeGuide from "@/components/site/size-guide";
 import { getById } from "@/lib/apiService";
 import { ProductData, VariantRow } from "@/lib/types/product";
@@ -18,7 +20,7 @@ import { useCartUI } from "@/context/CartUIContext";
 import { filterProductsByCountry } from "@/lib/helpers/product-filter";
 import { getQuantityInCart, readLines, writeLines } from "@/lib/helpers/cart-storage";
 import { shelfForCategory, shelfHref, sortSizes } from "@/lib/etalase";
-import { extractFacts, titleCase, waLink } from "@/lib/helpers/storefront";
+import { extractFacts, titleCase, waLink, WA_RESELLER } from "@/lib/helpers/storefront";
 import { cn } from "@/lib/utils";
 
 type Selected = {
@@ -306,7 +308,7 @@ export default function ProductDetailPage() {
             selectedVariant={selected}
           />
           <div className="hidden lg:block">
-            <Accordions product={product} isReseller={isReseller} onBulk={handleDownloadBulkTemplate} />
+            <Accordions product={product} isReseller={isReseller} loggedIn={!!session?.user} onBulk={handleDownloadBulkTemplate} />
           </div>
         </div>
 
@@ -428,7 +430,7 @@ export default function ProductDetailPage() {
           )}
 
           <div className="lg:hidden">
-            <Accordions product={product} isReseller={isReseller} onBulk={handleDownloadBulkTemplate} />
+            <Accordions product={product} isReseller={isReseller} loggedIn={!!session?.user} onBulk={handleDownloadBulkTemplate} />
           </div>
         </div>
       </div>
@@ -487,8 +489,15 @@ export default function ProductDetailPage() {
   );
 }
 
-/** Accordions (UI-008): Description · Shipping & returns · Custom size · Reseller. */
-function Accordions({ product, isReseller, onBulk }: { product: ProductData; isReseller: boolean; onBulk: () => void }) {
+/**
+ * Accordions (UI-008): Description · Shipping & returns · Custom size · Reseller.
+ * LL-032: the Reseller item is locked (🔒) for guests and retail customers and
+ * opens a "For resellers" sheet; resellers see min. order, pre-order, the
+ * photo folder (product.marketingLinks, usually Google Drive) and the bulk template.
+ */
+function Accordions({ product, isReseller, loggedIn, onBulk }: { product: ProductData; isReseller: boolean; loggedIn: boolean; onBulk: () => void }) {
+  const t = useT();
+  const [gateOpen, setGateOpen] = useState(false);
   const productLink = typeof window !== "undefined" ? `${window.location.origin}/product/${product.slug}` : "";
   const item = (title: string, body: React.ReactNode, open = false) => (
     <details open={open} className="group border-b border-line">
@@ -499,6 +508,8 @@ function Accordions({ product, isReseller, onBulk }: { product: ProductData; isR
       <div className="pb-4 text-sm leading-relaxed text-ink-2">{body}</div>
     </details>
   );
+  const moq = product.moq || 0;
+  const isDrive = (href: string) => /drive\.google\.com/.test(href);
 
   return (
     <div className="mt-4 border-t border-line lg:mt-8">
@@ -525,31 +536,73 @@ function Accordions({ product, isReseller, onBulk }: { product: ProductData; isR
           </a>
         </div>,
       )}
-      {item(
-        "Reseller",
-        <div className="space-y-3">
-          <p>Ordering 100+ pieces or custom requirements? Download the bulk order template and send it to us.</p>
-          <button type="button" onClick={onBulk} className="inline-flex min-h-11 items-center gap-2 font-semibold text-coral-dark">
-            <Download className="size-4" /> Download bulk order template
-          </button>
-          <p>
-            Want your own label?{" "}
-            <Link href="/reseller/white-labeling" className="font-semibold text-coral-dark">
-              White label service
-            </Link>
-          </p>
-          {isReseller && !!product.marketingLinks?.length && (
-            <div>
-              <p className="font-semibold text-ink">Marketing kit</p>
-              {product.marketingLinks.map((href, i) => (
-                <a key={i} href={href} target="_blank" rel="noopener" className="block min-h-11 py-2 font-semibold text-coral-dark">
-                  Download marketing content {product.marketingLinks!.length > 1 ? i + 1 : ""}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>,
+      {isReseller ? (
+        item(
+          "Reseller",
+          <div className="space-y-3">
+            <ul className="space-y-1">
+              {moq > 0 && <li>Minimum order: <b className="text-ink">{moq} pcs</b></li>}
+              <li>
+                Pre-order:{" "}
+                <b className="text-ink">{product.preOrder?.enabled ? `available${product.preOrder.leadTime ? ` · ${product.preOrder.leadTime} weeks` : ""}` : "not available"}</b>
+              </li>
+            </ul>
+            {!!product.marketingLinks?.length && (
+              <div>
+                {product.marketingLinks.map((href, i) => (
+                  <a key={i} href={href} target="_blank" rel="noopener" className="block min-h-11 py-2 font-semibold text-coral-dark">
+                    {isDrive(href) ? t("pd.resellerFolder") : "Download marketing content"}
+                    {product.marketingLinks!.length > 1 ? ` ${i + 1}` : ""} →
+                  </a>
+                ))}
+              </div>
+            )}
+            <p>Ordering 100+ pieces or custom requirements? Download the bulk order template and send it to us.</p>
+            <button type="button" onClick={onBulk} className="inline-flex min-h-11 items-center gap-2 font-semibold text-coral-dark">
+              <Download className="size-4" /> Download bulk order template
+            </button>
+            <p>
+              Want your own label?{" "}
+              <Link href="/reseller/white-labeling" className="font-semibold text-coral-dark">
+                White label service
+              </Link>
+            </p>
+          </div>,
+        )
+      ) : (
+        <button
+          type="button"
+          onClick={() => setGateOpen(true)}
+          aria-haspopup="dialog"
+          className="flex h-[52px] w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink"
+        >
+          <span>🔒 Reseller</span>
+          <ChevronRight className="size-5 text-ink-3" strokeWidth={2} />
+        </button>
       )}
+      <LoginGate
+        open={gateOpen}
+        onClose={() => setGateOpen(false)}
+        title={t("gate.reseller.title")}
+        body={t("gate.reseller.body")}
+        perks={[
+          t("gate.reseller.p1", { moq: moq || 10 }),
+          t("gate.reseller.p2"),
+          t("gate.reseller.p3"),
+          t("gate.reseller.p4"),
+        ]}
+        cta={
+          loggedIn
+            ? { href: waLink(`${t("home.res.wa")}\n\n${productLink}`, WA_RESELLER), label: t("home.res.cta"), external: true }
+            : undefined
+        }
+      >
+        <p className="mb-2 mt-3 text-[13px] text-ink-2">
+          <Link href="/reseller/white-labeling" className="font-semibold text-coral-dark">
+            White label service →
+          </Link>
+        </p>
+      </LoginGate>
     </div>
   );
 }

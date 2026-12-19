@@ -4,7 +4,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Heart } from "lucide-react";
 import { ProductData, VariantRow } from "@/lib/types/product";
+import { useSession } from "next-auth/react";
 import { useCurrency } from "@/context/CurrencyContext";
+import { useT } from "@/context/LanguageContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { isNewArrival } from "@/lib/helpers/product";
 import { titleCase } from "@/lib/helpers/storefront";
@@ -25,7 +27,11 @@ interface ProductCardProps {
  */
 export default function ProductCard({ product, onFavoriteToggle, priority, className }: ProductCardProps) {
   const [busy, setBusy] = useState(false);
-  const { currency, format } = useCurrency();
+  const { currency, format, market } = useCurrency();
+  const { data: session } = useSession();
+  const t = useT();
+  // LL-031: International guests / retail see that reseller prices exist
+  const showResellerLock = market === "INTL" && session?.user?.role !== "reseller";
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const images = (product.productMedia || []).filter((m) => m.type === "image");
@@ -82,9 +88,10 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
         </div>
         <div className="mt-2 line-clamp-2 text-sm font-semibold leading-[1.3]">{name}</div>
         <div className="mt-1 text-[15px] font-bold">
-          {hasRange && <span className="mr-1 text-xs font-semibold text-ink-3">from</span>}
+          {hasRange && <span className="mr-1 text-xs font-semibold text-ink-3">{t("common.from")}</span>}
           {format(minPrice)}
         </div>
+        {showResellerLock && <div className="mt-0.5 text-xs font-extrabold text-[#1d4f91]">🔒 {t("card.resellerLock")}</div>}
       </Link>
       <button
         type="button"
