@@ -49,7 +49,7 @@ export async function ensurePetSlug(userId: string, petId: string): Promise<stri
     });
     if (res?.modifiedCount) return candidate;
   }
-  const fallback = `${base}-${pet._id.toString().slice(-6)}`;
+  const fallback = `${base}-${String(petId).slice(-6)}`;
   await Pet.updateOne({ _id: pet._id }, { $set: { slug: fallback } });
   return fallback;
 }
