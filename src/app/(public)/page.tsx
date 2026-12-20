@@ -31,12 +31,22 @@ export default async function Home() {
   if (region.market === "ID") {
     return (
       <>
-        {session?.user?.id && <PawrentHome userId={session.user.id} name={session.user.fullName || session.user.name} />}
-        <HeroID image={data.heroImages[0]} />
+        {/* logged in: the pawrent dashboard replaces the landing hero (design `home`) */}
+        {session?.user?.id ? (
+          <PawrentHome userId={session.user.id} name={session.user.fullName || session.user.name} region={region} />
+        ) : (
+          <HeroID image={data.heroImages[0]} />
+        )}
         <PromoBanner loggedIn={loggedIn} />
-        <Services />
-        <ShopByType tiles={data.tiles} title={t("home.shop")} />
-        <FreshPicks picks={data.picks} total={data.total} title={`${t("home.newDrop")} ✨`} />
+        {/* the dashboard has its own booking, "Shop for <pet>" and "New drop · fits <pet>",
+            so the landing sections (services, shop by type, new drop) are for visitors only */}
+        {!session?.user?.id && (
+          <>
+            <Services />
+            <ShopByType tiles={data.tiles} title={t("home.shop")} />
+            <FreshPicks picks={data.picks} total={data.total} title={`${t("home.newDrop")} ✨`} />
+          </>
+        )}
         <JoinCard loggedIn={loggedIn} />
         <div className="pb-10 lg:pb-8" />
       </>

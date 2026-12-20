@@ -38,9 +38,12 @@ export interface IPet extends Document {
   note?: string;
 
   food: { main?: string; portion?: string; times: string[]; treats?: string };
+  /** Walk times "07:30" (Mochi's day on the homescreen) */
+  walks: string[];
   allergies: string[];
   vaccines: IPetVaccine[];
   meds?: string;
+  medsTime?: string;
   vet?: string;
 
   measurements: { neckCm?: number; chestCm?: number; backCm?: number };
@@ -74,9 +77,11 @@ const PetSchema = new Schema<IPet>(
       times: { type: [String], default: [] },
       treats: { type: String, trim: true, maxlength: 80 },
     },
+    walks: { type: [String], default: [] },
     allergies: { type: [String], default: [] },
     vaccines: { type: [{ name: { type: String, trim: true, maxlength: 40 }, due: Date }], default: [] },
     meds: { type: String, trim: true, maxlength: 120 },
+    medsTime: { type: String, trim: true, maxlength: 5 },
     vet: { type: String, trim: true, maxlength: 80 },
 
     measurements: {

@@ -29,9 +29,11 @@ export type PetView = {
   careful: string[];
   note?: string;
   food: { main?: string; portion?: string; times: string[]; treats?: string };
+  walks: string[];
   allergies: string[];
   vaccines: { name: string; due?: string }[];
   meds?: string;
+  medsTime?: string;
   vet?: string;
   measurements: { neckCm?: number; chestCm?: number; backCm?: number };
   share?: { views: number; signups: number };
@@ -166,6 +168,7 @@ export const sanitizePetPatch = (body: any) => {
     if (body.food.treats !== undefined) put("food.treats", str(body.food.treats, 80) ?? null);
     if (body.food.times !== undefined) set["food.times"] = (list(body.food.times, 6, 5) ?? []).filter((x) => TIME.test(x)).sort();
   }
+  if (body.walks !== undefined) set.walks = (list(body.walks, 4, 5) ?? []).filter((x) => TIME.test(x)).sort();
   if (body.allergies !== undefined) set.allergies = list(body.allergies, 10, 40) ?? [];
   if (body.vaccines !== undefined && Array.isArray(body.vaccines)) {
     set.vaccines = body.vaccines
@@ -174,6 +177,7 @@ export const sanitizePetPatch = (body: any) => {
       .filter((v: any) => v.name);
   }
   if (body.meds !== undefined) put("meds", str(body.meds, 120) ?? null);
+  if (body.medsTime !== undefined) put("medsTime", typeof body.medsTime === "string" && TIME.test(body.medsTime) ? body.medsTime : null);
   if (body.vet !== undefined) put("vet", str(body.vet, 80) ?? null);
   if (body.measurements && typeof body.measurements === "object") {
     if (body.measurements.neckCm !== undefined) put("measurements.neckCm", num(body.measurements.neckCm, 1, 200));

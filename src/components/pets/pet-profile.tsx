@@ -208,6 +208,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
               [t("pets.food.portion"), pet.food?.portion],
               [t("pets.food.times"), (pet.food?.times || []).join(" & ")],
               [t("pets.food.treats"), pet.food?.treats],
+              [t("pets.walks"), (pet.walks || []).join(" & ")],
             ]}
             empty={t("pets.notSet")}
             note={pet.allergies?.length ? t("pets.allergyShared", { a: pet.allergies.join(", ") }) : undefined}
@@ -221,7 +222,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
                 return [v.name, v.due ? `${t("pets.due", { d: fmtDate(v.due) })}${n !== null && n < 0 ? " ⚠️" : ""}` : ""] as [string, string];
               }),
               [t("pets.allergies"), (pet.allergies || []).join(", ")],
-              [t("pets.meds"), pet.meds],
+              [t("pets.meds"), [pet.meds, pet.meds && pet.medsTime].filter(Boolean).join(" · ")],
               [t("pets.vet"), pet.vet],
             ]}
             empty={t("pets.notSet")}
@@ -323,9 +324,11 @@ function EditSheet({
     foodPortion: pet.food?.portion || "",
     foodTimes: (pet.food?.times || []).join(", "),
     foodTreats: pet.food?.treats || "",
+    walks: (pet.walks || []).join(", "),
     allergies: (pet.allergies || []).join(", "),
     vaccines: (pet.vaccines || []).map((v) => ({ name: v.name, due: v.due ? v.due.slice(0, 10) : "" })),
     meds: pet.meds || "",
+    medsTime: pet.medsTime || "",
     vet: pet.vet || "",
     neckCm: pet.measurements?.neckCm ? String(pet.measurements.neckCm) : "",
     chestCm: pet.measurements?.chestCm ? String(pet.measurements.chestCm) : "",
@@ -340,9 +343,9 @@ function EditSheet({
       tab === "about"
         ? { name: f.name, breed: f.breed, sex: f.sex, birthDate: f.birthDate, weightKg: f.weightKg, size: f.size, note: f.note }
         : tab === "food"
-          ? { food: { main: f.foodMain, portion: f.foodPortion, times: split(f.foodTimes), treats: f.foodTreats }, allergies: split(f.allergies) }
+          ? { food: { main: f.foodMain, portion: f.foodPortion, times: split(f.foodTimes), treats: f.foodTreats }, walks: split(f.walks), allergies: split(f.allergies) }
           : tab === "health"
-            ? { vaccines: f.vaccines.filter((v) => v.name.trim()), allergies: split(f.allergies), meds: f.meds, vet: f.vet }
+            ? { vaccines: f.vaccines.filter((v) => v.name.trim()), allergies: split(f.allergies), meds: f.meds, medsTime: f.meds.trim() ? f.medsTime : "", vet: f.vet }
             : { measurements: { neckCm: f.neckCm, chestCm: f.chestCm, backCm: f.backCm }, size: f.size };
     const ok = await onSave(patch);
     setBusy(false);
@@ -434,6 +437,8 @@ function EditSheet({
             </div>
             <label className={LABEL} htmlFor="pe-treats">{t("pets.food.treats")}</label>
             <input id="pe-treats" className={INPUT} maxLength={80} placeholder={t("pets.food.treatsPh")} value={f.foodTreats} onChange={(e) => set("foodTreats", e.target.value)} />
+            <label className={LABEL} htmlFor="pe-walks">{t("pets.walks")}</label>
+            <input id="pe-walks" className={INPUT} placeholder="07:30, 17:00" value={f.walks} onChange={(e) => set("walks", e.target.value)} />
             <label className={LABEL} htmlFor="pe-allergy">{t("pets.allergies")}</label>
             <input id="pe-allergy" className={INPUT} placeholder={t("pets.allergiesPh")} value={f.allergies} onChange={(e) => set("allergies", e.target.value)} />
           </>
@@ -470,7 +475,10 @@ function EditSheet({
             <label className={LABEL} htmlFor="pe-allergy2">{t("pets.allergies")}</label>
             <input id="pe-allergy2" className={INPUT} placeholder={t("pets.allergiesPh")} value={f.allergies} onChange={(e) => set("allergies", e.target.value)} />
             <label className={LABEL} htmlFor="pe-meds">{t("pets.meds")}</label>
-            <input id="pe-meds" className={INPUT} maxLength={120} placeholder={t("pets.medsPh")} value={f.meds} onChange={(e) => set("meds", e.target.value)} />
+            <div className="grid grid-cols-[1fr_7.5rem] gap-2">
+              <input id="pe-meds" className={INPUT} maxLength={120} placeholder={t("pets.medsPh")} value={f.meds} onChange={(e) => set("meds", e.target.value)} />
+              <input aria-label={t("pets.medsTime")} type="time" className={INPUT} value={f.medsTime} onChange={(e) => set("medsTime", e.target.value)} />
+            </div>
             <label className={LABEL} htmlFor="pe-vet">{t("pets.vet")}</label>
             <input id="pe-vet" className={INPUT} maxLength={80} value={f.vet} onChange={(e) => set("vet", e.target.value)} />
           </>
