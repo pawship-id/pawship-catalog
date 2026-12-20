@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import ProductCard from "@/components/product-card";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useT } from "@/context/LanguageContext";
-import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { visibleProducts } from "@/lib/helpers/product-filter";
 import { cldUrl } from "@/lib/helpers/storefront";
 import { REVIEWS } from "@/lib/data/reviews";
 import type { HomeData, ShelfTile } from "@/lib/data/storefront";
@@ -75,10 +75,10 @@ export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?
  * a grid of 4 products (5 on desktop). Cards pop in one by one (UI-013).
  */
 export function FreshPicks({ picks, total, title }: { picks: HomeData["picks"]; total: number; title?: string }) {
-  const { userCountry } = useCurrency();
+  const { userCountry, currency } = useCurrency();
   const t = useT();
   const available = picks
-    .map((p) => ({ ...p, products: filterProductsByCountry(p.products, userCountry) }))
+    .map((p) => ({ ...p, products: visibleProducts(p.products, userCountry, currency) }))
     .filter((p) => p.products.length > 0);
   const [active, setActive] = useState(available[0]?.key);
   const [frame, setFrame] = useState(0);

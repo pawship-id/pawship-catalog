@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { TCurrency } from "@/lib/types/product";
@@ -60,13 +60,18 @@ export const CurrencyProvider: React.FC<{ initialRegion: Region; children: React
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Review BO 19 Des (P1-3): the cookie used to be written inside the state
+  // updater, which React runs on the next render, i.e. after the caller's
+  // router.refresh(). The server then rendered the old market ("Prices in S$")
+  // until a manual reload. Write it synchronously, then update state.
+  const regionRef = useRef(region);
+  regionRef.current = region;
   const setRegion = useCallback(
     (r: Pick<Region, "market" | "currency">) => {
-      setRegionState((prev) => {
-        const next: Region = { ...prev, market: r.market, currency: r.currency, source: "m" };
-        writeCookie(next);
-        return next;
-      });
+      const next: Region = { ...regionRef.current, market: r.market, currency: r.currency, source: "m" };
+      writeCookie(next);
+      regionRef.current = next;
+      setRegionState(next);
     },
     [],
   );

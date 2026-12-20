@@ -90,7 +90,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   const [error, setError] = useState<string>("");
   const { data: session, status } = useSession();
 
-  const { currency, format } = useCurrency();
+  const { currency, format, market, userCountry } = useCurrency();
   const t = useT();
 
   const countries = [
@@ -772,6 +772,17 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     }));
   }, [currency]);
 
+  // Review BO 19 Des (P1-5): pre-fill the country from the visitor's location
+  // (Indonesia market → Indonesia) instead of "Select your country". Only when
+  // still empty, so a saved address or the shopper's own pick always wins.
+  const locationCountry = market === "ID" ? "Indonesia" : countries.find((c) => c.code === userCountry)?.country || "";
+  useEffect(() => {
+    if (!locationCountry) return;
+    setFormData((prev) =>
+      prev.shippingAddress.country ? prev : { ...prev, shippingAddress: { ...prev.shippingAddress, country: locationCountry } },
+    );
+  }, [locationCountry, formData.shippingAddress.country]);
+
   // Fetch user profile to populate shipping address
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -788,7 +799,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                 fullName: data.name || "",
                 email: data.email || "",
                 phone: data.phone || "",
-                country: data.address?.country || "",
+                country: data.address?.country || prev.shippingAddress.country || "",
                 city: data.address?.city || "",
                 district: data.address?.district || "",
                 zipCode: data.address?.zipCode || "",
@@ -1725,6 +1736,14 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           : "Complete Address to Continue"
                         : "Confirm Order via Whatsapp"}
                   </button>
+                  {status === "unauthenticated" && (
+                    <Link
+                      href={`/login?callbackUrl=${isBuyNow ? "/buy-now" : "/cart"}`}
+                      className="block text-center text-[12.5px] font-extrabold text-coral-dark"
+                    >
+                      {t("cart.earnPoints")}
+                    </Link>
+                  )}
                   {isAddressValid() && moqWarnings.length === 0 && (
                     <small>
                       <span className="text-red-500">* note:</span> you will be
@@ -1785,7 +1804,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
         </p>
         <div className="grid gap-1 pb-2 text-center text-xs text-ink-3">
           <span>{t("cart.guest")}</span>
-          <b className="text-[12.5px] text-coral-dark">{t("cart.loginTrack")}</b>
+          <b className="text-[12.5px] text-coral-dark">{t("cart.earnPoints")}</b>
           <span>{t("gate.foot")}</span>
         </div>
       </BottomSheet>

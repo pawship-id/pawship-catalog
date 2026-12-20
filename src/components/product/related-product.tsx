@@ -6,7 +6,7 @@ import { ProductData } from "@/lib/types/product";
 import { getAll } from "@/lib/apiService";
 import { hasTag } from "@/lib/helpers/product";
 import { useCurrency } from "@/context/CurrencyContext";
-import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { visibleProducts } from "@/lib/helpers/product-filter";
 import { shelfForCategory, shelfHref } from "@/lib/etalase";
 
 /**
@@ -15,14 +15,14 @@ import { shelfForCategory, shelfHref } from "@/lib/etalase";
  */
 export default function RelatedProduct({ selectedProduct }: { selectedProduct: ProductData }) {
   const [products, setProducts] = useState<ProductData[] | null>(null);
-  const { userCountry } = useCurrency();
+  const { userCountry, currency } = useCurrency();
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         const response = await getAll<ProductData>("/api/public/products");
-        const data = filterProductsByCountry(response.data || [], userCountry).filter((p) => p._id !== selectedProduct._id);
+        const data = visibleProducts(response.data || [], userCountry, currency).filter((p) => p._id !== selectedProduct._id);
         const same = data.filter((p) => p.categoryId === selectedProduct.categoryId);
         const best = data.filter((p) => p.categoryId !== selectedProduct.categoryId && hasTag(p.tags, "best sellers").isFound);
         const rest = data.filter((p) => !same.includes(p) && !best.includes(p));
@@ -34,7 +34,7 @@ export default function RelatedProduct({ selectedProduct }: { selectedProduct: P
     return () => {
       alive = false;
     };
-  }, [selectedProduct._id, selectedProduct.categoryId, userCountry]);
+  }, [selectedProduct._id, selectedProduct.categoryId, userCountry, currency]);
 
   if (products && products.length === 0) return null;
 

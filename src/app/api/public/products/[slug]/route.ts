@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import User from "@/lib/models/User";
+import { normalizeVariantAttrs } from "@/lib/helpers/product";
 
 interface Context {
   params: Promise<{ slug: string }>;
@@ -108,6 +109,8 @@ export async function GET(req: NextRequest, { params }: Context) {
           return variant;
         }
       );
+      // variants saved without attrs ("XS", "Boy-XS"): read them from the name
+      productData.productVariantsData = normalizeVariantAttrs(productData.productVariantsData);
     }
 
     return NextResponse.json(

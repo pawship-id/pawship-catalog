@@ -72,7 +72,8 @@ function RegionPill({ onClick, className }: { onClick: () => void; className?: s
     >
       <span className="inline-flex h-[34px] items-center gap-1 whitespace-nowrap rounded-full border border-line bg-white px-2.5 text-xs font-extrabold text-ink">
         {market === "ID" ? "📍" : "🌏"}
-        <span className="hidden md:inline">{market === "ID" ? "ID ·" : ""}</span>
+        {/* review BO P2: "📍 ID · Rp" on phones too, as in the design */}
+        {market === "ID" && <span>ID ·</span>}
         {CURRENCY_LABEL[currency]}
       </span>
     </button>

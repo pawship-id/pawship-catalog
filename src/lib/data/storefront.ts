@@ -15,7 +15,7 @@ import {
   TYPE_SHELVES,
   normaliseName,
 } from "@/lib/etalase";
-import { isNewArrival } from "@/lib/helpers/product";
+import { isNewArrival, withVariantAttrs } from "@/lib/helpers/product";
 
 /**
  * Server-side storefront data (UI-003). Home and shelf pages render their
@@ -35,13 +35,14 @@ const loadAllProducts = async (): Promise<ProductData[]> => {
   const products = await Product.find()
     .select("-productDescription -sizeProduct -marketingLinks -variantTypes")
     .populate([
-      { path: "productVariantsData", select: "_id productId attrs price stock image position" },
+      { path: "productVariantsData", select: "_id productId name attrs price stock image position" },
       { path: "tags", select: "_id tagName" },
       { path: "categoryDetail", select: "_id name slug" },
     ])
     .sort({ createdAt: -1 })
     .lean();
-  return serialise(products) as ProductData[];
+  // variants saved without attrs ("XS", "Boy-XS"): read them from the name (size filter, size chips)
+  return (serialise(products) as ProductData[]).map(withVariantAttrs);
 };
 
 const loadBackInStockIds = async (): Promise<string[]> => {

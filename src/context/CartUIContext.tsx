@@ -4,6 +4,8 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useState 
 import Link from "next/link";
 import Image from "next/image";
 import { Check } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { useT } from "@/context/LanguageContext";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { readLines } from "@/lib/helpers/cart-storage";
 import { cldUrl } from "@/lib/helpers/storefront";
@@ -84,6 +86,8 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState<AddedItem | null>(null);
+  const { status } = useSession();
+  const t = useT();
 
   const refresh = useCallback(() => setCount(readLines("cart").length), []);
 
@@ -150,7 +154,15 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
                 Checkout
               </Link>
             </div>
-            <p className="mt-2.5 text-center text-xs text-ink-3">No account needed · pay or confirm on WhatsApp</p>
+            {/* design `pd` cart sheet: guests see the login nudge under Checkout (review BO P1-5) */}
+            <div className="mt-2.5 grid gap-0.5 text-center text-xs text-ink-3">
+              <span>{t("cart.guest")}</span>
+              {status === "unauthenticated" && (
+                <Link href="/login?callbackUrl=/cart" onClick={() => setOpen(false)} className="text-[12.5px] font-extrabold text-coral-dark">
+                  {t("cart.earnPoints")}
+                </Link>
+              )}
+            </div>
           </>
         }
       >

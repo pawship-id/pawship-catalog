@@ -7,7 +7,7 @@ import { ArrowUpDown, Check, SlidersHorizontal } from "lucide-react";
 import ProductCard, { SkeletonCard } from "@/components/product-card";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
-import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { visibleProducts } from "@/lib/helpers/product-filter";
 import { enrichProduct } from "@/lib/helpers/product";
 import { ProductData } from "@/lib/types/product";
 import { TYPE_SHELVES, normaliseName, shelfHref, sortSizes } from "@/lib/etalase";
@@ -77,7 +77,7 @@ export default function CatalogView({
   // ---- data -------------------------------------------------------------
   const base = useMemo(
     () =>
-      filterProductsByCountry(products, userCountry).map((p) => ({
+      visibleProducts(products, userCountry, currency).map((p) => ({
         product: p,
         ...enrichProduct(p, currency),
       })),
