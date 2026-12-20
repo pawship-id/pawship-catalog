@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import PetAvatar from "@/components/pets/pet-avatar";
+import AddToHome from "@/components/home/add-to-home";
 import { getMyPets } from "@/lib/data/pets";
 import { getLang, getT } from "@/lib/i18n/server";
 import { ageText, daysToBirthday, daysUntil, type PetView } from "@/lib/pets";
@@ -22,6 +23,9 @@ export default async function PawrentHome({ userId, name }: { userId: string; na
   return (
     <section className={`${WRAP} mt-2`}>
       <h1 className="font-display text-[28px] font-extrabold tracking-[-.02em] text-ink lg:text-[34px]">{t("home.hi", { name: first || "pawrent" })}</h1>
+
+      {/* setup: Add to home screen (reminders come later, they need push) */}
+      <AddToHome />
 
       {/* my pets row */}
       <div className="-mx-1.5 mt-1.5 flex gap-3 overflow-x-auto px-1.5 pb-1 pt-1.5 [scrollbar-width:none]">
