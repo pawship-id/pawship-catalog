@@ -1,0 +1,50 @@
+import { NextRequest } from "next/server";
+import { Types } from "mongoose";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import dbConnect from "@/lib/mongodb";
+import Pet from "@/lib/models/Pet";
+import HotelRequest from "@/lib/models/HotelRequest";
+import { json, randomDigits, rateLimit } from "@/lib/auth-otp";
+import { carePlanFor, nightsBetween } from "@/lib/hotel";
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * POST { petIds, checkIn: "YYYY-MM-DD", checkOut, notes } → a hotel request
+ * (status "requested"). The care plan is taken from the pets' profiles on the
+ * server, so it is what the owner saved, not what the form sent.
+ */
+export async function POST(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return json({ success: false, code: "unauthorized" }, 401);
+  const body = await req.json().catch(() => ({}));
+  const ids: string[] = Array.isArray(body.petIds) ? body.petIds.filter((x: unknown) => typeof x === "string" && Types.ObjectId.isValid(x)) : [];
+  const { checkIn, checkOut } = body;
+  if (!ids.length) return json({ success: false, code: "pick_pet" }, 400);
+  if (typeof checkIn !== "string" || typeof checkOut !== "string" || !DAY.test(checkIn) || !DAY.test(checkOut)) {
+    return json({ success: false, code: "bad_dates" }, 400);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const nights = nightsBetween(checkIn, checkOut);
+  if (checkIn < today || nights < 1 || nights > 60) return json({ success: false, code: "bad_dates" }, 400);
+
+  await dbConnect();
+  if (!(await rateLimit(`hotel:${session.user.id}`, 10, 86400))) return json({ success: false, code: "rate_limited" }, 429);
+  const pets = await Pet.find({ _id: { $in: ids }, ownerId: session.user.id }).lean();
+  if (!pets.length) return json({ success: false, code: "pick_pet" }, 400);
+
+  const ref = `H${randomDigits(6)}`;
+  const doc = await HotelRequest.create({
+    ref,
+    ownerId: session.user.id,
+    petIds: pets.map((p) => p._id),
+    petNames: pets.map((p) => p.name),
+    checkIn: new Date(`${checkIn}T00:00:00Z`),
+    checkOut: new Date(`${checkOut}T00:00:00Z`),
+    nights,
+    carePlan: carePlanFor(pets as any).map((l) => `${l.icon} ${l.text}`),
+    notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 500) : undefined,
+  });
+  return json({ success: true, data: { ref: doc.ref, nights, petNames: doc.petNames } }, 201);
+}

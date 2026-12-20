@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import BottomNav from "@/components/site/bottom-nav";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "../globals.css";
 import NavigationHeader from "@/components/navigation-header";
@@ -71,7 +72,13 @@ export const metadata: Metadata = {
     images: ["https://pawship.id/images/transparent-logo.png"],
   },
   metadataBase: new URL("https://pawship.id"),
+  // Add to home screen (design `a2hs`): manifest for Android/Chrome, apple-* tags for iPhone
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Pawship", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
+
+export const viewport: Viewport = { themeColor: "#FFF8F4" };
 
 export default async function RootLayout({
   children,
@@ -92,6 +99,7 @@ export default async function RootLayout({
           <main className="flex-grow">{children}</main>
           <FloatingButtonWA />
           <Footer />
+          <BottomNav />
         </Providers>
       </body>
     </html>

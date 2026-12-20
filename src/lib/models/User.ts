@@ -55,6 +55,8 @@ export interface IUser extends Document {
   phoneVerifiedAt?: Date;
   /** LL-046: Buloo customer this account is linked to (after WhatsApp verification) */
   bulooCustomerId?: string;
+  /** signed up through a shared pet link (pawship.id/<pet>): who gets the referral credit */
+  referredBy?: { petId: Types.ObjectId; userId: Types.ObjectId; at: Date };
 }
 
 const UserSchema = new Schema<IUser>(
@@ -137,6 +139,11 @@ const UserSchema = new Schema<IUser>(
     emailVerifiedAt: { type: Date },
     phoneVerifiedAt: { type: Date },
     bulooCustomerId: { type: String },
+    referredBy: {
+      petId: { type: Schema.Types.ObjectId, ref: "Pet" },
+      userId: { type: Schema.Types.ObjectId, ref: "User" },
+      at: { type: Date },
+    },
   },
   {
     timestamps: true,

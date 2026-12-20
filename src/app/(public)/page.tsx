@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import Hero from "@/components/home/hero";
 import { FreshPicks, ReviewStrip, ShopByType } from "@/components/home/sections";
 import { HeroID, JoinCard, PromoBanner, ResellerBanner, ResellerProgramCard, Services } from "@/components/home/landing";
+import PawrentHome from "@/components/home/pawrent-home";
 import { getHomeData } from "@/lib/data/storefront";
 import { authOptions } from "@/lib/auth";
 import { getRegion, getT } from "@/lib/i18n/server";
@@ -21,7 +22,8 @@ export const dynamic = "force-dynamic";
  *   fresh picks → reviews → reseller program. No services (LL-013).
  */
 export default async function Home() {
-  const [data, region, t, session] = await Promise.all([getHomeData(), getRegion(), getT(), getServerSession(authOptions)]);
+  const region = await getRegion();
+  const [data, t, session] = await Promise.all([getHomeData(region), getT(), getServerSession(authOptions)]);
   const loggedIn = !!session?.user;
   const isReseller = session?.user?.role === "reseller";
   const resellerImage = data.picks.find((p) => p.products.length)?.products[2]?.productMedia?.find((m) => m.type === "image")?.imageUrl;
@@ -29,11 +31,22 @@ export default async function Home() {
   if (region.market === "ID") {
     return (
       <>
-        <HeroID image={data.heroImages[0]} />
+        {/* logged in: the pawrent dashboard replaces the landing hero (design `home`) */}
+        {session?.user?.id ? (
+          <PawrentHome userId={session.user.id} name={session.user.fullName || session.user.name} region={region} />
+        ) : (
+          <HeroID image={data.heroImages[0]} />
+        )}
         <PromoBanner loggedIn={loggedIn} />
-        <Services />
-        <ShopByType tiles={data.tiles} title={t("home.shop")} />
-        <FreshPicks picks={data.picks} total={data.total} title={`${t("home.newDrop")} ✨`} />
+        {/* the dashboard has its own booking, "Shop for <pet>" and "New drop · fits <pet>",
+            so the landing sections (services, shop by type, new drop) are for visitors only */}
+        {!session?.user?.id && (
+          <>
+            <Services />
+            <ShopByType tiles={data.tiles} title={t("home.shop")} />
+            <FreshPicks picks={data.picks} total={data.total} title={`${t("home.newDrop")} ✨`} />
+          </>
+        )}
         <JoinCard loggedIn={loggedIn} />
         <div className="pb-10 lg:pb-8" />
       </>

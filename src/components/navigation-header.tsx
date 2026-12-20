@@ -12,6 +12,7 @@ import {
   Home,
   LogOut,
   Menu,
+  PawPrint,
   ReceiptText,
   Search,
   ShoppingBag,
@@ -72,7 +73,8 @@ function RegionPill({ onClick, className }: { onClick: () => void; className?: s
     >
       <span className="inline-flex h-[34px] items-center gap-1 whitespace-nowrap rounded-full border border-line bg-white px-2.5 text-xs font-extrabold text-ink">
         {market === "ID" ? "📍" : "🌏"}
-        <span className="hidden md:inline">{market === "ID" ? "ID ·" : ""}</span>
+        {/* review BO P2: "📍 ID · Rp" on phones too, as in the design */}
+        {market === "ID" && <span>ID ·</span>}
         {CURRENCY_LABEL[currency]}
       </span>
     </button>
@@ -116,6 +118,7 @@ export default function NavigationHeader() {
   const [regionOpen, setRegionOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const { t, lang } = useLanguage();
+  const { market } = useCurrency();
   const [panel, setPanel] = useState<PanelKey>(null);
   const [pop, setPop] = useState(false);
   const navRef = useRef<HTMLElement>(null);
@@ -306,6 +309,11 @@ export default function NavigationHeader() {
                       <Link href="/dashboard"><Home className="size-4" /> CMS Admin</Link>
                     </DropdownMenuItem>
                   )}
+                  {market === "ID" && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/pets"><PawPrint className="size-4" /> {t("pets.title")}</Link>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem asChild>
                     <Link href="/my-orders"><ReceiptText className="size-4" /> My orders</Link>
                   </DropdownMenuItem>
@@ -373,6 +381,7 @@ export default function NavigationHeader() {
           {isAuthed ? (
             <>
               {session.user.role === "admin" && <MenuLink href="/dashboard">CMS Admin</MenuLink>}
+              {market === "ID" && <MenuLink href="/pets">{t("pets.title")}</MenuLink>}
               <MenuLink href="/my-orders">My orders</MenuLink>
               <MenuLink href="/profile">Profile</MenuLink>
               <button type="button" onClick={handleSignOut} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">

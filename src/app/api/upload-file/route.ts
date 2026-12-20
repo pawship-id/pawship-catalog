@@ -12,12 +12,18 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
 
     // extract data
-    const image = formData.get("image") as File | string;
-    const folder = formData.get("folder") as string;
+    const image = formData.get("image");
+    const folder = String(formData.get("folder") || "products").replace(/[^a-zA-Z0-9 _-]/g, "").slice(0, 40) || "products";
+
+    // Only real uploaded files: a string here was passed to Cloudinary as a
+    // path / URL, which could read files from the server (bug fix 20 Des 2026).
+    if (!(image instanceof File)) {
+      return NextResponse.json({ success: false, message: "Upload a file." }, { status: 400 });
+    }
 
     // Validate file size - should not exceed 1MB after compression
     const MAX_COMPRESSED_SIZE = 1 * 1024 * 1024; // 1MB
-    if (image instanceof File && image.size > MAX_COMPRESSED_SIZE) {
+    if (image.size > MAX_COMPRESSED_SIZE) {
       return NextResponse.json(
         {
           success: false,

@@ -3,6 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
 import { cldUrl, waLink, WA_RESELLER } from "@/lib/helpers/storefront";
 import { BOOKING_WA, FIRST_GROOM_PROMO, SERVICE_CITIES, shortIdr } from "@/lib/data/services";
+import type { MessageKey } from "@/lib/i18n/messages";
+import ServiceAction from "./service-action";
 
 const WRAP = "mx-auto max-w-[1200px] px-4 lg:px-8";
 const H2 = "font-display text-[22px] font-extrabold tracking-[-.01em] text-ink lg:text-[26px]";
@@ -21,14 +23,13 @@ export async function HeroID({ image }: { image?: string }) {
         <div className="absolute inset-x-4 bottom-4 z-[2] grid justify-items-start gap-2.5 text-white md:inset-x-8 md:bottom-8 lg:max-w-[560px]">
           <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-coral-dark">📍 {t("home.id.chip")}</span>
           <h1 className="font-display text-[27px] font-extrabold leading-[1.04] tracking-[-.02em] md:text-[40px] lg:text-[52px]">{t("home.id.title")}</h1>
-          <a
-            href={waLink(t("home.id.bookWa"), BOOKING_WA)}
-            target="_blank"
-            rel="noopener"
+          <ServiceAction
+            waHref={waLink(t("home.id.bookWa"), BOOKING_WA)}
+            gateTitle="svc.gate.groom.title"
             className="inline-flex h-11 items-center gap-1.5 rounded-full bg-coral px-5 text-sm font-extrabold text-white"
           >
             {t("home.id.book")} <ChevronRight className="size-4" strokeWidth={2.4} />
-          </a>
+          </ServiceAction>
         </div>
       </div>
     </section>
@@ -55,7 +56,15 @@ export async function PromoBanner({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
-/** LL-010 (3): services with "from" prices, per city; branches named. */
+/** WhatsApp message per service tile (until the in-app booking exists). */
+const SERVICE_WA: Record<string, MessageKey> = {
+  groom: "home.id.bookWa",
+  member: "svc.wa.member",
+  hotel: "svc.wa.hotel",
+  pickup: "svc.wa.pickup",
+};
+
+/** LL-010 (3): services with "from" prices, per city; branches named. Tiles open booking / log-in (review BO P1-1). */
 export async function Services() {
   const t = await getT();
   return (
@@ -70,18 +79,25 @@ export async function Services() {
           </div>
           <div className="grid gap-2.5 md:grid-cols-2">
             {c.services.map((s) => (
-              <div key={s.key} className="flex items-center gap-3 rounded-[20px] border border-line bg-white p-3.5">
+              <ServiceAction
+                key={s.key}
+                waHref={waLink(t(SERVICE_WA[s.key]), BOOKING_WA)}
+                appHref={s.key === "hotel" ? "/hotel" : undefined}
+                gateTitle={`svc.gate.${s.key}.title` as MessageKey}
+                className="flex w-full items-center gap-3 rounded-[20px] border border-line bg-white p-3.5 text-left transition-shadow hover:shadow-[0_6px_18px_rgba(60,30,25,.08)]"
+              >
                 <span className={`grid size-11 shrink-0 place-items-center rounded-[14px] text-2xl ${s.iconBg}`}>{s.icon}</span>
-                <div className="min-w-0 flex-1">
+                <span className="block min-w-0 flex-1">
                   <b className="block text-sm text-ink">{s.name || (s.nameKey ? t(s.nameKey) : "")}</b>
                   <span className="block text-xs text-ink-3">{t(s.subKey)}</span>
-                </div>
+                </span>
                 {(s.fromIdr || s.priceLabel) && (
                   <b className="shrink-0 text-right text-[13px] text-ink">
                     {s.fromIdr ? `${t("common.from")} ${shortIdr(s.fromIdr)}` : s.priceLabel}
                   </b>
                 )}
-              </div>
+                <ChevronRight className="size-4 shrink-0 text-ink-3" strokeWidth={2.4} aria-hidden />
+              </ServiceAction>
             ))}
           </div>
         </section>

@@ -4,9 +4,8 @@ import ProductCard, { SkeletonCard } from "../product-card";
 import { SectionHeader } from "../home/sections";
 import { ProductData } from "@/lib/types/product";
 import { getAll } from "@/lib/apiService";
-import { hasTag } from "@/lib/helpers/product";
 import { useCurrency } from "@/context/CurrencyContext";
-import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { visibleProducts } from "@/lib/helpers/product-filter";
 import { shelfForCategory, shelfHref } from "@/lib/etalase";
 
 /**
@@ -15,18 +14,17 @@ import { shelfForCategory, shelfHref } from "@/lib/etalase";
  */
 export default function RelatedProduct({ selectedProduct }: { selectedProduct: ProductData }) {
   const [products, setProducts] = useState<ProductData[] | null>(null);
-  const { userCountry } = useCurrency();
+  const { userCountry, currency } = useCurrency();
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const response = await getAll<ProductData>("/api/public/products");
-        const data = filterProductsByCountry(response.data || [], userCountry).filter((p) => p._id !== selectedProduct._id);
-        const same = data.filter((p) => p.categoryId === selectedProduct.categoryId);
-        const best = data.filter((p) => p.categoryId !== selectedProduct.categoryId && hasTag(p.tags, "best sellers").isFound);
-        const rest = data.filter((p) => !same.includes(p) && !best.includes(p));
-        if (alive) setProducts([...same, ...best, ...rest].slice(0, 10));
+        // P1-6: ~24 light candidates instead of the whole catalog (already ordered:
+        // same category → best sellers → rest)
+        const response = await getAll<ProductData>(`/api/public/products/related?id=${selectedProduct._id}&limit=24`);
+        const data = visibleProducts(response.data || [], userCountry, currency);
+        if (alive) setProducts(data.slice(0, 10));
       } catch {
         if (alive) setProducts([]);
       }
@@ -34,7 +32,7 @@ export default function RelatedProduct({ selectedProduct }: { selectedProduct: P
     return () => {
       alive = false;
     };
-  }, [selectedProduct._id, selectedProduct.categoryId, userCountry]);
+  }, [selectedProduct._id, selectedProduct.categoryId, userCountry, currency]);
 
   if (products && products.length === 0) return null;
 
