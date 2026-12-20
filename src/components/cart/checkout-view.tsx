@@ -665,13 +665,21 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     try {
       const cartItem = readLines(source);
 
-      // First pass: fetch all product data without calculating discounts
+      // First pass: fetch all product data without calculating discounts.
+      // P1-6: one request for every line (was one request per line).
+      const res = cartItem.length
+        ? await fetch("/api/public/cart-items", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: cartItem.map((el) => el.productId) }),
+          })
+        : null;
+      const products: ProductData[] = res?.ok ? (await res.json()).data || [] : [];
+      if (res && !res.ok) throw new Error("Failed to load your cart. Please try again.");
+      const byId = new Map(products.map((p) => [p._id, p]));
       const cartItemsWithoutDiscount = await Promise.all(
         cartItem.map(async (el) => {
-          const { data } = await getById<ProductData>(
-            "/api/public/products",
-            el.productId,
-          );
+          const data = byId.get(el.productId);
 
           const variant = data?.productVariantsData?.find(
             (v) => v._id === el.variantId,
@@ -754,15 +762,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     }
   };
 
+  // P1-6: start straight away. The server reads the session cookie itself, so
+  // there is no need to wait for the browser's session check first. Refetch
+  // when the login state settles, for reseller prices.
   useEffect(() => {
-    // Only fetch cart items when the session is loaded
-    if (status !== "loading") {
-      fetchCartItem();
-    } else {
-      // Keep loading state true while waiting for the session
-      setIsLoading(true);
-    }
-  }, [currency, status]);
+    fetchCartItem();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currency, status === "authenticated"]);
 
   // Sync currency with formData when currency changes
   useEffect(() => {

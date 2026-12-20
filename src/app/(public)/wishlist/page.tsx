@@ -5,7 +5,6 @@ import { useSession } from "next-auth/react";
 import { useFavorites } from "@/context/FavoritesContext";
 import ProductCard, { SkeletonCard } from "@/components/product-card";
 import { ProductData } from "@/lib/types/product";
-import { getById } from "@/lib/apiService";
 
 /**
  * Wishlist (UI-001): open for guests (saved in the browser) and for
@@ -28,14 +27,12 @@ export default function WishlistPage() {
           if (alive) setProducts(data.success ? data.data.map((f: any) => f.productId).filter(Boolean) : []);
         } else {
           const ids = idsKey ? idsKey.split(",") : [];
-          const list = await Promise.all(
-            ids.map((id) =>
-              getById<ProductData>("/api/public/products", id)
-                .then((r) => r.data)
-                .catch(() => null),
-            ),
-          );
-          if (alive) setProducts(list.filter(Boolean) as ProductData[]);
+          // one request for all saved items (was one per item)
+          const res = ids.length
+            ? await fetch("/api/public/cart-items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) })
+            : null;
+          const list: ProductData[] = res?.ok ? (await res.json()).data || [] : [];
+          if (alive) setProducts(list);
         }
       } catch {
         if (alive) setProducts([]);

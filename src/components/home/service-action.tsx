@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import LoginGate from "@/components/site/login-gate";
 import { useT } from "@/context/LanguageContext";
@@ -14,11 +15,14 @@ import type { MessageKey } from "@/lib/i18n/messages";
  */
 export default function ServiceAction({
   waHref,
+  appHref,
   gateTitle,
   className,
   children,
 }: {
   waHref: string;
+  /** in-app page for logged-in pawrents (e.g. /hotel); WhatsApp otherwise */
+  appHref?: string;
   gateTitle: MessageKey;
   className?: string;
   children: React.ReactNode;
@@ -27,6 +31,13 @@ export default function ServiceAction({
   const t = useT();
   const [open, setOpen] = useState(false);
 
+  if (status === "authenticated" && appHref) {
+    return (
+      <Link href={appHref} className={className}>
+        {children}
+      </Link>
+    );
+  }
   if (status === "authenticated") {
     return (
       <a href={waHref} target="_blank" rel="noopener" className={className}>

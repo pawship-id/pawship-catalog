@@ -4,7 +4,6 @@ import ProductCard, { SkeletonCard } from "../product-card";
 import { SectionHeader } from "../home/sections";
 import { ProductData } from "@/lib/types/product";
 import { getAll } from "@/lib/apiService";
-import { hasTag } from "@/lib/helpers/product";
 import { useCurrency } from "@/context/CurrencyContext";
 import { visibleProducts } from "@/lib/helpers/product-filter";
 import { shelfForCategory, shelfHref } from "@/lib/etalase";
@@ -21,12 +20,11 @@ export default function RelatedProduct({ selectedProduct }: { selectedProduct: P
     let alive = true;
     (async () => {
       try {
-        const response = await getAll<ProductData>("/api/public/products");
-        const data = visibleProducts(response.data || [], userCountry, currency).filter((p) => p._id !== selectedProduct._id);
-        const same = data.filter((p) => p.categoryId === selectedProduct.categoryId);
-        const best = data.filter((p) => p.categoryId !== selectedProduct.categoryId && hasTag(p.tags, "best sellers").isFound);
-        const rest = data.filter((p) => !same.includes(p) && !best.includes(p));
-        if (alive) setProducts([...same, ...best, ...rest].slice(0, 10));
+        // P1-6: ~24 light candidates instead of the whole catalog (already ordered:
+        // same category → best sellers → rest)
+        const response = await getAll<ProductData>(`/api/public/products/related?id=${selectedProduct._id}&limit=24`);
+        const data = visibleProducts(response.data || [], userCountry, currency);
+        if (alive) setProducts(data.slice(0, 10));
       } catch {
         if (alive) setProducts([]);
       }

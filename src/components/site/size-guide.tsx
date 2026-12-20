@@ -24,38 +24,33 @@ export default function SizeGuide({
 
   return (
     <div>
-      <table className="w-full border-separate border-spacing-y-1.5 text-sm">
-        <thead>
-          <tr>
-            <th scope="col" className="px-3 text-left text-xs font-semibold text-ink-3">Size</th>
-            <th scope="col" className="px-3 text-right text-xs font-semibold text-ink-3">Neck (cm)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((r) => {
-            const on = selected?.toUpperCase() === r.size;
-            return (
-              <tr
-                key={r.size}
-                aria-current={on || undefined}
-                onClick={onPick ? () => onPick(r.size) : undefined}
-                className={onPick ? "cursor-pointer" : undefined}
-              >
-                <td className={cn("rounded-l-[10px] px-3 py-2.5 font-semibold", on ? "bg-coral text-white" : "bg-[#FBF5F2] text-ink")}>{r.size}</td>
-                <td className={cn("rounded-r-[10px] px-3 py-2.5 text-right font-semibold", on ? "bg-coral text-white" : "bg-[#FBF5F2] text-ink")}>{r.neck}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <div className="mt-2.5 flex items-center gap-3 rounded-[14px] bg-blush p-3 text-[13px] leading-[1.4] text-ink-2">
-        <svg viewBox="0 0 40 40" className="size-10 shrink-0" aria-hidden>
-          <circle cx="20" cy="20" r="19" fill="#fff" />
-          <path d="M10 22c3-6 17-6 20 0" stroke="#D9655F" strokeWidth="2.2" fill="none" strokeDasharray="3 3" className="pw-boil" />
-          <circle cx="20" cy="15" r="5" fill="#E9C9B8" />
-        </svg>
-        {SIZE_HOW_TO}
+      <div className="overflow-hidden rounded-[14px] border border-[#EADFDC] bg-white">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#F5ECEA]">
+              <th scope="col" className="px-4 py-2 text-left text-xs font-semibold text-ink-3">Size</th>
+              <th scope="col" className="px-4 py-2 text-right text-xs font-semibold text-ink-3">Neck (cm)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r) => {
+              const on = selected?.toUpperCase() === r.size;
+              return (
+                <tr
+                  key={r.size}
+                  aria-current={on || undefined}
+                  onClick={onPick ? () => onPick(r.size) : undefined}
+                  className={cn("border-t border-[#EADFDC]", on && "bg-[#FCE9E4]", onPick && "cursor-pointer hover:bg-[#FBF5F2]")}
+                >
+                  <td className={cn("px-4 py-2 text-ink", on && "font-bold text-coral-dark")}>{r.size}</td>
+                  <td className={cn("px-4 py-2 text-right font-bold text-ink", on && "text-coral-dark")}>{r.neck}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+      <p className="mt-3 px-1 text-[13px] font-medium leading-[1.45] text-ink">📏 {SIZE_HOW_TO}</p>
     </div>
   );
 }

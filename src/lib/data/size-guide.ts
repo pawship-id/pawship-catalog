@@ -19,4 +19,4 @@ export const SIZE_GUIDE_NECK_CM: { size: string; neck: number }[] = [
 ];
 
 export const SIZE_HOW_TO =
-  "Measure around the neck with a soft ribbon. Add 2 cm. Between sizes? Take the bigger one.";
+  "Measure around the neck, add 2 cm. Between sizes? Take the bigger one.";

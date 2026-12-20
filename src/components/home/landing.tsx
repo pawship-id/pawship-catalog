@@ -82,6 +82,7 @@ export async function Services() {
               <ServiceAction
                 key={s.key}
                 waHref={waLink(t(SERVICE_WA[s.key]), BOOKING_WA)}
+                appHref={s.key === "hotel" ? "/hotel" : undefined}
                 gateTitle={`svc.gate.${s.key}.title` as MessageKey}
                 className="flex w-full items-center gap-3 rounded-[20px] border border-line bg-white p-3.5 text-left transition-shadow hover:shadow-[0_6px_18px_rgba(60,30,25,.08)]"
               >

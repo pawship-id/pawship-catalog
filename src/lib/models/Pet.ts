@@ -1,14 +1,52 @@
 import mongoose, { Schema, Document, Types } from "mongoose";
+import { PET_SIZES } from "@/lib/pets";
 
 /**
- * LL-052: first pet from sign-up ("Meet your pet").
- * O-12 (open): pets may move to Buloo later; `bulooPetId` links them then.
+ * A pawrent's pet (LL-052 "Meet your pet", review BO 19 Des P0-1 pet page).
+ * Profile data lives here, in Pawship, until Buloo is linked (O-12):
+ * `bulooPetId` connects the two later. Grooms, stamps, membership and points
+ * come from Buloo and are NOT stored here.
+ *
+ * Privacy (03-p1-pawrent-experience): health, food and address are private.
+ * Only `name`, `photo`, `breed`, `species`, `sex`, `size`, `personality`,
+ * `loves` and the year of birth may appear on the public share card / page.
  */
+
+export interface IPetVaccine {
+  name: string;
+  /** next due date */
+  due?: Date;
+}
+
 export interface IPet extends Document {
   ownerId: Types.ObjectId;
   name: string;
   species: "dog" | "cat";
   bulooPetId?: string;
+
+  /** public link pawship.id/<slug>, made on first share */
+  slug?: string;
+  photo?: { url: string; publicId: string };
+  breed?: string;
+  sex?: "girl" | "boy";
+  birthDate?: Date;
+  weightKg?: number;
+  size?: (typeof PET_SIZES)[number];
+  personality: string[];
+  loves: string[];
+  careful: string[];
+  note?: string;
+
+  food: { main?: string; portion?: string; times: string[]; treats?: string };
+  allergies: string[];
+  vaccines: IPetVaccine[];
+  meds?: string;
+  vet?: string;
+
+  measurements: { neckCm?: number; chestCm?: number; backCm?: number };
+
+  /** referral link stats (lead report) */
+  share: { views: number; signups: number };
 }
 
 const PetSchema = new Schema<IPet>(
@@ -17,9 +55,45 @@ const PetSchema = new Schema<IPet>(
     name: { type: String, required: true, trim: true, maxlength: 40 },
     species: { type: String, enum: ["dog", "cat"], required: true },
     bulooPetId: { type: String },
+
+    slug: { type: String, trim: true, lowercase: true },
+    photo: { url: String, publicId: String },
+    breed: { type: String, trim: true, maxlength: 60 },
+    sex: { type: String, enum: ["girl", "boy"] },
+    birthDate: { type: Date },
+    weightKg: { type: Number, min: 0, max: 150 },
+    size: { type: String, enum: PET_SIZES },
+    personality: { type: [String], default: [] },
+    loves: { type: [String], default: [] },
+    careful: { type: [String], default: [] },
+    note: { type: String, trim: true, maxlength: 300 },
+
+    food: {
+      main: { type: String, trim: true, maxlength: 80 },
+      portion: { type: String, trim: true, maxlength: 40 },
+      times: { type: [String], default: [] },
+      treats: { type: String, trim: true, maxlength: 80 },
+    },
+    allergies: { type: [String], default: [] },
+    vaccines: { type: [{ name: { type: String, trim: true, maxlength: 40 }, due: Date }], default: [] },
+    meds: { type: String, trim: true, maxlength: 120 },
+    vet: { type: String, trim: true, maxlength: 80 },
+
+    measurements: {
+      neckCm: { type: Number, min: 0, max: 200 },
+      chestCm: { type: Number, min: 0, max: 300 },
+      backCm: { type: Number, min: 0, max: 300 },
+    },
+
+    share: {
+      views: { type: Number, default: 0 },
+      signups: { type: Number, default: 0 },
+    },
   },
   { timestamps: true },
 );
+
+PetSchema.index({ slug: 1 }, { unique: true, partialFilterExpression: { slug: { $type: "string" } } });
 
 const Pet = (mongoose.models.Pet as mongoose.Model<IPet>) || mongoose.model<IPet>("Pet", PetSchema, "pets");
 export default Pet;

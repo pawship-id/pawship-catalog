@@ -37,8 +37,23 @@ function withRegion(req: NextRequest, res: NextResponse) {
   return res;
 }
 
+/**
+ * Admin-only API routes. Bug fix 20 Des 2026: 20 of the 34 /api/admin routes
+ * (incl. users/[id]/change-password) and the Cloudinary upload/delete routes
+ * had no session check, so anyone with the URL could call them. All callers
+ * are dashboard pages, so they are guarded here in one place.
+ */
+const ADMIN_API = [/^\/api\/admin(\/|$)/, /^\/api\/upload-file(\/|$)/, /^\/api\/delete-file(\/|$)/, /^\/api\/cloudinary-images(\/|$)/];
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (ADMIN_API.some((r) => r.test(pathname))) {
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+    if (!token) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    if (!isAdmin(token.role as string)) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    return NextResponse.next();
+  }
   const needsAuthCheck = AUTH_PAGES.some((p) => pathname.startsWith(p)) || pathname.startsWith("/dashboard");
 
   // Guests may browse, keep a cart and a wishlist (UI-001). Sign-in is only
@@ -62,5 +77,11 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   // every page, but not API routes, Next internals or files with an extension
-  matcher: ["/((?!api|_next/static|_next/image|.*\\..*).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|.*\\..*).*)",
+    "/api/admin/:path*",
+    "/api/upload-file/:path*",
+    "/api/delete-file/:path*",
+    "/api/cloudinary-images/:path*",
+  ],
 };

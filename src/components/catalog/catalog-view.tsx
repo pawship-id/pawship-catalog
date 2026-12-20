@@ -7,6 +7,8 @@ import { ArrowUpDown, Check, SlidersHorizontal } from "lucide-react";
 import ProductCard, { SkeletonCard } from "@/components/product-card";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
+import { useSession } from "next-auth/react";
+import { useT } from "@/context/LanguageContext";
 import { visibleProducts } from "@/lib/helpers/product-filter";
 import { enrichProduct } from "@/lib/helpers/product";
 import { ProductData } from "@/lib/types/product";
@@ -55,6 +57,17 @@ export default function CatalogView({
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  const t = useT();
+  const { data: session } = useSession();
+  // "Fits Mochi" chips (03-p1 §7): one per pet with a usual size
+  const [petSizes, setPetSizes] = useState<{ name: string; size: string }[]>([]);
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    fetch("/api/public/pets")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => b?.success && setPetSizes(b.data.filter((p: any) => p.size).map((p: any) => ({ name: p.name, size: String(p.size).toUpperCase() }))))
+      .catch(() => {});
+  }, [session?.user?.id]);
 
   // ---- URL state -------------------------------------------------------
   const sort = (params.get("sort") || "newest") as (typeof SORTS)[number]["value"];
@@ -137,6 +150,26 @@ export default function CatalogView({
           <ArrowUpDown className="size-[18px]" strokeWidth={1.8} /> Sort: {sortLabel}
         </button>
       </div>
+
+      {petSizes.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-4 pb-2.5 lg:px-8">
+          {petSizes.map((p) => {
+            const on = sizes.length === 1 && sizes[0] === p.size;
+            return (
+              <button
+                key={`${p.name}-${p.size}`}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setParams({ size: on ? null : p.size })}
+                className={cn(chipCls(on), !on && "shadow-[inset_0_0_0_1px_var(--color-coral)] text-coral-dark")}
+              >
+                {on && <Check className="mr-1 size-3.5" strokeWidth={3} />}
+                {t("catalog.fits", { name: p.name })} · {p.size}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* shelf chips — same names as home and menus */}
       <nav aria-label="Shop by type" className="flex flex-wrap gap-2 px-4 pb-3.5 lg:px-8">

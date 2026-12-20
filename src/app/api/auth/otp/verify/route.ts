@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import User from "@/lib/models/User";
 import { OtpCode } from "@/lib/models/AuthCode";
+import Pet from "@/lib/models/Pet";
+import { REF_COOKIE } from "@/lib/referral";
 import {
   LOGIN_TOKEN_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -64,6 +66,15 @@ export async function POST(req: NextRequest) {
         emailVerifiedAt: new Date(),
       });
       isNew = true;
+      // arrived through a shared pet link: credit the sharer (voucher + points are issued in Buloo later)
+      const ref = req.cookies.get(REF_COOKIE)?.value;
+      if (ref && /^[a-z0-9-]{1,30}$/.test(ref)) {
+        const pet = await Pet.findOne({ slug: ref }).select("_id ownerId").lean();
+        if (pet && String(pet.ownerId) !== String(user._id)) {
+          await User.updateOne({ _id: user._id }, { $set: { referredBy: { petId: pet._id, userId: pet.ownerId, at: new Date() } } });
+          await Pet.updateOne({ _id: pet._id }, { $inc: { "share.signups": 1 } });
+        }
+      }
     } else {
       if (!user) return json({ success: false, code: "expired" }, 400);
       const set: Record<string, unknown> = { emailVerifiedAt: user.emailVerifiedAt || new Date() };

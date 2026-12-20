@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import BottomNav from "@/components/site/bottom-nav";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "../globals.css";
 import NavigationHeader from "@/components/navigation-header";
@@ -92,6 +93,7 @@ export default async function RootLayout({
           <main className="flex-grow">{children}</main>
           <FloatingButtonWA />
           <Footer />
+          <BottomNav />
         </Providers>
       </body>
     </html>

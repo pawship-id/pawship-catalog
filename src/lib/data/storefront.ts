@@ -16,6 +16,7 @@ import {
   normaliseName,
 } from "@/lib/etalase";
 import { isNewArrival, withVariantAttrs } from "@/lib/helpers/product";
+import { visibleProducts } from "@/lib/helpers/product-filter";
 
 /**
  * Server-side storefront data (UI-003). Home and shelf pages render their
@@ -188,7 +189,12 @@ export type HomeData = {
   total: number;
 };
 
-export const getHomeData = async (): Promise<HomeData> => {
+/**
+ * @param region visitor's country + currency: `total` ("See all N") counts the
+ * same products the catalog shows them (country exclusions + a price in their
+ * currency), so home and catalog never disagree (review BO 19 Des, P0-4).
+ */
+export const getHomeData = async (region?: { country: string; currency: string }): Promise<HomeData> => {
   const [tiles, all] = await Promise.all([getTypeTiles(), getAllProducts()]);
   const pick = (slug: string) => PICK_SHELVES.find((s) => s.slug === slug)!;
   const [fresh, best, restock, sale] = await Promise.all([
@@ -207,7 +213,8 @@ export const getHomeData = async (): Promise<HomeData> => {
     .slice(0, 12)
     .map((p) => p.productMedia?.find((m) => m.type === "image")?.imageUrl)
     .filter(Boolean) as string[];
-  return { tiles, picks, heroImages, total: all.length };
+  const total = region ? visibleProducts(all, region.country, region.currency).length : all.length;
+  return { tiles, picks, heroImages, total };
 };
 
 /** Lightweight product lookup for metadata (UI-009). */

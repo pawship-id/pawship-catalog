@@ -506,6 +506,8 @@
 .pw-wa { bottom: 18px; }
 @media (max-width: 1023px) {
   body:has([data-buybar]) .pw-wa { bottom: 92px; }
+  /* floating bottom navbar (review BO P0-2): WhatsApp sits above it */
+  body:has([data-bottomnav]) .pw-wa { bottom: 96px; }
 }
 body:has([data-sheet-open]) .pw-wa { display: none; }
 

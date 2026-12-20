@@ -1,0 +1,16 @@
+import { NextRequest } from "next/server";
+import { Types } from "mongoose";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { json } from "@/lib/auth-otp";
+import { ensurePetSlug } from "@/lib/data/pets";
+
+/** Make (once) and return the pet's public link pawship.id/<slug> for the share card. */
+export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return json({ success: false, code: "unauthorized" }, 401);
+  const { id } = await params;
+  if (!Types.ObjectId.isValid(id)) return json({ success: false, code: "not_found" }, 404);
+  const slug = await ensurePetSlug(session.user.id, id);
+  return slug ? json({ success: true, data: { slug } }) : json({ success: false, code: "not_found" }, 404);
+}

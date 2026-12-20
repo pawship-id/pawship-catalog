@@ -26,6 +26,9 @@ export async function GET(req: NextRequest) {
       success: true,
       // variants saved without attrs ("XS", "Boy-XS"): read them from the name
       data: (products as any[]).map(withVariantAttrs),
+    }, {
+      // public catalog: let the CDN reuse it for 5 minutes (loading report fix 2/3)
+      headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
     });
   } catch (error) {
     console.log(error, "function GET /api/public/products/route.ts");
