@@ -1,5 +1,5 @@
-import { ProductData, VariantRow } from "../types/product";
-import { TagData } from "../types/tag";
+import type { ProductData, VariantRow } from "../types/product";
+import type { TagData } from "../types/tag";
 
 export type TSelectedFilter = {
   categories: string[];
@@ -24,8 +24,8 @@ export const enrichProduct = (product: ProductData, currency: string) => {
   const variants = product.productVariantsData ?? [];
 
   const prices = variants
-    .map((v: VariantRow) => v.price?.[currency])
-    .filter((p: number) => typeof p === "number");
+    .map((v: VariantRow) => variantPrice(v, currency))
+    .filter((p: number) => p > 0);
 
   const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
   const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
@@ -55,6 +55,62 @@ export const enrichProduct = (product: ProductData, currency: string) => {
     variantImages,
   };
 };
+
+/** Size codes we can read out of a variant name ("Boy-XS", "XL", "3L"). */
+const SIZE_CODE = /^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-9]XL|[2-9]L|FREE ?SIZE|ALL ?SIZE)$/i;
+
+/**
+ * Review BO 19 Des (P1-4): some products (imported, e.g. Cathay Pacific Bip,
+ * Argentina Bip) have variants with empty `attrs` and only a name like "XS" or
+ * "Boy-XS". The product page then showed no size chips and silently used the
+ * first variant ("Variant: XS" in the cart).
+ *
+ * When no variant of a product has attrs, read them from the names:
+ *  - "XS"          → { Size: "XS" }
+ *  - "Boy-XS"      → { Type: "Boy", Size: "XS" }
+ *  - "CustomHat"   → { Type: "CustomHat" }  (an option without a size)
+ *  - anything else → { Option: <name> }      (when no name ends in a size)
+ * Products whose variants already have attrs are returned untouched.
+ */
+export const normalizeVariantAttrs = <T extends { name?: string; attrs?: Record<string, string> }>(variants: T[]): T[] => {
+  if (!variants?.length) return variants;
+  if (variants.some((v) => v.attrs && Object.keys(v.attrs).length > 0)) return variants;
+  if (variants.length === 1 && !SIZE_CODE.test((variants[0].name || "").trim())) return variants;
+
+  const parsed = variants.map((v) => {
+    const parts = (v.name || "").split("-").map((x) => x.trim()).filter(Boolean);
+    const last = parts[parts.length - 1] || "";
+    return SIZE_CODE.test(last)
+      ? { size: last.toUpperCase(), type: parts.slice(0, -1).join("-") || undefined }
+      : { size: undefined, type: (v.name || "").trim() || undefined };
+  });
+
+  const anySize = parsed.some((p) => p.size);
+  if (!anySize) return variants.map((v) => ({ ...v, attrs: { Option: (v.name || "").trim() } }));
+
+  const anyType = parsed.some((p) => p.type);
+  return variants.map((v, i) => {
+    const { size, type } = parsed[i];
+    const attrs: Record<string, string> = {};
+    if (anyType && type) attrs.Type = type;
+    if (size) attrs.Size = size;
+    return { ...v, attrs };
+  });
+};
+
+/** Same, for a product as the API returns it (with productVariantsData). */
+export const withVariantAttrs = <P extends { productVariantsData?: any[] }>(product: P): P =>
+  product?.productVariantsData ? { ...product, productVariantsData: normalizeVariantAttrs(product.productVariantsData) } : product;
+
+/** Price of a variant in this currency, or 0 when it has none (P0-4: never show Rp 0). */
+export const variantPrice = (v: { price?: Record<string, number> } | null | undefined, currency: string): number => {
+  const p = v?.price?.[currency];
+  return typeof p === "number" && p > 0 ? p : 0;
+};
+
+/** True when at least one variant can be sold in this currency. */
+export const hasPriceIn = (product: { productVariantsData?: any[] }, currency: string) =>
+  (product.productVariantsData || []).some((v) => variantPrice(v, currency) > 0);
 
 // in function to extract attributes from each variant
 export const extractAttributesVariant = (variants: VariantRow[]) => {
@@ -196,4 +252,25 @@ export const hasTag = (
   };
 
   return result;
+};
+
+/**
+ * Pre-order lead time as typed by the admin → one clean phrase.
+ * Review BO 19 Des (P1-4): the page appended "weeks" to whatever was stored, so
+ * "7 - 10 Days" became "7 - 10 Days weeks" (some records even stored the
+ * doubled text). Keeps the admin's own unit; a bare number range means weeks.
+ *   "7 - 10 Days"               → "7–10 days"
+ *   "7 - 10 Working Days weeks" → "7–10 working days"
+ *   "2-3"                       → "2–3 weeks"
+ */
+export const formatLeadTime = (raw?: string | null): string | null => {
+  let s = (raw || "").trim().replace(/\s+/g, " ");
+  if (!s) return null;
+  s = s.replace(/(\d)\s*[-–—]\s*(\d)/g, "$1–$2");
+  const units = s.match(/\b(working days?|business days?|days?|weeks?|months?|hari kerja|hari|minggu|bulan)\b/gi) || [];
+  if (units.length === 0) return `${s} weeks`;
+  // keep the first unit only ("Days weeks" → "days")
+  const first = units[0] ?? "";
+  s = s.replace(/\b(working days?|business days?|days?|weeks?|months?|hari kerja|hari|minggu|bulan)\b/gi, "").replace(/\s+/g, " ").trim();
+  return `${s} ${first.toLowerCase()}`.trim();
 };

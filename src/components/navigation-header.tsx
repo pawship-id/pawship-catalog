@@ -12,6 +12,7 @@ import {
   Home,
   LogOut,
   Menu,
+  PawPrint,
   ReceiptText,
   Search,
   ShoppingBag,
@@ -23,10 +24,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import SearchBar from "@/components/search-bar";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { LanguageSheet, RegionSheet } from "@/components/site/region-sheets";
+import { CURRENCY_LABEL } from "@/lib/region";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useCartUI } from "@/context/CartUIContext";
 import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
@@ -54,32 +57,39 @@ const STROKE = 1.8;
 
 type PanelKey = "shop" | "themes" | "reseller" | null;
 
-function CurrencySelect({ compact }: { compact?: boolean }) {
-  const { currency, setCurrency, loading, userCountry } = useCurrency();
-  if (loading) return <span className="px-2 text-[13px] text-ink-3">…</span>;
+/**
+ * LL-004: location pill (📍 ID · Rp / 🌏 HK$) and language pill (🌐 EN).
+ * Replaces the old currency dropdown; both open a bottom sheet.
+ */
+function RegionPill({ onClick, className }: { onClick: () => void; className?: string }) {
+  const { currency, market } = useCurrency();
+  const { t } = useLanguage();
   return (
-    <Select value={currency} onValueChange={(v) => setCurrency(v as any)}>
-      <SelectTrigger
-        aria-label="Currency"
-        className={cn(
-          "h-11 w-auto shrink-0 whitespace-nowrap rounded-full border-none bg-transparent px-3 text-sm font-semibold text-ink shadow-none hover:bg-white",
-          compact && "bg-white",
-        )}
-      >
-        {/* Country name lives in the dropdown: next to the nav it pushed the
-            desktop bar past 1200px and squeezed the logo. */}
-        <SelectValue placeholder="Currency">{currency}</SelectValue>
-      </SelectTrigger>
-      <SelectContent className="z-[80]">
-        {!compact && userCountry && (
-          <p className="px-2 pb-1 pt-1.5 text-xs font-semibold text-ink-3">Shipping to {userCountry}</p>
-        )}
-        <SelectItem value="USD">USD</SelectItem>
-        <SelectItem value="IDR">IDR</SelectItem>
-        <SelectItem value="SGD">SGD</SelectItem>
-        <SelectItem value="HKD">HKD</SelectItem>
-      </SelectContent>
-    </Select>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${t("region.pill")}: ${market === "ID" ? "Indonesia" : "International"}, ${currency}`}
+      className={cn("flex h-11 shrink-0 items-center", className)}
+    >
+      <span className="inline-flex h-[34px] items-center gap-1 whitespace-nowrap rounded-full border border-line bg-white px-2.5 text-xs font-extrabold text-ink">
+        {market === "ID" ? "📍" : "🌏"}
+        {/* review BO P2: "📍 ID · Rp" on phones too, as in the design */}
+        {market === "ID" && <span>ID ·</span>}
+        {CURRENCY_LABEL[currency]}
+      </span>
+    </button>
+  );
+}
+
+function LangPill({ onClick, className }: { onClick: () => void; className?: string }) {
+  const { lang, t } = useLanguage();
+  return (
+    <button type="button" onClick={onClick} aria-label={`${t("lang.pill")}: ${lang.toUpperCase()}`} className={cn("flex h-11 shrink-0 items-center", className)}>
+      <span className="inline-flex h-[34px] items-center gap-1 rounded-full border border-line bg-white px-2.5 text-xs font-extrabold text-ink">
+        <span className="hidden md:inline">🌐</span>
+        {lang.toUpperCase()}
+      </span>
+    </button>
   );
 }
 
@@ -105,6 +115,10 @@ export default function NavigationHeader() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [regionOpen, setRegionOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const { t, lang } = useLanguage();
+  const { market } = useCurrency();
   const [panel, setPanel] = useState<PanelKey>(null);
   const [pop, setPop] = useState(false);
   const navRef = useRef<HTMLElement>(null);
@@ -256,16 +270,22 @@ export default function NavigationHeader() {
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="Search"
-            className="relative grid size-11 place-items-center rounded-full xl:hidden"
+            className="relative hidden size-11 place-items-center rounded-full md:grid xl:hidden"
           >
             <Search className={ICON} strokeWidth={STROKE} />
           </button>
 
-          <div className="hidden lg:block">
-            <CurrencySelect />
-          </div>
+          {/* LL-004: location + language pills (phone shows them instead of search / wishlist, which move into the menu) */}
+          <RegionPill onClick={() => setRegionOpen(true)} />
+          <LangPill onClick={() => setLangOpen(true)} className="mr-0.5" />
 
-          <Link href="/wishlist" aria-label="Wishlist" className="relative grid size-11 place-items-center rounded-full">
+          {!isAuthed && status !== "loading" && !pathname?.startsWith("/login") && (
+            <Link href="/login" className="ml-0.5 inline-flex h-[34px] shrink-0 items-center rounded-full bg-ink px-3 text-[13px] font-extrabold text-white lg:hidden">
+              {t("nav.login")}
+            </Link>
+          )}
+
+          <Link href="/wishlist" aria-label="Wishlist" className="relative hidden size-11 place-items-center rounded-full md:grid">
             <Heart className={ICON} strokeWidth={STROKE} />
             <CountBadge value={favorites.size} />
           </Link>
@@ -287,6 +307,11 @@ export default function NavigationHeader() {
                   {session.user.role === "admin" && (
                     <DropdownMenuItem asChild>
                       <Link href="/dashboard"><Home className="size-4" /> CMS Admin</Link>
+                    </DropdownMenuItem>
+                  )}
+                  {market === "ID" && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/pets"><PawPrint className="size-4" /> {t("pets.title")}</Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
@@ -321,6 +346,13 @@ export default function NavigationHeader() {
 
       {/* Phone / tablet menu sheet: SHOP BY TYPE first, then picks, themes, info */}
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" desktop="left" labelledBy="menu-title">
+        <button
+          type="button"
+          onClick={() => { setMenuOpen(false); setSearchOpen(true); }}
+          className="mb-4 flex h-12 w-full items-center gap-2 rounded-full bg-cream px-4 text-sm text-ink-3 md:hidden"
+        >
+          <Search className="size-[18px]" strokeWidth={STROKE} /> {t("nav.search")}
+        </button>
         <MenuGroup title="Shop by type">
           {TYPE_SHELVES.map((s) => (
             <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
@@ -349,6 +381,7 @@ export default function NavigationHeader() {
           {isAuthed ? (
             <>
               {session.user.role === "admin" && <MenuLink href="/dashboard">CMS Admin</MenuLink>}
+              {market === "ID" && <MenuLink href="/pets">{t("pets.title")}</MenuLink>}
               <MenuLink href="/my-orders">My orders</MenuLink>
               <MenuLink href="/profile">Profile</MenuLink>
               <button type="button" onClick={handleSignOut} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
@@ -356,17 +389,28 @@ export default function NavigationHeader() {
               </button>
             </>
           ) : (
-            <MenuLink href="/login">Sign in</MenuLink>
+            <MenuLink href="/login">{t("nav.login")}</MenuLink>
           )}
-          <div className="flex h-12 items-center justify-between text-[15px] font-semibold text-ink">
-            Currency <CurrencySelect compact />
-          </div>
+          <MenuLink href="/wishlist">{t("nav.wishlist")}</MenuLink>
+          <button type="button" onClick={() => { setMenuOpen(false); setRegionOpen(true); }} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
+            {t("region.pill")} <RegionPillLabel />
+          </button>
+          <button type="button" onClick={() => { setMenuOpen(false); setLangOpen(true); }} className="flex h-12 w-full items-center justify-between text-left text-[15px] font-semibold text-ink">
+            {t("lang.title")} <span className="text-sm font-bold text-ink-3">{lang === "id" ? "Bahasa Indonesia" : "English"}</span>
+          </button>
         </MenuGroup>
       </BottomSheet>
 
       {searchOpen && <SearchBar setIsSearchOpen={setSearchOpen} />}
+      <RegionSheet open={regionOpen} onClose={() => setRegionOpen(false)} />
+      <LanguageSheet open={langOpen} onClose={() => setLangOpen(false)} />
     </header>
   );
+}
+
+function RegionPillLabel() {
+  const { currency, market } = useCurrency();
+  return <span className="text-sm font-bold text-ink-3">{market === "ID" ? "Indonesia" : "International"} · {CURRENCY_LABEL[currency]}</span>;
 }
 
 function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {

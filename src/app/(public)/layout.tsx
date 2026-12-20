@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import BottomNav from "@/components/site/bottom-nav";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "../globals.css";
 import NavigationHeader from "@/components/navigation-header";
@@ -6,6 +7,8 @@ import { Footer } from "@/components/footer";
 import { Providers } from "@/components/providers";
 import FloatingButtonWA from "@/components/floating-button-wa";
 import BuyNowCleanup from "@/components/cart/buy-now-cleanup";
+import RegionToast from "@/components/site/region-toast";
+import { getLang, getRegion } from "@/lib/i18n/server";
 
 // UI-013: only these two fonts load.
 const display = Bricolage_Grotesque({
@@ -69,24 +72,34 @@ export const metadata: Metadata = {
     images: ["https://pawship.id/images/transparent-logo.png"],
   },
   metadataBase: new URL("https://pawship.id"),
+  // Add to home screen (design `a2hs`): manifest for Android/Chrome, apple-* tags for iPhone
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Pawship", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
-export default function RootLayout({
+export const viewport: Viewport = { themeColor: "#FFF8F4" };
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // LL-001 / LL-003: region and language come from cookies (set in middleware)
+  const [region, lang] = await Promise.all([getRegion(), getLang()]);
   return (
     // Font variables sit on <html> so the --font-display token (defined on
     // :root by Tailwind's @theme) can resolve them.
-    <html lang="en" className={`h-full ${display.variable} ${text.variable}`}>
+    <html lang={lang} className={`h-full ${display.variable} ${text.variable}`}>
       <body className="site antialiased flex flex-col min-h-screen overflow-x-clip">
-        <Providers>
+        <Providers region={region} lang={lang}>
           <BuyNowCleanup />
+          <RegionToast />
           <NavigationHeader />
           <main className="flex-grow">{children}</main>
           <FloatingButtonWA />
           <Footer />
+          <BottomNav />
         </Providers>
       </body>
     </html>

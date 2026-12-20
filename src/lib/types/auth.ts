@@ -6,6 +6,7 @@ declare module "next-auth" {
     id: string;
     fullName: string;
     role: string;
+    phoneVerified?: boolean;
   }
 
   interface Session {
@@ -13,6 +14,8 @@ declare module "next-auth" {
       id: string;
       fullName: string;
       role: string;
+      /** LL-045: WhatsApp number proven by the customer */
+      phoneVerified?: boolean;
     } & DefaultSession["user"];
   }
 }
@@ -22,5 +25,6 @@ declare module "next-auth/jwt" {
     id: string;
     fullName: string;
     role: string;
+    phoneVerified?: boolean;
   }
 }

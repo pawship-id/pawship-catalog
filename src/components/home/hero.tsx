@@ -7,7 +7,19 @@ import { FlipPolaroid, PawTrail } from "@/components/site/motion";
  * product polaroids that flip like stop motion, "NEW drop!" sticker.
  * Phone 344px · tablet ≤ 420px · desktop 400px inside the page frame.
  */
-export default function Hero({ images }: { images: string[] }) {
+export type HeroText = { eyebrow: string; eyebrowLong: string; title: string; shopNew: string; sizeGuide: string; shopNow: string };
+
+const HERO_EN: HeroText = {
+  eyebrow: "Handmade in Indonesia",
+  eyebrowLong: " · shipped worldwide",
+  title: "Your Pawfriends Deserve the Best",
+  shopNew: "Shop new drop",
+  sizeGuide: "Size guide",
+  shopNow: "Shop now",
+};
+
+/** `text` comes from the server dictionary (LL-003); English by default. */
+export default function Hero({ images, text = HERO_EN }: { images: string[]; text?: HeroText }) {
   const pick = (offset: number, n: number) =>
     images.length ? Array.from({ length: Math.min(n, images.length) }, (_, i) => images[(offset + i * 3) % images.length]) : [];
   const a = pick(0, 6);
@@ -19,17 +31,17 @@ export default function Hero({ images }: { images: string[] }) {
       <div className="relative h-[344px] overflow-hidden rounded-3xl bg-blush md:h-auto md:min-h-[420px] lg:min-h-[400px] lg:rounded-[32px]">
         <div className="absolute left-5 top-[22px] z-[3] w-[158px] md:relative md:left-auto md:top-auto md:w-[340px] md:py-14 md:pl-10 lg:w-[480px] lg:py-16 lg:pl-14">
           <p className="text-xs font-bold uppercase tracking-[.08em] text-coral-dark">
-            Handmade in Indonesia<span className="hidden lg:inline"> · shipped worldwide</span>
+            {text.eyebrow}<span className="hidden lg:inline">{text.eyebrowLong}</span>
           </p>
           <h1 className="pw-boil mb-4 mt-2 font-display text-[28px] font-extrabold leading-[1.02] tracking-[-.02em] text-ink md:text-[44px] lg:mb-6 lg:mt-3 lg:text-[68px] lg:leading-[.98] lg:tracking-[-.03em]">
-            Your Pawfriends Deserve the Best
+            {text.title}
           </h1>
           <div className="hidden gap-2 md:flex">
             <Link href="/shop/new" className="inline-flex h-12 items-center gap-2 rounded-full bg-coral px-[22px] text-[15px] font-bold text-white active:scale-[.97]">
-              Shop new drop <ChevronRight className="size-[18px]" strokeWidth={2} />
+              {text.shopNew} <ChevronRight className="size-[18px]" strokeWidth={2} />
             </Link>
             <Link href="/size-guide" className="inline-flex h-12 items-center rounded-full bg-white/70 px-[22px] text-[15px] font-bold text-ink">
-              Size guide
+              {text.sizeGuide}
             </Link>
           </div>
         </div>
@@ -39,7 +51,7 @@ export default function Hero({ images }: { images: string[] }) {
           href="/catalog"
           className="absolute bottom-[22px] left-5 z-[3] inline-flex h-12 items-center gap-2 rounded-full bg-coral px-[22px] text-[15px] font-bold text-white active:scale-[.97] md:hidden"
         >
-          Shop now <ChevronRight className="size-[18px]" strokeWidth={2} />
+          {text.shopNow} <ChevronRight className="size-[18px]" strokeWidth={2} />
         </Link>
 
         {/* phone / tablet polaroids */}

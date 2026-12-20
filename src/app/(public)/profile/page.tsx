@@ -34,6 +34,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { showErrorAlert, showSuccessAlert } from "@/lib/helpers/sweetalert2";
 import Link from "next/link";
+import WaVerifyBanner from "@/components/auth/wa-verify-banner";
 
 interface UserProfile {
   _id: string;
@@ -235,6 +236,7 @@ export default function ProfilePage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl">
+      <WaVerifyBanner phone={(profile as any).phoneNumber || ""} />
       {/* Header */}
       <div className="mb-6 flex items-center justify-between">
         <div>

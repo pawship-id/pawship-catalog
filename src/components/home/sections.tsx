@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import ProductCard from "@/components/product-card";
 import { useCurrency } from "@/context/CurrencyContext";
-import { filterProductsByCountry } from "@/lib/helpers/product-filter";
+import { useT } from "@/context/LanguageContext";
+import { visibleProducts } from "@/lib/helpers/product-filter";
 import { cldUrl } from "@/lib/helpers/storefront";
 import { REVIEWS } from "@/lib/data/reviews";
 import type { HomeData, ShelfTile } from "@/lib/data/storefront";
@@ -13,15 +14,17 @@ import { usePrefersReducedMotion } from "@/components/site/motion";
 import { cn } from "@/lib/utils";
 
 /** SectionHeader (UI-005): title 22px + optional "See all". */
-export function SectionHeader({ title, href, linkLabel = "See all" }: { title: string; href?: string; linkLabel?: string }) {
+export function SectionHeader({ title, href, linkLabel, aside }: { title: string; href?: string; linkLabel?: string; aside?: string }) {
+  const t = useT();
   return (
     <div className="mb-3 flex items-baseline justify-between">
       <h2 className="font-display text-[22px] font-extrabold tracking-[-.01em] text-ink lg:text-[26px]">{title}</h2>
       {href && (
         <Link href={href} className="flex min-h-11 items-center text-sm font-semibold text-coral-dark">
-          {linkLabel}
+          {linkLabel || t("common.seeAll")}
         </Link>
       )}
+      {!href && aside && <span className="text-xs font-bold text-coral-dark">{aside}</span>}
     </div>
   );
 }
@@ -32,11 +35,12 @@ const TILE_BG = ["bg-white", "bg-sky", "bg-mint", "bg-white", "bg-sky", "bg-mint
  * Shop by type (UI-002): 3×2 photo tiles on phone, 6 in a row on tablet,
  * white tiles with a 52px photo on desktop. Names come from the etalase.
  */
-export function ShopByType({ tiles }: { tiles: ShelfTile[] }) {
+export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?: string; aside?: string }) {
+  const t = useT();
   return (
     <section className="mx-auto mt-7 max-w-[1200px] px-4 lg:px-8">
       <div className="lg:hidden">
-        <SectionHeader title="Shop by type" />
+        <SectionHeader title={title || t("home.shopByType")} aside={aside} />
       </div>
       <div className="grid grid-cols-3 gap-3 md:grid-cols-6 lg:hidden">
         {tiles.map((t, i) => (
@@ -70,10 +74,11 @@ export function ShopByType({ tiles }: { tiles: ShelfTile[] }) {
  * Fresh picks (UI-002/UI-005): segmented [New][Best][Restock][Sale] switching
  * a grid of 4 products (5 on desktop). Cards pop in one by one (UI-013).
  */
-export function FreshPicks({ picks, total }: { picks: HomeData["picks"]; total: number }) {
-  const { userCountry } = useCurrency();
+export function FreshPicks({ picks, total, title }: { picks: HomeData["picks"]; total: number; title?: string }) {
+  const { userCountry, currency } = useCurrency();
+  const t = useT();
   const available = picks
-    .map((p) => ({ ...p, products: filterProductsByCountry(p.products, userCountry) }))
+    .map((p) => ({ ...p, products: visibleProducts(p.products, userCountry, currency) }))
     .filter((p) => p.products.length > 0);
   const [active, setActive] = useState(available[0]?.key);
   const [frame, setFrame] = useState(0);
@@ -89,7 +94,7 @@ export function FreshPicks({ picks, total }: { picks: HomeData["picks"]; total: 
 
   return (
     <section className="mx-auto mt-7 max-w-[1200px] px-4 lg:px-8">
-      <SectionHeader title="Fresh picks" href={current.key === "new" ? "/catalog" : current.href} linkLabel={current.key === "new" && total ? `See all ${total}` : "See all"} />
+      <SectionHeader title={title || t("home.freshPicks")} href={current.key === "new" ? "/catalog" : current.href} linkLabel={current.key === "new" && total ? `${t("common.seeAll")} ${total}` : undefined} />
       {available.length > 1 && (
         <div role="tablist" aria-label="Fresh picks" className="mb-3.5 grid gap-0.5 rounded-full bg-white p-1 md:max-w-[480px]" style={{ gridTemplateColumns: `repeat(${available.length}, 1fr)` }}>
           {available.map((p) => (

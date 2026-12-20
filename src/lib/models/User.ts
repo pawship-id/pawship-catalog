@@ -49,6 +49,14 @@ export interface IUser extends Document {
   deletedBy?: Types.ObjectId;
   passwordResetToken?: string;
   passwordResetExpires?: Date;
+  /** LL-040: set when the email OTP is entered correctly */
+  emailVerifiedAt?: Date;
+  /** LL-045: set when the customer sent the PAW-code from this WhatsApp number */
+  phoneVerifiedAt?: Date;
+  /** LL-046: Buloo customer this account is linked to (after WhatsApp verification) */
+  bulooCustomerId?: string;
+  /** signed up through a shared pet link (pawship.id/<pet>): who gets the referral credit */
+  referredBy?: { petId: Types.ObjectId; userId: Types.ObjectId; at: Date };
 }
 
 const UserSchema = new Schema<IUser>(
@@ -68,9 +76,11 @@ const UserSchema = new Schema<IUser>(
       match: [/.+@.+\..+/, "Invalid email format"],
       unique: true,
     },
+    // LL-040: optional — customers log in with an email code. Admins and
+    // older accounts keep their password.
     password: {
       type: String,
-      required: [true, "Please input a password"],
+      required: false,
       minlength: [6, "Password must be at least 6 characters long"],
       select: false,
     },
@@ -125,6 +135,14 @@ const UserSchema = new Schema<IUser>(
     passwordResetExpires: {
       type: Date,
       select: false,
+    },
+    emailVerifiedAt: { type: Date },
+    phoneVerifiedAt: { type: Date },
+    bulooCustomerId: { type: String },
+    referredBy: {
+      petId: { type: Schema.Types.ObjectId, ref: "Pet" },
+      userId: { type: Schema.Types.ObjectId, ref: "User" },
+      at: { type: Date },
     },
   },
   {

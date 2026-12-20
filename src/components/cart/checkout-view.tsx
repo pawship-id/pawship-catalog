@@ -28,6 +28,7 @@ import { createData, getById } from "@/lib/apiService";
 import { ProductData } from "@/lib/types/product";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useSession } from "next-auth/react";
+import { useT } from "@/context/LanguageContext";
 import LoadingPage from "@/components/loading";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { waLink } from "@/lib/helpers/storefront";
@@ -89,7 +90,8 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
   const [error, setError] = useState<string>("");
   const { data: session, status } = useSession();
 
-  const { currency, format } = useCurrency();
+  const { currency, format, market, userCountry } = useCurrency();
+  const t = useT();
 
   const countries = [
     { country: "Indonesia", code: "ID" },
@@ -663,13 +665,21 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     try {
       const cartItem = readLines(source);
 
-      // First pass: fetch all product data without calculating discounts
+      // First pass: fetch all product data without calculating discounts.
+      // P1-6: one request for every line (was one request per line).
+      const res = cartItem.length
+        ? await fetch("/api/public/cart-items", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: cartItem.map((el) => el.productId) }),
+          })
+        : null;
+      const products: ProductData[] = res?.ok ? (await res.json()).data || [] : [];
+      if (res && !res.ok) throw new Error("Failed to load your cart. Please try again.");
+      const byId = new Map(products.map((p) => [p._id, p]));
       const cartItemsWithoutDiscount = await Promise.all(
         cartItem.map(async (el) => {
-          const { data } = await getById<ProductData>(
-            "/api/public/products",
-            el.productId,
-          );
+          const data = byId.get(el.productId);
 
           const variant = data?.productVariantsData?.find(
             (v) => v._id === el.variantId,
@@ -752,15 +762,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     }
   };
 
+  // P1-6: start straight away. The server reads the session cookie itself, so
+  // there is no need to wait for the browser's session check first. Refetch
+  // when the login state settles, for reseller prices.
   useEffect(() => {
-    // Only fetch cart items when the session is loaded
-    if (status !== "loading") {
-      fetchCartItem();
-    } else {
-      // Keep loading state true while waiting for the session
-      setIsLoading(true);
-    }
-  }, [currency, status]);
+    fetchCartItem();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currency, status === "authenticated"]);
 
   // Sync currency with formData when currency changes
   useEffect(() => {
@@ -769,6 +777,17 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
       currency,
     }));
   }, [currency]);
+
+  // Review BO 19 Des (P1-5): pre-fill the country from the visitor's location
+  // (Indonesia market → Indonesia) instead of "Select your country". Only when
+  // still empty, so a saved address or the shopper's own pick always wins.
+  const locationCountry = market === "ID" ? "Indonesia" : countries.find((c) => c.code === userCountry)?.country || "";
+  useEffect(() => {
+    if (!locationCountry) return;
+    setFormData((prev) =>
+      prev.shippingAddress.country ? prev : { ...prev, shippingAddress: { ...prev.shippingAddress, country: locationCountry } },
+    );
+  }, [locationCountry, formData.shippingAddress.country]);
 
   // Fetch user profile to populate shipping address
   useEffect(() => {
@@ -786,7 +805,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                 fullName: data.name || "",
                 email: data.email || "",
                 phone: data.phone || "",
-                country: data.address?.country || "",
+                country: data.address?.country || prev.shippingAddress.country || "",
                 city: data.address?.city || "",
                 district: data.address?.district || "",
                 zipCode: data.address?.zipCode || "",
@@ -1723,6 +1742,14 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           : "Complete Address to Continue"
                         : "Confirm Order via Whatsapp"}
                   </button>
+                  {status === "unauthenticated" && (
+                    <Link
+                      href={`/login?callbackUrl=${isBuyNow ? "/buy-now" : "/cart"}`}
+                      className="block text-center text-[12.5px] font-extrabold text-coral-dark"
+                    >
+                      {t("cart.earnPoints")}
+                    </Link>
+                  )}
                   {isAddressValid() && moqWarnings.length === 0 && (
                     <small>
                       <span className="text-red-500">* note:</span> you will be
@@ -1760,7 +1787,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
               href={`/login?callbackUrl=${isBuyNow ? "/buy-now" : "/cart"}`}
               className="inline-flex h-12 items-center justify-center rounded-full bg-coral text-[15px] font-bold text-white"
             >
-              Sign in
+              {t("gate.cta")}
             </Link>
             <a
               href={waLink(
@@ -1774,18 +1801,18 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
             >
               Order via WhatsApp
             </a>
-            <Link
-              href="/register"
-              className="inline-flex h-11 items-center justify-center text-sm font-semibold text-coral-dark"
-            >
-              New here? Create an account
-            </Link>
           </div>
         }
       >
+        {/* LL-062: guest checkout on WhatsApp, or log in (paw points come later, O-13) */}
         <p className="pb-2 text-sm text-ink-2">
           Your cart is kept. Sign in so you can track this order, or send it to us on WhatsApp and we&apos;ll confirm it there.
         </p>
+        <div className="grid gap-1 pb-2 text-center text-xs text-ink-3">
+          <span>{t("cart.guest")}</span>
+          <b className="text-[12.5px] text-coral-dark">{t("cart.earnPoints")}</b>
+          <span>{t("gate.foot")}</span>
+        </div>
       </BottomSheet>
     </div>
   );
