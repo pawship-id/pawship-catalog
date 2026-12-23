@@ -4,6 +4,7 @@ import User from "@/lib/models/User";
 import { OtpCode } from "@/lib/models/AuthCode";
 import Pet from "@/lib/models/Pet";
 import { REF_COOKIE } from "@/lib/referral";
+import { linkBulooCustomer } from "@/lib/buloo";
 import {
   LOGIN_TOKEN_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -81,6 +82,16 @@ export async function POST(req: NextRequest) {
       // tidy an old-format number now that we know it is this account's
       if (user.phoneNumber !== otp.phone) set.phoneNumber = otp.phone;
       await User.updateOne({ _id: user._id }, { $set: set });
+    }
+
+    // LL-046 / K1 (a): the email code is proven; link Buloo only if Buloo has this same email
+    if (!user.bulooCustomerId) {
+      const buloo = await linkBulooCustomer({
+        phone: otp.phone || user.phoneNumber,
+        verifiedEmail: email,
+        phoneVerified: !!user.phoneVerifiedAt,
+      });
+      if (buloo) await User.updateOne({ _id: user._id }, { $set: { bulooCustomerId: buloo.customerId } });
     }
 
     const loginToken = randomToken();
