@@ -8,7 +8,7 @@ import User from "@/lib/models/User";
 import { WaVerification } from "@/lib/models/AuthCode";
 import { WA_RETAIL } from "@/lib/helpers/storefront";
 import { normalizePhone } from "@/lib/phone";
-import { findBulooCustomerByPhone } from "@/lib/buloo";
+import { linkBulooCustomer } from "@/lib/buloo";
 import { WA_CODE_TTL_MS, authLog } from "@/lib/auth-otp";
 
 /** Pawship number that receives the verification message (O-11). */
@@ -44,8 +44,8 @@ export async function handleInboundWhatsApp(from: string, text: string): Promise
   await v.save();
 
   const set: Record<string, unknown> = { phoneVerifiedAt: new Date() };
-  // LL-046: only now may we look the customer up in Buloo
-  const buloo = await findBulooCustomerByPhone(v.phone).catch(() => null);
+  // LL-046 / K1 (b): a verified number may be linked to its Buloo customer
+  const buloo = await linkBulooCustomer({ phone: v.phone, phoneVerified: true });
   if (buloo) set.bulooCustomerId = buloo.customerId;
   await User.updateOne({ _id: v.userId }, { $set: set });
   return true;
