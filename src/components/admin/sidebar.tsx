@@ -21,6 +21,7 @@ import {
   TicketPercent,
   Film,
   Coins,
+  BookOpen,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
@@ -66,6 +67,11 @@ const navigation = [
     name: "Promotion",
     href: "/dashboard/promotions",
     icon: TicketPercent,
+  },
+  {
+    name: "E-book",
+    href: "/dashboard/ebooks",
+    icon: BookOpen,
   },
   {
     name: "Currencies",
