@@ -18,6 +18,27 @@ const nextConfig: NextConfig = {
       { source: "/our-collections", destination: "/catalog", statusCode: 301 },
     ];
   },
+  // E-book landing page: plain HTML in public/ebooks/panduan-pawrent-baru/.
+  // The address must keep working for good: it is printed as a QR code in the
+  // checklist PDF. Query strings (utm_*) pass through rewrites unchanged.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/ebooks/panduan-pawrent-baru", destination: "/ebooks/panduan-pawrent-baru/index.html" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+  async headers() {
+    return [
+      // always the latest page (price, countdown and script)
+      { source: "/ebooks/panduan-pawrent-baru", headers: [{ key: "cache-control", value: "public, max-age=0, must-revalidate" }] },
+      { source: "/ebooks/panduan-pawrent-baru/index.html", headers: [{ key: "cache-control", value: "public, max-age=0, must-revalidate" }] },
+      { source: "/ebooks/panduan-pawrent-baru/img/:file*", headers: [{ key: "cache-control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      { source: "/ebooks/unduh/:token*", headers: [{ key: "x-robots-tag", value: "noindex" }, { key: "referrer-policy", value: "no-referrer" }] },
+    ];
+  },
   images: {
     remotePatterns: [
       {
