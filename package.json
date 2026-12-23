@@ -15,7 +15,8 @@
     "price:bulk-update": "node ./scripts/bulk-update-price.js",
     "migrate:exclusive-countries": "node ./src/lib/migrations/normalizeExclusiveCountries.js",
     "migrate:phones": "node ./src/lib/migrations/normalizePhoneNumbers.js",
-    "test:unit": "node --import ./scripts/tests/register.mjs --test scripts/tests/*.test.ts"
+    "test:unit": "node --import ./scripts/tests/register.mjs --test scripts/tests/*.test.ts",
+    "ebook:upload": "node ./scripts/upload-ebook.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

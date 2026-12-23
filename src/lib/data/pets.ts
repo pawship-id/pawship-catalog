@@ -62,5 +62,5 @@ export const RESERVED = new Set([
   "about-us", "buy-now", "cart", "catalog", "contact-us", "faq", "forgot-password", "google-review", "login",
   "my-orders", "order-success", "payments", "product", "profile", "register", "reseller", "reset-password", "shop",
   "size-guide", "stores", "wishlist", "pets", "hotel", "ranks", "book", "rewards", "membership", "me", "api",
-  "dashboard", "admin", "images", "static", "p",
+  "dashboard", "admin", "images", "static", "p", "ebooks",
 ]);
