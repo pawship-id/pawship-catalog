@@ -12,6 +12,7 @@ import { FIRST_GROOM_PROMO } from "@/lib/data/services";
 import { WA_VERIFICATION } from "@/lib/auth-config";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
+import { parseWeight } from "@/lib/pets";
 
 /**
  * Log in / sign up (LL-044, LL-050 … LL-053), one page, one step at a time:
@@ -400,19 +401,21 @@ export function WaStep({ phone, onDone, onSkip }: { phone: string; onDone: () =>
   );
 }
 
-/** LL-052: one question — pet's name + dog/cat. Can be skipped. */
+/** LL-052: pet's name + dog/cat (+ weight, optional). Can be skipped. */
 function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
   const t = useT();
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"dog" | "cat" | null>(null);
+  const [weight, setWeight] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const kg = parseWeight(weight);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !species) return;
+    if (!name.trim() || !species || (weight.trim() && kg === null)) return;
     setBusy(true);
-    const res = await post("/api/public/pets", { name: name.trim(), species });
+    const res = await post("/api/public/pets", { name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}) });
     setBusy(false);
     if (!res.success) return setError(t("login.error"));
     onSaved(res.data.name);
@@ -438,8 +441,11 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
           </button>
         ))}
       </div>
+      <label htmlFor="pw" className={LABEL}>{t("pets.weightOpt")}</label>
+      <input id="pw" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={t("pets.weightPh")} aria-describedby="pw-hint" className={INPUT} />
+      <p id="pw-hint" className="mb-4 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
       <ErrorLine text={error} />
-      <button className={BTN} disabled={busy || !name.trim() || !species}>{busy ? "…" : t("common.save")}</button>
+      <button className={BTN} disabled={busy || !name.trim() || !species || (!!weight.trim() && kg === null)}>{busy ? "…" : t("common.save")}</button>
       <button type="button" onClick={() => onSaved(null)} className="mt-1 block min-h-12 w-full text-center text-[13.5px] font-extrabold text-coral-dark">
         {t("login.skip")}
       </button>

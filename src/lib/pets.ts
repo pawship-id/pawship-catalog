@@ -38,6 +38,8 @@ export type PetView = {
   measurements: { neckCm?: number; chestCm?: number; backCm?: number };
   share?: { views: number; signups: number };
   createdAt?: string;
+  /** also saved in Buloo (the shop's system); the Buloo id itself stays on the server */
+  bulooLinked?: boolean;
 };
 
 /** The only fields that may leave the account (share card, public page). Never health, food or measurements. */
@@ -113,6 +115,12 @@ export const daysUntil = (d: string | Date | undefined, now = new Date()) => {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const day = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   return Math.round((day.getTime() - today.getTime()) / 86400000);
+};
+
+/** "5,5" / "5.5" → 5.5; null when empty or not a weight (0.1–150 kg). Used by the add-pet forms. */
+export const parseWeight = (v: string) => {
+  const n = Number(String(v).trim().replace(",", "."));
+  return v.trim() && Number.isFinite(n) && n >= 0.1 && n <= 150 ? Math.round(n * 10) / 10 : null;
 };
 
 // ---- input sanitising (API) ------------------------------------------------

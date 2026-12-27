@@ -4,13 +4,26 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getMyPets } from "@/lib/data/pets";
 import PetsList from "@/components/pets/pets-list";
+import BulooLinkCard from "@/components/pets/buloo-link-card";
+import dbConnect from "@/lib/mongodb";
+import { syncMyPets } from "@/lib/buloo";
 
 export const metadata: Metadata = { title: "My pets", robots: { index: false } };
 
-/** Review BO 19 Des (P0-1): the pawrent's pets. Profiles live in Pawship until Buloo is linked. */
+/** Review BO 19 Des (P0-1): the pawrent's pets. Website pets + the salon's (Buloo) pets. */
 export default async function PetsPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?callbackUrl=/pets");
+  // LL-046: link the account if still unlinked, and bring in pets added at the salon (max. every 5 minutes)
+  await dbConnect();
+  await syncMyPets(session.user.id);
   const pets = await getMyPets(session.user.id);
-  return <PetsList pets={pets} />;
+  return (
+    <>
+      <div className="mx-auto w-full max-w-[640px] px-4 pt-4 empty:hidden">
+        <BulooLinkCard userId={session.user.id} />
+      </div>
+      <PetsList pets={pets} />
+    </>
+  );
 }

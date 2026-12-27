@@ -2,6 +2,9 @@ import Link from "next/link";
 import SetupCard from "@/components/home/setup-card";
 import PetDashboard, { SecHead } from "@/components/home/pet-day-board";
 import { getMyPets } from "@/lib/data/pets";
+import BulooLinkCard from "@/components/pets/buloo-link-card";
+import dbConnect from "@/lib/mongodb";
+import { syncMyPets } from "@/lib/buloo";
 import { getFitsShelf, getLastOrderItem, getRewards, getUpcomingStays } from "@/lib/data/home";
 import { getT } from "@/lib/i18n/server";
 import type { ProductData } from "@/lib/types/product";
@@ -26,6 +29,9 @@ export default async function PawrentHome({
   name?: string | null;
   region: { country: string; currency: string };
 }) {
+  // LL-046: link if still unlinked + salon pets (rate-limited inside), before the pets are read
+  await dbConnect();
+  await syncMyPets(userId);
   const [pets, t, stays, last, rewards] = await Promise.all([
     getMyPets(userId),
     getT(),
@@ -47,6 +53,8 @@ export default async function PawrentHome({
 
       {/* setup: Add to home screen + Turn on reminders */}
       <SetupCard />
+
+      <BulooLinkCard userId={userId} className="mt-3 md:max-w-[560px]" />
 
       <PetDashboard pets={pets} stays={stays} last={last} shelves={shelves} rewards={rewards} />
 

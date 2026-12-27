@@ -46,6 +46,8 @@ interface UserProfile {
   businessName?: string;
   businessType?: string;
   taxId?: string;
+  /** LL-046: linked to the shop's (Buloo) customer, so the number is locked */
+  bulooLinked?: boolean;
   address?: {
     fullName: string;
     phone: string;
@@ -301,9 +303,16 @@ export default function ProfilePage() {
                       id="phone"
                       value={profile.phone || ""}
                       onChange={(e) => updateProfile("phone", e.target.value)}
+                      disabled={!!profile.bulooLinked}
+                      aria-describedby={profile.bulooLinked ? "phone-locked" : undefined}
                       className="pl-10 border-gray-300 focus:border-primary/80 focus:ring-primary/80"
                     />
                   </div>
+                  {profile.bulooLinked && (
+                    <p id="phone-locked" className="text-xs text-muted-foreground">
+                      This number is your Pawship salon account. To change it, contact Pawship on WhatsApp.
+                    </p>
+                  )}
                 </div>
 
                 {/* Email */}

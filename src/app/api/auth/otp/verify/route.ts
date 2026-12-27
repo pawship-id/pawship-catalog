@@ -4,7 +4,7 @@ import User from "@/lib/models/User";
 import { OtpCode } from "@/lib/models/AuthCode";
 import Pet from "@/lib/models/Pet";
 import { REF_COOKIE } from "@/lib/referral";
-import { linkBulooCustomer } from "@/lib/buloo";
+import { connectBuloo, type ConnectResult } from "@/lib/buloo";
 import {
   LOGIN_TOKEN_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -84,14 +84,18 @@ export async function POST(req: NextRequest) {
       await User.updateOne({ _id: user._id }, { $set: set });
     }
 
-    // LL-046 / K1 (a): the email code is proven; link Buloo only if Buloo has this same email
-    if (!user.bulooCustomerId) {
-      const buloo = await linkBulooCustomer({
+    // LL-046 / K1 (a): the email code is proven → find-or-create the Buloo customer.
+    // Never blocks the login: a slow/broken Buloo returns "pending" and is tried again later.
+    let buloo: ConnectResult | null = null;
+    if (!user.bulooCustomerId && user.role === "retail") {
+      buloo = await connectBuloo({
+        userId: String(user._id),
+        name: user.fullName,
         phone: otp.phone || user.phoneNumber,
         verifiedEmail: email,
         phoneVerified: !!user.phoneVerifiedAt,
+        context: "login",
       });
-      if (buloo) await User.updateOne({ _id: user._id }, { $set: { bulooCustomerId: buloo.customerId } });
     }
 
     const loginToken = randomToken();
@@ -107,6 +111,7 @@ export async function POST(req: NextRequest) {
       isNew,
       firstName: String(user.fullName || "").split(" ")[0],
       phoneVerified: !!user.phoneVerifiedAt,
+      bulooStatus: user.bulooCustomerId ? "linked" : (buloo?.status ?? "pending"),
     });
   } catch (err) {
     console.error("otp/verify", err);

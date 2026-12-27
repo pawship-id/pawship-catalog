@@ -5,30 +5,37 @@ import { useRouter } from "next/navigation";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useT } from "@/context/LanguageContext";
 import { cn } from "@/lib/utils";
+import { parseWeight } from "@/lib/pets";
 
-/** "＋ Add a pet": name + dog / cat, then straight to the new pet's page. */
+/** "＋ Add a pet": name + dog / cat (+ weight, optional), then straight to the new pet's page. */
 export default function AddPetSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const router = useRouter();
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"dog" | "cat">("dog");
+  const [weight, setWeight] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const kg = parseWeight(weight);
+  // weight is optional; when typed it must be a real weight
+  const ready = !!name.trim() && (!weight.trim() || kg !== null);
+
   const save = async () => {
-    if (!name.trim() || busy) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/public/pets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), species }),
+        body: JSON.stringify({ name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}) }),
       });
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error();
       onClose();
       setName("");
+      setWeight("");
       router.push(`/pets/${body.data._id}`);
       router.refresh();
     } catch {
@@ -49,7 +56,7 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
         <button
           type="button"
           onClick={save}
-          disabled={!name.trim() || busy}
+          disabled={!ready || busy}
           className="h-12 w-full rounded-full bg-coral text-[15px] font-extrabold text-white disabled:bg-[#E9D9D5] disabled:text-ink-2"
         >
           {t("common.save")}
@@ -64,7 +71,6 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
         value={name}
         maxLength={40}
         onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && save()}
         placeholder={t("pets.namePh")}
         className="h-[52px] w-full rounded-2xl border border-line bg-white px-4 text-base outline-none focus:border-coral focus:ring-4 focus:ring-coral/15"
       />
@@ -86,6 +92,20 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
           </button>
         ))}
       </div>
+      <label htmlFor="new-pet-weight" className="mb-1.5 mt-1 block text-sm font-bold text-ink">
+        {t("pets.weightOpt")}
+      </label>
+      <input
+        id="new-pet-weight"
+        inputMode="decimal"
+        value={weight}
+        onChange={(e) => setWeight(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+        placeholder={t("pets.weightPh")}
+        aria-describedby="new-pet-weight-hint"
+        className="h-[52px] w-full rounded-2xl border border-line bg-white px-4 text-base outline-none focus:border-coral focus:ring-4 focus:ring-coral/15"
+      />
+      <p id="new-pet-weight-hint" className="mb-2 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
       {error && <p role="alert" className="text-[13px] font-semibold text-coral-dark">{error}</p>}
     </BottomSheet>
   );
