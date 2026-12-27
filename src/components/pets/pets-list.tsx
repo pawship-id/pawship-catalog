@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import PetAvatar from "./pet-avatar";
 import AddPetSheet from "./add-pet-sheet";
+import WeightReminder from "./weight-reminder";
 import { useLanguage } from "@/context/LanguageContext";
 import { ageText, profileScore, type PetView } from "@/lib/pets";
 
@@ -51,6 +52,7 @@ export default function PetsList({ pets }: { pets: PetView[] }) {
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-ink-3" />
                 </Link>
+                {!p.weightKg && <WeightReminder name={p.name} href={`/pets/${p._id}?edit=weight`} className="mt-1.5" />}
               </li>
             );
           })}

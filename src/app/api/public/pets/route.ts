@@ -6,11 +6,14 @@ import Pet from "@/lib/models/Pet";
 import { json } from "@/lib/auth-otp";
 import { getMyPets } from "@/lib/data/pets";
 import { sanitizePetPatch } from "@/lib/pets";
+import { pushMyPetChange, syncMyPets } from "@/lib/buloo";
 
-/** The logged-in pawrent's pets (Pawship profiles until Buloo is linked, O-12). */
+/** The logged-in pawrent's pets (website + Buloo, synced at most every 5 minutes). */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return json({ success: false, code: "unauthorized" }, 401);
+  await dbConnect();
+  await syncMyPets(session.user.id);
   return json({ success: true, data: await getMyPets(session.user.id) });
 }
 
@@ -26,5 +29,7 @@ export async function POST(req: NextRequest) {
   if ((await Pet.countDocuments({ ownerId: session.user.id })) >= 20) return json({ success: false, code: "too_many" }, 400);
   const { set } = sanitizePetPatch({ ...body, name, species });
   const pet = await Pet.create({ ...set, ownerId: session.user.id, name, species });
+  // LL-046: also create it in Buloo when the account is linked (needs a weight). Never fails the request.
+  await pushMyPetChange(session.user.id, String(pet._id), "created");
   return json({ success: true, data: { _id: pet._id, name: pet.name, species: pet.species } }, 201);
 }

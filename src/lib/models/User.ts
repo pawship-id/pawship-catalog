@@ -53,8 +53,14 @@ export interface IUser extends Document {
   emailVerifiedAt?: Date;
   /** LL-045: set when the customer sent the PAW-code from this WhatsApp number */
   phoneVerifiedAt?: Date;
-  /** LL-046: Buloo customer this account is linked to (after WhatsApp verification) */
+  /** LL-046: Buloo customer this account is linked to (rule K1: email matches Buloo, or WhatsApp verified) */
   bulooCustomerId?: string;
+  /** why the Buloo link is on hold: the shop must add/fix the customer's email (or verify WA) */
+  bulooLinkIssue?: "email_mismatch" | "duplicate_phone" | "email_taken";
+  /** a profile change did not reach Buloo yet (sent again on the next profile open) */
+  bulooSyncPending?: boolean;
+  /** Buloo pets the user removed on the website: not brought back by the pet sync */
+  hiddenBulooPetIds?: string[];
   /** signed up through a shared pet link (pawship.id/<pet>): who gets the referral credit */
   referredBy?: { petId: Types.ObjectId; userId: Types.ObjectId; at: Date };
 }
@@ -139,6 +145,9 @@ const UserSchema = new Schema<IUser>(
     emailVerifiedAt: { type: Date },
     phoneVerifiedAt: { type: Date },
     bulooCustomerId: { type: String },
+    bulooLinkIssue: { type: String, enum: ["email_mismatch", "duplicate_phone", "email_taken"] },
+    bulooSyncPending: { type: Boolean },
+    hiddenBulooPetIds: { type: [String], default: undefined },
     referredBy: {
       petId: { type: Schema.Types.ObjectId, ref: "Pet" },
       userId: { type: Schema.Types.ObjectId, ref: "User" },

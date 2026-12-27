@@ -4,6 +4,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getMyPet } from "@/lib/data/pets";
 import PetProfile from "@/components/pets/pet-profile";
+import { Types } from "mongoose";
+import dbConnect from "@/lib/mongodb";
+import { refreshMyPet } from "@/lib/buloo";
 
 export const metadata: Metadata = { title: "Pet", robots: { index: false } };
 
@@ -12,6 +15,10 @@ export default async function PetPage({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect(`/login?callbackUrl=/pets/${id}`);
+  if (Types.ObjectId.isValid(id)) {
+    await dbConnect();
+    await refreshMyPet(session.user.id, id); // LL-046: Buloo's latest values (or send what failed earlier)
+  }
   const pet = await getMyPet(session.user.id, id);
   if (!pet) notFound();
   return <PetProfile initial={pet} />;

@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Camera, Share2 } from "lucide-react";
 import BottomSheet from "@/components/site/bottom-sheet";
 import PetAvatar from "./pet-avatar";
+import WeightReminder from "./weight-reminder";
 import { useLanguage } from "@/context/LanguageContext";
 import { PET_SIZES, TAGS, ageText, daysUntil, profileScore, type PetView } from "@/lib/pets";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -31,9 +32,23 @@ export default function PetProfile({ initial }: { initial: PetView }) {
   const [pet, setPet] = useState(initial);
   const [tab, setTab] = useState<Tab>("about");
   const [editing, setEditing] = useState<Tab | "tags" | null>(null);
+  const [focusWeight, setFocusWeight] = useState(false);
   const [toast, setToast] = useState("");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // "Add weight" from the pet card on /pets (?edit=weight) opens the About form
+  const editWeight = () => {
+    setFocusWeight(true);
+    setTab("about");
+    setEditing("about");
+  };
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("edit") === "weight") {
+      editWeight();
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   const fmtDate = (d?: string) =>
     d ? new Date(d).toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -78,7 +93,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
   };
 
   const remove = async () => {
-    if (!window.confirm(t("pets.deleteConfirm", { name: pet.name }))) return;
+    // LL-046 §5f: a pet linked to Buloo is only removed from the website account
+    if (!window.confirm(t(pet.bulooLinked ? "pets.deleteConfirmBuloo" : "pets.deleteConfirm", { name: pet.name }))) return;
     const res = await fetch(`/api/public/pets/${pet._id}`, { method: "DELETE" });
     if (res.ok) {
       router.push("/pets");
@@ -144,6 +160,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
           {line && <p className="text-[13px] text-ink-3">{line}</p>}
         </div>
       </div>
+
+      {!pet.weightKg && <WeightReminder name={pet.name} onClick={editWeight} className="mt-4" />}
 
       {/* tags */}
       <div className="mt-4 flex flex-wrap gap-1.5">
@@ -251,7 +269,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
       </button>
 
       {editing === "tags" && <TagsSheet pet={pet} onClose={() => setEditing(null)} onSave={save} />}
-      {editing && editing !== "tags" && <EditSheet tab={editing} pet={pet} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && editing !== "tags" && <EditSheet tab={editing} pet={pet} focusWeight={focusWeight} onClose={() => { setEditing(null); setFocusWeight(false); }} onSave={save} />}
 
       <div
         role="status"
@@ -304,9 +322,12 @@ function EditSheet({
   pet,
   onClose,
   onSave,
+  focusWeight = false,
 }: {
   tab: Tab;
   pet: PetView;
+  /** opened from "Add weight": put the cursor in the weight field */
+  focusWeight?: boolean;
   onClose: () => void;
   onSave: (patch: Record<string, unknown>) => Promise<boolean>;
 }) {
@@ -413,7 +434,7 @@ function EditSheet({
               </div>
               <div>
                 <label className={LABEL} htmlFor="pe-weight">{t("pets.weight")}</label>
-                <input id="pe-weight" inputMode="decimal" className={INPUT} value={f.weightKg} onChange={(e) => set("weightKg", e.target.value)} />
+                <input id="pe-weight" inputMode="decimal" autoFocus={focusWeight} className={INPUT} value={f.weightKg} onChange={(e) => set("weightKg", e.target.value)} />
               </div>
             </div>
             {sizePicker}

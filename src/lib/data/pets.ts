@@ -6,21 +6,30 @@ import { slugBase, toPublicPet, type PetView, type PublicPet } from "@/lib/pets"
 
 const serialise = (v: unknown): any => JSON.parse(JSON.stringify(v));
 
-/** Fields the owner sees (everything but internal ids). */
-const OWNER_FIELDS = "-ownerId -__v -bulooPetId";
+/** Fields the owner sees (everything but internal ids and sync flags). */
+const OWNER_FIELDS = "-ownerId -__v -bulooArchived -bulooSyncPending";
+
+/** The Buloo id stays on the server; the page only needs to know the pet is linked. */
+const toView = (p: any): PetView => {
+  const { bulooPetId, ...rest } = serialise(p);
+  return { ...rest, bulooLinked: !!bulooPetId };
+};
+
+/** Archived by staff in Buloo → hidden on the website (LL-046 §5c). */
+const VISIBLE = { bulooArchived: { $ne: true } };
 
 export async function getMyPets(userId: string): Promise<PetView[]> {
   if (!Types.ObjectId.isValid(userId)) return [];
   await dbConnect();
-  const pets = await Pet.find({ ownerId: userId }).select(OWNER_FIELDS).sort({ createdAt: 1 }).lean();
-  return serialise(pets);
+  const pets = await Pet.find({ ownerId: userId, ...VISIBLE }).select(OWNER_FIELDS).sort({ createdAt: 1 }).lean();
+  return pets.map(toView);
 }
 
 export async function getMyPet(userId: string, petId: string): Promise<PetView | null> {
   if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(petId)) return null;
   await dbConnect();
-  const pet = await Pet.findOne({ _id: petId, ownerId: userId }).select(OWNER_FIELDS).lean();
-  return pet ? serialise(pet) : null;
+  const pet = await Pet.findOne({ _id: petId, ownerId: userId, ...VISIBLE }).select(OWNER_FIELDS).lean();
+  return pet ? toView(pet) : null;
 }
 
 /** Public mini-profile behind pawship.id/<slug>: name, photo, breed, tags only. */
