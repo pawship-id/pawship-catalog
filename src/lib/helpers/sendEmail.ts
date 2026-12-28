@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { maskEmail, maskEmailsIn } from "@/lib/helpers/mask";
 
 interface EmailOptions {
   email: string;
@@ -11,9 +12,8 @@ interface EmailOptions {
 const createTransporterWithFallback = () => {
   // debug email configuration
   console.log("Email config debug:", {
-    username: process.env.EMAIL_USERNAME,
+    username: maskEmail(process.env.EMAIL_USERNAME),
     hasPassword: !!process.env.EMAIL_PASSWORD,
-    passwordLength: process.env.EMAIL_PASSWORD?.length || 0,
   });
 
   const configs = [
@@ -74,7 +74,7 @@ const sendEmail = async (options: EmailOptions): Promise<boolean> => {
       );
     }
 
-    console.log("Attempting to send email to:", options.email);
+    console.log("Attempting to send email to:", maskEmail(options.email));
 
     // 1. try multiple transporter configurations
     const configs = createTransporterWithFallback();
@@ -97,13 +97,13 @@ const sendEmail = async (options: EmailOptions): Promise<boolean> => {
         console.log(`Configuration ${i + 1} successful`);
         break;
       } catch (error) {
-        console.log(`Configuration ${i + 1} failed:`, error);
+        console.log(`Configuration ${i + 1} failed:`, maskEmailsIn(error instanceof Error ? error.message : error));
         lastError = error;
         transporter = null;
 
         if (i === configs.length - 1) {
           throw new Error(
-            `All email configurations failed. Last error: ${lastError}`
+            `All email configurations failed. Last error: ${maskEmailsIn(lastError)}`
           );
         }
       }
@@ -145,24 +145,24 @@ const sendEmail = async (options: EmailOptions): Promise<boolean> => {
           ),
         ]);
 
-        console.log(`Email sent successfully to ${options.email}`, {
+        console.log(`Email sent successfully to ${maskEmail(options.email)}`, {
           messageId:
             result && typeof result === "object" && "messageId" in result
               ? result.messageId
               : "unknown",
           accepted:
             result && typeof result === "object" && "accepted" in result
-              ? result.accepted
+              ? (result.accepted as unknown[]).map((a) => maskEmailsIn(a))
               : [],
           rejected:
             result && typeof result === "object" && "rejected" in result
-              ? result.rejected
+              ? (result.rejected as unknown[]).map((a) => maskEmailsIn(a))
               : [],
         });
 
         break; // success, exit retry loop
       } catch (sendError) {
-        console.log(`Email send attempt ${attempts} failed:`, sendError);
+        console.log(`Email send attempt ${attempts} failed:`, maskEmailsIn(sendError instanceof Error ? sendError.message : sendError));
 
         if (attempts >= maxRetries) {
           throw sendError; // re-throw if all attempts failed
@@ -176,8 +176,8 @@ const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     return true;
   } catch (error) {
     console.error("Failed to send email:", {
-      error: error instanceof Error ? error.message : error,
-      recipient: options?.email || "unknown",
+      error: maskEmailsIn(error instanceof Error ? error.message : error),
+      recipient: options?.email ? maskEmail(options.email) : "unknown",
       subject: options?.subject || "unknown",
     });
 

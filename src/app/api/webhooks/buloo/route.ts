@@ -8,6 +8,7 @@ import { handleBulooWebhook, type WebhookDeps } from "@/lib/buloo-webhook";
 import { getBulooCustomer, UI_TIMEOUT_MS } from "@/lib/buloo";
 import { normalizePhone } from "@/lib/phone";
 import { findUserByPhone } from "@/lib/auth-otp";
+import { maskPhone } from "@/lib/helpers/mask";
 
 export const runtime = "nodejs"; // crypto
 export const dynamic = "force-dynamic";
@@ -15,7 +16,6 @@ export const dynamic = "force-dynamic";
 /** An event left unprocessed this long (crashed / timed out) may be claimed again by a retry. */
 const STALE_MS = 60_000;
 
-const maskPhone = (p: string) => (p.length > 9 ? `${p.slice(0, 6)}****${p.slice(-3)}` : "****");
 const log = (msg: string) => console.warn(`[buloo] webhook: ${msg}`);
 
 const deps: Omit<WebhookDeps, "secret"> = {

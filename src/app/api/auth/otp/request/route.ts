@@ -3,6 +3,7 @@ import dbConnect from "@/lib/mongodb";
 import User from "@/lib/models/User";
 import { OtpCode } from "@/lib/models/AuthCode";
 import sendEmail from "@/lib/helpers/sendEmail";
+import { maskEmail } from "@/lib/helpers/mask";
 import { normalizePhone } from "@/lib/phone";
 import {
   OTP_MAX_PER_HOUR,
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
     }
     if (!sent) {
       if (process.env.NODE_ENV !== "production") {
-        console.info(`[auth] DEV ONLY — email not sent, OTP for ${email}: ${code}`);
+        console.info(`[auth] DEV ONLY — email not sent, OTP for ${maskEmail(email)}: ${code}`);
       } else {
         // let the customer try again right away instead of waiting for the cooldown
         await OtpCode.deleteOne({ _id: otp._id });
