@@ -5,6 +5,8 @@ import { OtpCode } from "@/lib/models/AuthCode";
 import Pet from "@/lib/models/Pet";
 import { REF_COOKIE } from "@/lib/referral";
 import { connectBuloo, type ConnectResult } from "@/lib/buloo";
+import { dataSource } from "@/lib/buloo-rules";
+import PetShareStat from "@/lib/models/PetShareStat";
 import {
   LOGIN_TOKEN_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -69,7 +71,17 @@ export async function POST(req: NextRequest) {
       isNew = true;
       // arrived through a shared pet link: credit the sharer (voucher + points are issued in Buloo later)
       const ref = req.cookies.get(REF_COOKIE)?.value;
-      if (ref && /^[a-z0-9-]{1,30}$/.test(ref)) {
+      if (ref && /^[a-z0-9-]{1,30}$/.test(ref) && dataSource() === "buloo") {
+        // the pet lives in Buloo; who shared it is known from pet_share_stats (by slug)
+        const stat = await PetShareStat.findOne({ slug: ref }).select("bulooPetId ownerUserId").lean();
+        if (stat && String(stat.ownerUserId || "") !== String(user._id)) {
+          await User.updateOne(
+            { _id: user._id },
+            { $set: { referredBy: { bulooPetId: stat.bulooPetId, userId: stat.ownerUserId, at: new Date() } } },
+          );
+          await PetShareStat.updateOne({ _id: stat._id }, { $inc: { signups: 1 } });
+        }
+      } else if (ref && /^[a-z0-9-]{1,30}$/.test(ref)) {
         const pet = await Pet.findOne({ slug: ref }).select("_id ownerId").lean();
         if (pet && String(pet.ownerId) !== String(user._id)) {
           await User.updateOne({ _id: user._id }, { $set: { referredBy: { petId: pet._id, userId: pet.ownerId, at: new Date() } } });

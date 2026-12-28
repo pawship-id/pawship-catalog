@@ -20,7 +20,9 @@ export default async function BulooLinkCard({ userId, className = "" }: { userId
       ? t("buloo.link.duplicate")
       : user.bulooLinkIssue === "email_taken"
         ? t("buloo.link.emailTaken")
-        : t("buloo.link.emailMismatch", { email: user.email || "" });
+        : user.bulooLinkIssue === "customer_removed"
+          ? t("buloo.link.removed")
+          : t("buloo.link.emailMismatch", { email: user.email || "" });
 
   return (
     <div role="status" className={`rounded-[20px] border border-[#F3D9A4] bg-[#FFF7E6] p-4 ${className}`}>

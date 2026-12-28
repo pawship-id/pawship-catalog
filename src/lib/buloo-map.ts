@@ -1,3 +1,5 @@
+import type { PetView } from "@/lib/pets";
+
 /**
  * Website ↔ Buloo field mapping (LL-046). Pure functions, no database or
  * network, so they can be unit tested (scripts/tests/buloo.test.ts).
@@ -9,8 +11,32 @@ export type BulooPetBrief = {
   code: string;
   name: string;
   species: { id: string; name: string } | null;
-  photo: string | null;
+  photo: BulooPhoto | string | null;
   isActive: boolean;
+};
+
+export type BulooPhoto = { url: string; mediumUrl?: string | null; thumbUrl?: string | null; updatedAt?: string | null };
+
+/** Owner's own fields (PUT …/app-profile replaces the whole object). */
+export type BulooAppProfile = {
+  personality: string[];
+  loves: string[];
+  careful: string[];
+  food: { main?: string | null; portion?: string | null; times: string[]; treats?: string | null };
+  walks: string[];
+  medsTime?: string | null;
+  note?: string | null;
+};
+
+export type BulooAddressDetail = {
+  street: string;
+  district?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
 };
 
 export type BulooCustomer = {
@@ -20,31 +46,56 @@ export type BulooCustomer = {
   phone: string;
   email: string | null;
   address?: string | null;
+  addressDetail?: BulooAddressDetail | null;
   location?: { lat: number; lng: number } | null;
-  pets: BulooPetBrief[];
+  notifications?: { bookingReminder?: boolean; membershipRenewal?: boolean; promo?: boolean };
+  updatedAt?: string;
+  /** brief on `lookup`; the full pet shape on `GET /customers/:id?include=pets` (active pets only) */
+  pets: (BulooPetBrief | BulooPet)[];
 };
 
 export type BulooMedical = {
   allergies: { name: string; severity?: "severe" | "mild"; note?: string | null }[];
   conditions: { name: string; foundAt?: string | null; note?: string | null }[];
   medications: { name: string; dose?: string | null; frequency?: string | null; since?: string | null }[];
-  vaccinations: { type: string; givenAt: string; nextDueAt?: string | null }[];
+  vaccinations: { type: string; givenAt?: string | null; nextDueAt?: string | null }[];
   vet: { clinicName?: string | null; phone?: string | null };
 };
 
 /** `GET /customers/:id/pets` items and `GET …/pets/:petId` (same shape). */
 export type BulooPet = {
   id: string;
+  code?: string;
   name: string;
   species: { id: string; name: string } | null;
   isActive: boolean;
+  customerId?: string;
   sex: "male" | "female" | "unknown" | null;
   breed: { id: string; name: string } | null;
   birthDate: string | null;
   weightKg: number | null;
+  description?: string | null;
   clothingSize: { chestCm: number | null; neckCm: number | null; backCm: number | null; usualSize: string | null } | null;
   medical?: BulooMedical;
+  photo?: BulooPhoto | null;
+  appProfile?: BulooAppProfile | null;
+  shareSlug?: string | null;
   updatedAt?: string;
+};
+
+/** `GET /pets/by-share-slug/:slug`: public fields only. */
+export type BulooPublicPet = {
+  shareSlug: string;
+  name: string;
+  species: { id: string; name: string } | null;
+  breed: { id: string; name: string } | null;
+  sex: "male" | "female" | "unknown" | null;
+  birthYear: number | null;
+  usualSize: string | null;
+  photo: BulooPhoto | null;
+  appProfile: { personality?: string[]; loves?: string[] } | null;
+  ownerFirstName: string | null;
+  isActive: boolean;
 };
 
 export type PetOptions = {
@@ -71,6 +122,8 @@ export type WebPet = {
   allergies?: string[];
   vet?: string;
   measurements?: { neckCm?: number; chestCm?: number; backCm?: number };
+  vaccines?: { name: string; due?: Date | string }[];
+  meds?: string;
 };
 
 export const norm = (s?: string | null) => (s || "").trim().toLowerCase();
@@ -92,7 +145,7 @@ export const toWebSize = (s?: string | null) => (s === "2L" ? "XXL" : s || undef
 export const toBulooSize = (s?: string | null) => (s === "XXL" ? "2L" : s && s !== "XXS" ? s : null);
 
 const toBulooSex = (s?: string) => (s === "girl" ? "female" : s === "boy" ? "male" : "unknown");
-const toWebSex = (s?: string | null) => (s === "female" ? "girl" : s === "male" ? "boy" : undefined);
+export const toWebSex = (s?: string | null) => (s === "female" ? "girl" : s === "male" ? "boy" : undefined);
 const ymd = (d?: Date | string) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
 /** Website keeps address parts; Buloo keeps one line. */
@@ -138,12 +191,12 @@ export function petCreateBody(pet: WebPet, opts: PetOptions): Record<string, unk
     description: pet.breed && !breed ? `Ras (dari website): ${pet.breed}` : undefined,
     clothingSize: hasClothing ? c : undefined,
   };
-  if (pet.allergies?.length || pet.vet) {
+  if (pet.allergies?.length || pet.vet || pet.vaccines?.some((v) => v.name) || pet.meds?.trim()) {
     body.medical = {
       allergies: (pet.allergies || []).map((name) => ({ name })),
       conditions: [],
-      medications: [],
-      vaccinations: [],
+      medications: medicationsFromWeb(pet.meds, []),
+      vaccinations: vaccinationsFromWeb(pet.vaccines, []),
       vet: { clinicName: pet.vet || null, phone: null },
     };
   }
@@ -169,12 +222,14 @@ export function petPatchBody(pet: WebPet, changed: string[], opts: PetOptions | 
     if (pet.breed && !breed) body.description = `Ras (dari website): ${pet.breed}`;
   }
   if (has("size") || has("measurements")) body.clothingSize = clothing(pet);
-  if ((has("allergies") || has("vet")) && currentMedical) {
+  if ((has("allergies") || has("vet") || has("vaccines") || has("meds")) && currentMedical) {
     const keep = new Map(currentMedical.allergies.map((a) => [norm(a.name), a]));
     body.medical = {
       ...currentMedical,
       allergies: has("allergies") ? (pet.allergies || []).map((name) => keep.get(norm(name)) ?? { name }) : currentMedical.allergies,
       vet: has("vet") ? { ...currentMedical.vet, clinicName: pet.vet || null } : currentMedical.vet,
+      vaccinations: has("vaccines") ? vaccinationsFromWeb(pet.vaccines, currentMedical.vaccinations) : currentMedical.vaccinations,
+      medications: has("meds") ? medicationsFromWeb(pet.meds, currentMedical.medications) : currentMedical.medications,
     };
   }
   return body;
@@ -220,7 +275,8 @@ export function gapFields(local: WebPet, bp: BulooPet): string[] {
   return out;
 }
 
-export type LinkIssue = "email_mismatch" | "duplicate_phone" | "email_taken";
+/** customer_removed: set by the webhook when the Buloo customer was deleted (linked again at the next login) */
+export type LinkIssue = "email_mismatch" | "duplicate_phone" | "email_taken" | "customer_removed";
 
 /** K1 decision on a `lookup` result (before any create). */
 export function decideLookup(
@@ -262,4 +318,198 @@ export function planPetLinks<L extends { _id: unknown; name: string; species: "d
     } else create.push(pet);
   }
   return { link, create };
+}
+
+// ---- medical: vaccines + medications ---------------------------------------
+
+/**
+ * Website vaccines `{ name, due }` → Buloo `vaccinations { type, nextDueAt, givenAt }`.
+ * A vaccine that is already in Buloo (same type) keeps its `givenAt` and other
+ * staff fields; a new one is sent with `givenAt: null` (allowed since 27 Dec
+ * 2026 when `nextDueAt` is set, BULOO_RULES.vaccineNextDueOnly).
+ */
+export function vaccinationsFromWeb(
+  vaccines: { name: string; due?: Date | string | null }[] | undefined,
+  current: BulooMedical["vaccinations"],
+): BulooMedical["vaccinations"] {
+  const used = new Set<number>();
+  return (vaccines || [])
+    .filter((v) => v.name?.trim())
+    .map((v) => {
+      const due = v.due ? ymd(v.due) : null;
+      const pick = (same: (c: BulooMedical["vaccinations"][number]) => boolean) => {
+        const i = current.findIndex((c, j) => !used.has(j) && norm(c.type) === norm(v.name) && same(c));
+        if (i >= 0) used.add(i);
+        return i >= 0 ? current[i] : undefined;
+      };
+      const keep = pick((c) => (c.nextDueAt ? ymd(c.nextDueAt) : null) === due) ?? pick(() => true);
+      return { ...(keep || {}), type: v.name.trim(), givenAt: keep?.givenAt ?? null, nextDueAt: due };
+    });
+}
+
+/** Website vaccines Buloo would refuse: new (no `givenAt` in Buloo) and without a due date (422). */
+export function vaccinesWithoutDate(vaccines: { name: string; due?: Date | string | null }[] | undefined, current: BulooMedical["vaccinations"]) {
+  return vaccinationsFromWeb(vaccines, current).filter((v) => !v.givenAt && !v.nextDueAt).map((v) => v.type);
+}
+
+/** Buloo medications → the website's one-line "meds" text. */
+export const medsText = (m?: BulooMedical["medications"] | null) => (m || []).map((x) => x.name).filter(Boolean).join(", ") || undefined;
+
+/** The website's "meds" text → Buloo medications (comma separated); a name already in Buloo keeps its dose/frequency. */
+export function medicationsFromWeb(meds: string | undefined | null, current: BulooMedical["medications"]): BulooMedical["medications"] {
+  const keep = new Map(current.map((m) => [norm(m.name), m]));
+  const names = [...new Set((meds || "").split(/[,\n]/).map((x) => x.trim().slice(0, 120)).filter(Boolean))].slice(0, 10);
+  return names.map((name) => keep.get(norm(name)) ?? { name, dose: null, frequency: null, since: null });
+}
+
+// ---- Buloo pet → website PetView -------------------------------------------
+
+const WEB_BREED = /^Ras \(dari website\): (.+)$/m;
+
+/**
+ * A Buloo pet in the shape the pet pages already use (`PetView`), so the
+ * components barely change. `_id` is the Buloo pet id. Archived pets and
+ * species the website does not show (rabbit, bird…) → null.
+ */
+export function petViewFromBuloo(bp: BulooPet, share?: { views: number; signups: number }): PetView | null {
+  const species = toWebSpecies(bp.species?.name);
+  if (!species || !bp.isActive) return null;
+  const a = bp.appProfile;
+  const c = bp.clothingSize;
+  const m = bp.medical;
+  return {
+    _id: bp.id,
+    name: bp.name,
+    species,
+    slug: bp.shareSlug || undefined,
+    photo: bp.photo?.url ? { url: bp.photo.mediumUrl || bp.photo.url } : undefined,
+    breed: bp.breed?.name || WEB_BREED.exec(bp.description || "")?.[1]?.trim() || undefined,
+    sex: toWebSex(bp.sex),
+    birthDate: bp.birthDate || undefined,
+    weightKg: validWeight(bp.weightKg) ? bp.weightKg : undefined,
+    size: toWebSize(c?.usualSize) as PetView["size"],
+    personality: a?.personality || [],
+    loves: a?.loves || [],
+    careful: a?.careful || [],
+    note: a?.note || undefined,
+    food: { main: a?.food?.main || undefined, portion: a?.food?.portion || undefined, times: a?.food?.times || [], treats: a?.food?.treats || undefined },
+    walks: a?.walks || [],
+    allergies: (m?.allergies || []).map((x) => x.name),
+    vaccines: (m?.vaccinations || []).map((v) => ({ name: v.type, due: v.nextDueAt || undefined })),
+    meds: medsText(m?.medications),
+    medsTime: a?.medsTime || undefined,
+    vet: m?.vet?.clinicName || undefined,
+    measurements: { neckCm: c?.neckCm ?? undefined, chestCm: c?.chestCm ?? undefined, backCm: c?.backCm ?? undefined },
+    share,
+    bulooLinked: true,
+  };
+}
+
+/** The website keys that live in Buloo's `appProfile` (the rest are pet fields / `medical`). */
+export const APP_PROFILE_FIELDS = ["personality", "loves", "careful", "food", "walks", "medsTime", "note"] as const;
+/** Website keys sent with `PATCH …/pets/:id` (incl. `medical`). */
+export const PET_PATCH_FIELDS = [...SHARED_PET_FIELDS, "vaccines", "meds"] as const;
+
+type AppSource = Partial<Pick<PetView, "personality" | "loves" | "careful" | "food" | "walks" | "medsTime" | "note">>;
+
+/** Body for `PUT …/app-profile`: always the whole object (fields left out become empty). */
+export function appProfileFromWeb(p: AppSource): BulooAppProfile {
+  const tags = (v?: string[]) => {
+    const seen = new Set<string>();
+    return (v || []).map((x) => x.trim().slice(0, 30)).filter((x) => x && !seen.has(norm(x)) && seen.add(norm(x))).slice(0, 8);
+  };
+  const times = (v: string[] | undefined, max: number) => [...new Set((v || []).filter((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)))].sort().slice(0, max);
+  const text = (v: string | undefined | null, max: number) => (v?.trim() ? v.trim().slice(0, max) : null);
+  return {
+    personality: tags(p.personality),
+    loves: tags(p.loves),
+    careful: tags(p.careful),
+    food: { main: text(p.food?.main, 80), portion: text(p.food?.portion, 40), times: times(p.food?.times, 6), treats: text(p.food?.treats, 80) },
+    walks: times(p.walks, 4),
+    medsTime: p.medsTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.medsTime) ? p.medsTime : null,
+    note: text(p.note, 300),
+  };
+}
+
+/** True when the owner filled in anything that goes to `appProfile`. */
+export const hasAppProfile = (p: AppSource) => {
+  const a = appProfileFromWeb(p);
+  return !!(a.personality.length || a.loves.length || a.careful.length || a.walks.length || a.food.times.length || a.food.main || a.food.portion || a.food.treats || a.medsTime || a.note);
+};
+
+/**
+ * Apply a sanitizePetPatch() result (Mongo-style `$set` / `$unset` with dotted
+ * keys) to a PetView, and say which top-level keys really changed.
+ */
+export function applyPetPatch(view: PetView, set: Record<string, unknown>, unset: Record<string, unknown>) {
+  const next: any = JSON.parse(JSON.stringify(view));
+  const put = (path: string, value: unknown) => {
+    const keys = path.split(".");
+    let o = next;
+    for (const k of keys.slice(0, -1)) o = o[k] ??= {};
+    if (value === undefined) delete o[keys[keys.length - 1]];
+    else o[keys[keys.length - 1]] = value instanceof Date ? value.toISOString() : value;
+  };
+  for (const [k, v] of Object.entries(set)) put(k, v);
+  for (const k of Object.keys(unset)) put(k, undefined);
+  const touched = [...new Set([...Object.keys(set), ...Object.keys(unset)].map((k) => k.split(".")[0]))];
+  const same = (k: string) => JSON.stringify(normView((view as any)[k])) === JSON.stringify(normView(next[k]));
+  return { next: next as PetView, changed: touched.filter((k) => !same(k)) };
+}
+
+/** Compare values the way they are stored (dates as YYYY-MM-DD, empty = missing). */
+function normView(v: unknown): unknown {
+  if (v === "" || v === null || v === undefined) return undefined;
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
+  if (Array.isArray(v)) return v.map(normView);
+  if (typeof v === "object") return Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, normView(x)]).filter(([, x]) => x !== undefined).sort());
+  return v;
+}
+
+// ---- address ---------------------------------------------------------------
+
+/** Website country names (checkout list) ↔ ISO-2 codes Buloo stores. */
+const COUNTRIES: [string, string][] = [
+  ["ID", "Indonesia"], ["SG", "Singapore"], ["MY", "Malaysia"], ["TH", "Thailand"], ["PH", "Philippines"], ["VN", "Vietnam"],
+  ["HK", "Hong Kong"], ["CN", "China"], ["JP", "Japan"], ["KR", "South Korea"], ["AU", "Australia"], ["NZ", "New Zealand"],
+  ["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"],
+];
+
+/** "Indonesia" / "id" / "UK" → "ID" / "GB"; empty → "ID" (Buloo's default); unknown → null. */
+export const toIso2 = (c?: string | null): string | null => {
+  const n = norm(c);
+  if (!n) return "ID";
+  if (n === "uk") return "GB";
+  if (/^[a-z]{2}$/.test(n)) return n.toUpperCase();
+  return COUNTRIES.find(([, name]) => norm(name) === n)?.[0] ?? null;
+};
+export const countryName = (code?: string | null) => (code ? COUNTRIES.find(([c]) => c === code.toUpperCase())?.[1] ?? code : undefined);
+
+export type WebAddress = { address?: string; district?: string; city?: string; zipCode?: string; country?: string };
+
+/**
+ * Website shipping address → Buloo `addressDetail`. Fields the website does not
+ * have (province, recipient) are kept from `current`. No street → null (Buloo
+ * requires it; `null` clears the address).
+ */
+export function addressDetailFromWeb(a: WebAddress | null | undefined, current?: BulooAddressDetail | null): BulooAddressDetail | null {
+  const t = (v: string | undefined | null, max: number) => (v?.trim() ? v.trim().slice(0, max) : null);
+  const street = t(a?.address, 255);
+  if (!street) return null;
+  return {
+    street,
+    district: t(a?.district, 80),
+    city: t(a?.city, 80),
+    province: current?.province ?? null,
+    postalCode: t(a?.zipCode, 10),
+    country: toIso2(a?.country) ?? current?.country ?? "ID",
+    recipientName: current?.recipientName ?? null,
+    recipientPhone: current?.recipientPhone ?? null,
+  };
+}
+
+/** Buloo `addressDetail` → the website shipping address shape (profile page, checkout). */
+export function webAddressFromBuloo(d?: BulooAddressDetail | null): WebAddress | null {
+  if (!d?.street) return null;
+  return { address: d.street, district: d.district || "", city: d.city || "", zipCode: d.postalCode || "", country: countryName(d.country) || "" };
 }

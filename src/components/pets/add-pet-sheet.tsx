@@ -32,14 +32,16 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
         body: JSON.stringify({ name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}) }),
       });
       const body = await res.json();
-      if (!res.ok || !body.success) throw new Error();
+      if (!res.ok || !body.success) throw new Error(body?.code);
       onClose();
       setName("");
       setWeight("");
       router.push(`/pets/${body.data._id}`);
       router.refresh();
-    } catch {
-      setError(t("pets.err"));
+    } catch (e: any) {
+      // LL-046: in buloo mode the pet goes straight to Buloo
+      const code = e?.message;
+      setError(t(code === "not_linked" || code === "needs_shop" ? "pets.notLinked" : code === "buloo_unavailable" ? "pets.errBuloo" : "pets.err"));
     } finally {
       setBusy(false);
     }

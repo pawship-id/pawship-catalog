@@ -24,12 +24,21 @@ export default function UpdateProfilePage() {
     fetchUser();
   }, [userId]);
 
+  // LL-046 (BULOO_DATA_SOURCE=buloo): a linked retail customer's profile is read from Buloo, read-only here
+  const [buloo, setBuloo] = useState<{ fullName: string; address: Record<string, string>; unavailable: boolean } | null>(null);
+
   const fetchUser = async () => {
     try {
       setLoading(true);
       const response = await getById<UserData>("/api/admin/users", userId);
       if (response.data) {
         setUser(response.data);
+        if (response.data.role === "retail") {
+          const p = await fetch(`/api/admin/users/${userId}/profile`).then((r) => r.json()).catch(() => null);
+          if (p?.data?.bulooManaged) {
+            setBuloo({ fullName: p.data.fullName, address: p.data.retailProfile?.shippingAddress || {}, unavailable: !!p.data.bulooUnavailable });
+          }
+        }
       }
     } catch (error: any) {
       setError(error.message);
@@ -114,6 +123,25 @@ export default function UpdateProfilePage() {
         <LoadingPage />
       ) : error ? (
         <ErrorPage errorMessage={error} url="/dashboard/users" />
+      ) : buloo ? (
+        <div className="max-w-xl space-y-3 rounded-lg border p-5">
+          <p className="font-semibold">{buloo.fullName}</p>
+          {buloo.unavailable ? (
+            <p className="text-sm text-muted-foreground">Buloo cannot be read right now. Try again later.</p>
+          ) : (
+            <dl className="grid grid-cols-[120px_1fr] gap-y-1 text-sm">
+              {(["address", "district", "city", "zipCode", "country"] as const).map((k) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd>{buloo.address[k] || "-"}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="text-sm text-muted-foreground">
+            This retail customer&apos;s profile is managed in Buloo (the store system). Change it in Buloo; this page is read-only.
+          </p>
+        </div>
       ) : (
         <ProfileForm
           userId={userId}

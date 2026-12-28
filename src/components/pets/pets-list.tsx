@@ -9,8 +9,12 @@ import WeightReminder from "./weight-reminder";
 import { useLanguage } from "@/context/LanguageContext";
 import { ageText, profileScore, type PetView } from "@/lib/pets";
 
-/** /pets: every pet of the pawrent, each opening its own page; ＋ adds one. */
-export default function PetsList({ pets }: { pets: PetView[] }) {
+/**
+ * /pets: every pet of the pawrent, each opening its own page; ＋ adds one.
+ * LL-046 (BULOO_DATA_SOURCE=buloo): `unavailable` = Buloo could not be read;
+ * `canAdd` = false while the account is not linked to its Buloo customer.
+ */
+export default function PetsList({ pets, unavailable = false, canAdd = true }: { pets: PetView[]; unavailable?: boolean; canAdd?: boolean }) {
   const { t, lang } = useLanguage();
   const [adding, setAdding] = useState(false);
 
@@ -18,12 +22,22 @@ export default function PetsList({ pets }: { pets: PetView[] }) {
     <div className="mx-auto w-full max-w-[640px] px-4 pb-10 pt-4">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="font-display text-[28px] font-extrabold tracking-[-.01em] text-ink">{t("pets.title")}</h1>
-        <button type="button" onClick={() => setAdding(true)} className="h-11 rounded-full bg-coral px-4 text-sm font-extrabold text-white">
-          {t("pets.addCta")}
-        </button>
+        {canAdd && !unavailable && (
+          <button type="button" onClick={() => setAdding(true)} className="h-11 rounded-full bg-coral px-4 text-sm font-extrabold text-white">
+            {t("pets.addCta")}
+          </button>
+        )}
       </div>
 
-      {pets.length === 0 ? (
+      {unavailable ? (
+        <div role="status" className="rounded-3xl border border-line bg-white p-6 text-center text-sm text-ink-2">
+          {t("pets.unavailable")}
+        </div>
+      ) : !canAdd && pets.length === 0 ? (
+        <div role="status" className="rounded-3xl border border-dashed border-line bg-white p-6 text-center text-sm text-ink-2">
+          {t("pets.notLinked")}
+        </div>
+      ) : pets.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-white p-6 text-center">
           <p className="text-4xl">🐾</p>
           <p className="mt-2 text-sm text-ink-2">{t("pets.empty")}</p>

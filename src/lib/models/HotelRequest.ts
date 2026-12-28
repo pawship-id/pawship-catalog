@@ -9,6 +9,8 @@ export interface IHotelRequest extends Document {
   ref: string;
   ownerId: Types.ObjectId;
   petIds: Types.ObjectId[];
+  /** BULOO_DATA_SOURCE=buloo: the pets' Buloo ids (petIds stays empty) */
+  bulooPetIds?: string[];
   /** pet names at the time of the request, for staff */
   petNames: string[];
   checkIn: Date;
@@ -24,6 +26,7 @@ const HotelRequestSchema = new Schema<IHotelRequest>(
     ref: { type: String, required: true, unique: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     petIds: [{ type: Schema.Types.ObjectId, ref: "Pet" }],
+    bulooPetIds: { type: [String], default: undefined },
     petNames: [String],
     checkIn: { type: Date, required: true },
     checkOut: { type: Date, required: true },

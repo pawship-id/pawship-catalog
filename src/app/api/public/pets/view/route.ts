@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import Pet from "@/lib/models/Pet";
 import { REF_COOKIE } from "@/lib/referral";
+import PetShareStat from "@/lib/models/PetShareStat";
+import { dataSource } from "@/lib/buloo-rules";
+import { getPublicPet } from "@/lib/data/pets";
 
 /**
  * Someone opened a shared pet link (pawship.id/<slug>): count one view per
@@ -16,10 +19,13 @@ export async function POST(req: NextRequest) {
   const seenKey = `pw_seen_${slug}`;
   const res = NextResponse.json({ success: true });
   await dbConnect();
-  const exists = await Pet.exists({ slug });
+  const buloo = dataSource() === "buloo";
+  // buloo: the pet lives in Buloo (cached read), the counts stay here (pet_share_stats, by slug)
+  const exists = buloo ? await getPublicPet(slug).catch(() => null) : await Pet.exists({ slug });
   if (!exists) return NextResponse.json({ success: false }, { status: 404 });
   if (!req.cookies.get(seenKey)) {
-    await Pet.updateOne({ slug }, { $inc: { "share.views": 1 } });
+    if (buloo) await PetShareStat.updateOne({ slug }, { $inc: { views: 1 }, $setOnInsert: { signups: 0 } }, { upsert: true });
+    else await Pet.updateOne({ slug }, { $inc: { "share.views": 1 } });
     res.cookies.set(seenKey, "1", { path: "/", maxAge: 86400, sameSite: "lax", httpOnly: true });
   }
   res.cookies.set(REF_COOKIE, slug, { path: "/", maxAge: 30 * 86400, sameSite: "lax", httpOnly: true });
