@@ -455,11 +455,11 @@ function EditSheet({
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div>
+              <div className="min-w-0">
                 <label className={LABEL} htmlFor="pe-bday">{t("pets.birthday")}</label>
                 <input id="pe-bday" type="date" max={today} className={INPUT} value={f.birthDate} onChange={(e) => set("birthDate", e.target.value)} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className={LABEL} htmlFor="pe-weight">{t("pets.weight")}</label>
                 <input id="pe-weight" inputMode="decimal" autoFocus={focusWeight} className={INPUT} value={f.weightKg} onChange={(e) => set("weightKg", e.target.value)} />
               </div>
@@ -496,7 +496,7 @@ function EditSheet({
             <span className={LABEL}>{t("pets.vaccines")}</span>
             <div className="grid gap-2">
               {f.vaccines.map((v, i) => (
-                <div key={i} className="grid grid-cols-[1fr_1fr] gap-2">
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                   <input
                     aria-label={t("pets.vaccineName")}
                     className={INPUT}
