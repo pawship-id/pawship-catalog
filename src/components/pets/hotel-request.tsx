@@ -112,11 +112,11 @@ export default function HotelRequestForm({ pets }: { pets: PetView[] }) {
 
       <h2 className="mb-2 mt-5 text-xs font-extrabold uppercase tracking-[.06em] text-ink-3">{t("hotel.dates")}</h2>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs font-bold text-ink-2">
+        <label className="min-w-0 text-xs font-bold text-ink-2">
           {t("hotel.in")}
           <input type="date" min={today} value={checkIn} onChange={(e) => setCheckIn(e.target.value)} className={cn(INPUT, "mt-1")} />
         </label>
-        <label className="text-xs font-bold text-ink-2">
+        <label className="min-w-0 text-xs font-bold text-ink-2">
           {t("hotel.out")}
           <input type="date" min={checkIn || today} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className={cn(INPUT, "mt-1")} />
         </label>

@@ -240,16 +240,16 @@ export default function ProfilePage() {
     <div className="container mx-auto px-4 py-8 max-w-6xl">
       <WaVerifyBanner phone={(profile as any).phoneNumber || ""} />
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">My Profile</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold">My Profile</h1>
           <p className="text-muted-foreground mt-1">
             Manage your profile and account settings
           </p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="gap-2">
+            <Button variant="outline" className="gap-2 self-start sm:self-auto">
               <Lock className="h-4 w-4" />
               Security
               <ChevronDown className="h-4 w-4" />
@@ -265,7 +265,7 @@ export default function ProfilePage() {
       </div>
 
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-4 sm:p-6">
           <form onSubmit={handleProfileUpdate} className="space-y-6">
             {/* Profile Information Section */}
             <div>
@@ -490,7 +490,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="flex justify-between pt-4">
+            <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-between">
               <Button
                 type="button"
                 variant="outline"
@@ -502,7 +502,7 @@ export default function ProfilePage() {
               <Button
                 type="submit"
                 disabled={saving}
-                className="gap-2 cursor-pointer"
+                className="gap-2 cursor-pointer w-full sm:w-auto"
               >
                 <Save className="h-4 w-4" />
                 {saving ? "Saving..." : "Save Changes"}
@@ -515,7 +515,7 @@ export default function ProfilePage() {
       {/* Change Password Modal */}
       {showChangePassword && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md">
+          <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto">
             <CardHeader>
               <CardTitle>Change Password</CardTitle>
             </CardHeader>
@@ -560,7 +560,7 @@ export default function ProfilePage() {
                   />
                 </div>
 
-                <div className="flex gap-2 justify-end pt-4">
+                <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
                   <Button
                     type="button"
                     variant="outline"
