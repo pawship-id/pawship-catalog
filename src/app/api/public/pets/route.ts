@@ -10,6 +10,9 @@ import { pushMyPetChange, syncMyPets } from "@/lib/buloo";
 import { dataSource } from "@/lib/buloo-rules";
 import { bulooAddPet } from "@/lib/buloo-pets";
 
+/** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
+export const maxDuration = 30;
+
 /** The logged-in pawrent's pets (website + Buloo, synced at most every 5 minutes). */
 export async function GET() {
   const session = await getServerSession(authOptions);

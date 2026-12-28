@@ -5,6 +5,9 @@ import { authOptions } from "@/lib/auth";
 import { json } from "@/lib/auth-otp";
 import { ensurePetSlug } from "@/lib/data/pets";
 
+/** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
+export const maxDuration = 30;
+
 /** Make (once) and return the pet's public link pawship.id/<slug> for the share card. */
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);

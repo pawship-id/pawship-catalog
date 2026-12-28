@@ -100,12 +100,14 @@ export async function bulooAddPet(userId: string, input: any): Promise<Result> {
   const species = input.species === "cat" ? "cat" : input.species === "dog" ? "dog" : null;
   if (!name || !species) return fail(400, "bad_input");
   try {
-    if ((await getPets(c.customerId)).length >= 20) return fail(400, "too_many");
     const { set, unset } = sanitizePetPatch({ ...input, name, species });
     const { next } = applyPetPatch(blankView(name, species), set, unset);
     const noDate = vaccinesWithoutDate(next.vaccines, []);
     if (noDate.length) return fail(422, "vaccine_needs_date", { vaccines: noDate });
-    let pet = await createBulooPet(c.customerId, userId, petCreateBody(next as WebPet, await getPetOptions()));
+    // both are reads Buloo answers in 1–2 s each: ask at the same time
+    const [pets, options] = await Promise.all([getPets(c.customerId), getPetOptions()]);
+    if (pets.length >= 20) return fail(400, "too_many");
+    let pet = await createBulooPet(c.customerId, userId, petCreateBody(next as WebPet, options));
     if (hasAppProfile(next)) pet = await putBulooAppProfile(c.customerId, pet.id, appProfileFromWeb(next));
     bustPets(c.customerId);
     return ok({ data: { _id: pet.id, name: pet.name, species } }, 201);

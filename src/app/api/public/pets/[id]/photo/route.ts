@@ -9,6 +9,9 @@ import { deleteFileFromCloudinary, uploadFileToCloudinary } from "@/lib/helpers/
 import { dataSource } from "@/lib/buloo-rules";
 import { bulooPetPhoto } from "@/lib/buloo-pets";
 
+/** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
+export const maxDuration = 60;
+
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 
