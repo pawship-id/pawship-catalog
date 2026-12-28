@@ -11,6 +11,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (!session?.user?.id) return json({ success: false, code: "unauthorized" }, 401);
   const { id } = await params;
   if (!Types.ObjectId.isValid(id)) return json({ success: false, code: "not_found" }, 404);
-  const slug = await ensurePetSlug(session.user.id, id);
+  const slug = await ensurePetSlug(session.user.id, id).catch((e) => {
+    console.warn("[pets] share slug:", e?.message || e);
+    return undefined;
+  });
+  if (slug === undefined) return json({ success: false, code: "buloo_unavailable" }, 502);
   return slug ? json({ success: true, data: { slug } }) : json({ success: false, code: "not_found" }, 404);
 }

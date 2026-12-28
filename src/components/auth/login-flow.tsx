@@ -417,7 +417,11 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
     setBusy(true);
     const res = await post("/api/public/pets", { name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}) });
     setBusy(false);
-    if (!res.success) return setError(t("login.error"));
+    if (!res.success) {
+      // LL-046 (BULOO_DATA_SOURCE=buloo): the pet goes straight to Buloo; say why it did not
+      const code = res.code as string;
+      return setError(t(code === "not_linked" || code === "needs_shop" ? "pets.notLinked" : code === "buloo_unavailable" ? "pets.errBuloo" : "login.error"));
+    }
     onSaved(res.data.name);
   };
 

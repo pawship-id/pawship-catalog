@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getMyPets } from "@/lib/data/pets";
+import { loadMyPets } from "@/lib/data/pets";
 import PetsList from "@/components/pets/pets-list";
 import BulooLinkCard from "@/components/pets/buloo-link-card";
 import dbConnect from "@/lib/mongodb";
@@ -17,13 +17,13 @@ export default async function PetsPage() {
   // LL-046: link the account if still unlinked, and bring in pets added at the salon (max. every 5 minutes)
   await dbConnect();
   await syncMyPets(session.user.id);
-  const pets = await getMyPets(session.user.id);
+  const { pets, unavailable, linked } = await loadMyPets(session.user.id);
   return (
     <>
       <div className="mx-auto w-full max-w-[640px] px-4 pt-4 empty:hidden">
         <BulooLinkCard userId={session.user.id} />
       </div>
-      <PetsList pets={pets} />
+      <PetsList pets={pets} unavailable={unavailable} canAdd={linked} />
     </>
   );
 }

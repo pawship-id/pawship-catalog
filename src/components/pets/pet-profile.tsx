@@ -7,8 +7,9 @@ import { ChevronLeft, Camera, Share2 } from "lucide-react";
 import BottomSheet from "@/components/site/bottom-sheet";
 import PetAvatar from "./pet-avatar";
 import WeightReminder from "./weight-reminder";
+import { prepareUploadPhoto } from "@/lib/image-upload";
 import { useLanguage } from "@/context/LanguageContext";
-import { PET_SIZES, TAGS, ageText, daysUntil, profileScore, type PetView } from "@/lib/pets";
+import { petSizeChoices, TAGS, ageText, daysUntil, profileScore, type PetView } from "@/lib/pets";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.success) {
-      flash(t("pets.err"));
+      flash(errText(body));
       return false;
     }
     setPet(body.data);
@@ -76,12 +77,21 @@ export default function PetProfile({ initial }: { initial: PetView }) {
     return true;
   };
 
-  const uploadPhoto = async (file: File) => {
-    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
+  const uploadPhoto = async (picked: File) => {
+    // HEIC from iPhones often has an empty type: judge by the name too
+    const image = /^image\/(jpeg|png|webp|heic|heif)$/.test(picked.type) || /\.(heic|heif)$/i.test(picked.name);
+    if (!image || picked.size > 20 * 1024 * 1024) {
       flash(t("pets.photoErr"));
       return;
     }
     setUploading(true);
+    // LL-046: Buloo takes JPG/PNG/WebP only → convert (HEIC) and shrink in the browser
+    const ready = await prepareUploadPhoto(picked);
+    const file = ready ?? (/^image\/(jpeg|png|webp)$/.test(picked.type) && picked.size <= 5 * 1024 * 1024 ? picked : null);
+    if (!file) {
+      setUploading(false);
+      return flash(t("pets.photoReadErr"));
+    }
     const form = new FormData();
     form.append("photo", file);
     const res = await fetch(`/api/public/pets/${pet._id}/photo`, { method: "POST", body: form }).catch(() => null);
@@ -99,7 +109,24 @@ export default function PetProfile({ initial }: { initial: PetView }) {
     if (res.ok) {
       router.push("/pets");
       router.refresh();
-    } else flash(t("pets.err"));
+    } else flash(errText(await res.json().catch(() => ({}))));
+  };
+
+  /** API error → message (LL-046: Buloo is the store; its answers are explained, not hidden). */
+  const errText = (body: any) => {
+    switch (body?.code) {
+      case "pet_has_open_booking":
+        return t("pets.openBooking", { name: pet.name, bookings: (body.bookings || []).map((b: any) => b.number).filter(Boolean).join(", ") || "-" });
+      case "vaccine_needs_date":
+        return t("pets.vaccineNeedsDate", { list: (body.vaccines || []).join(", ") });
+      case "buloo_unavailable":
+        return t("pets.errBuloo");
+      case "not_linked":
+      case "needs_shop":
+        return t("pets.notLinked");
+      default:
+        return t("pets.err");
+    }
   };
 
   const score = profileScore(pet);
@@ -147,7 +174,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
         <input
           ref={fileRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -378,7 +405,7 @@ function EditSheet({
     <>
       <span className={LABEL}>{t("pets.size")}</span>
       <div className="grid grid-cols-6 gap-1.5">
-        {PET_SIZES.map((s) => (
+        {petSizeChoices(pet.size).map((s) => (
           <button
             key={s}
             type="button"

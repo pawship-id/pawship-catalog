@@ -1,7 +1,7 @@
 import Link from "next/link";
 import SetupCard from "@/components/home/setup-card";
 import PetDashboard, { SecHead } from "@/components/home/pet-day-board";
-import { getMyPets } from "@/lib/data/pets";
+import { loadMyPets } from "@/lib/data/pets";
 import BulooLinkCard from "@/components/pets/buloo-link-card";
 import dbConnect from "@/lib/mongodb";
 import { syncMyPets } from "@/lib/buloo";
@@ -32,8 +32,8 @@ export default async function PawrentHome({
   // LL-046: link if still unlinked + salon pets (rate-limited inside), before the pets are read
   await dbConnect();
   await syncMyPets(userId);
-  const [pets, t, stays, last, rewards] = await Promise.all([
-    getMyPets(userId),
+  const [{ pets }, t, stays, last, rewards] = await Promise.all([
+    loadMyPets(userId), // never throws: Buloo down + nothing cached → the home shows no pet row
     getT(),
     getUpcomingStays(userId),
     getLastOrderItem(userId),

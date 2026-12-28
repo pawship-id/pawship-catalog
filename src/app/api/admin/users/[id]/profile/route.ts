@@ -1,6 +1,11 @@
 import User from "@/lib/models/User";
 import dbConnect from "@/lib/mongodb";
 import { NextRequest, NextResponse } from "next/server";
+import { dataSource } from "@/lib/buloo-rules";
+import { readBulooProfile } from "@/lib/buloo-profile";
+
+/** BULOO_DATA_SOURCE=buloo: a linked retail customer's profile lives in Buloo; the website admin only reads it (PLAN §9 no. 6). */
+const bulooManaged = (user: any) => dataSource() === "buloo" && user?.role === "retail" && !!user?.bulooCustomerId;
 
 interface Context {
   params: Promise<{ id: string }>;
@@ -19,6 +24,13 @@ export async function PUT(req: NextRequest, { params }: Context) {
       return NextResponse.json(
         { success: false, message: "User not found" },
         { status: 404 }
+      );
+    }
+
+    if (bulooManaged(user)) {
+      return NextResponse.json(
+        { success: false, message: "This customer's profile is managed in Buloo. Change it there." },
+        { status: 409 }
       );
     }
 
@@ -74,13 +86,32 @@ export async function GET(req: NextRequest, { params }: Context) {
     const { id } = await params;
 
     const user = await User.findById(id).select(
-      "fullName email role resellerProfile retailProfile"
+      "fullName email role resellerProfile retailProfile bulooCustomerId"
     );
 
     if (!user) {
       return NextResponse.json(
         { success: false, message: "User not found" },
         { status: 404 }
+      );
+    }
+
+    if (bulooManaged(user)) {
+      const p = await readBulooProfile(user as any);
+      return NextResponse.json(
+        {
+          success: true,
+          data: {
+            _id: user._id,
+            fullName: p.name,
+            email: user.email,
+            role: user.role,
+            retailProfile: { shippingAddress: p.address || {} },
+            bulooManaged: true,
+            bulooUnavailable: !!p.unavailable,
+          },
+        },
+        { status: 200 }
       );
     }
 

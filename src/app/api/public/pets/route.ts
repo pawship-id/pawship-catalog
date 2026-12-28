@@ -7,6 +7,8 @@ import { json } from "@/lib/auth-otp";
 import { getMyPets } from "@/lib/data/pets";
 import { sanitizePetPatch } from "@/lib/pets";
 import { pushMyPetChange, syncMyPets } from "@/lib/buloo";
+import { dataSource } from "@/lib/buloo-rules";
+import { bulooAddPet } from "@/lib/buloo-pets";
 
 /** The logged-in pawrent's pets (website + Buloo, synced at most every 5 minutes). */
 export async function GET() {
@@ -14,7 +16,11 @@ export async function GET() {
   if (!session?.user?.id) return json({ success: false, code: "unauthorized" }, 401);
   await dbConnect();
   await syncMyPets(session.user.id);
-  return json({ success: true, data: await getMyPets(session.user.id) });
+  try {
+    return json({ success: true, data: await getMyPets(session.user.id) });
+  } catch {
+    return json({ success: false, code: "buloo_unavailable" }, 502); // BULOO_DATA_SOURCE=buloo and Buloo cannot be read
+  }
 }
 
 /** Add a pet: name + dog/cat, plus any profile field (sign-up "Meet your pet", /pets "＋ Add"). */
@@ -22,6 +28,11 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return json({ success: false, code: "unauthorized" }, 401);
   const body = await req.json().catch(() => ({}));
+  await dbConnect();
+  if (dataSource() === "buloo") {
+    const r = await bulooAddPet(session.user.id, body);
+    return json(r.body, r.status);
+  }
   const name = String(body.name || "").trim().slice(0, 40);
   const species = body.species === "cat" ? "cat" : body.species === "dog" ? "dog" : null;
   if (!name || !species) return json({ success: false, code: "bad_input" }, 400);

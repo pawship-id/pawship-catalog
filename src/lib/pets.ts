@@ -2,9 +2,14 @@
  * Pet profile helpers shared by the API (server) and the pet pages (client).
  * No database imports here.
  */
+import { BULOO_RULES } from "@/lib/buloo-rules";
 
 export const PET_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3L", "4L", "5L", "6L", "7L"] as const;
 export type PetSize = (typeof PET_SIZES)[number];
+
+/** Sizes offered in the pet form. XXS is not a Buloo size (BULOO_RULES.offerXXS); a pet that has it keeps it. */
+export const petSizeChoices = (current?: string) =>
+  PET_SIZES.filter((s) => s !== "XXS" || BULOO_RULES.offerXXS || current === "XXS");
 
 /** Tag suggestions from the design (`pet` screen). The pawrent can also type their own. */
 export const TAGS = {

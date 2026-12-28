@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getPublicPet, RESERVED } from "@/lib/data/pets";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getPublicPet, oldSlugRedirect, RESERVED } from "@/lib/data/pets";
 import { getT } from "@/lib/i18n/server";
 import { FIRST_GROOM_PROMO } from "@/lib/data/services";
 import PetAvatar from "@/components/pets/pet-avatar";
@@ -31,8 +31,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function PublicPetPage({ params }: Props) {
   const { petSlug } = await params;
-  const pet = await load(petSlug);
-  if (!pet) notFound();
+  const pet = await load(petSlug).catch(() => null);
+  if (!pet) {
+    // PLAN §6: a shared link whose pet got another slug in Buloo
+    const moved = RESERVED.has(petSlug) ? null : await oldSlugRedirect(petSlug.toLowerCase()).catch(() => null);
+    if (moved) permanentRedirect(`/${moved}`);
+    notFound();
+  }
   const t = await getT();
   const line = [pet.breed, pet.size ? `size ${pet.size}` : ""].filter(Boolean).join(" · ");
   const tags = [...(pet.personality || []), ...(pet.loves || [])].slice(0, 4);

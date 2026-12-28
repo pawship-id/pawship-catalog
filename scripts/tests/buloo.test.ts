@@ -2,7 +2,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  addressDetailFromWeb,
   addressLine,
+  appProfileFromWeb,
+  applyPetPatch,
+  hasAppProfile,
+  medicationsFromWeb,
+  petViewFromBuloo,
+  toIso2,
+  vaccinationsFromWeb,
+  vaccinesWithoutDate,
+  webAddressFromBuloo,
   decideLookup,
   gapFields,
   petCreateBody,
@@ -170,4 +180,140 @@ test("pet links: same name + species is linked once, the rest is created", () =>
   assert.deepEqual(plan.create.map((p) => p._id), ["l2", "l3", "l4"]); // archived Cici is not matched
   // a Buloo pet the user removed on the website (or linked elsewhere) is not matched
   assert.deepEqual(planPetLinks([local[0]], r, new Set(["bp-mochi"])).create.map((p) => p._id), ["l1"]);
+});
+
+// ---- BULOO_DATA_SOURCE=buloo (kontrak 27 Des 2026) --------------------------
+
+test("Buloo pet → PetView: app profile, medical, photo, slug; archived and other species → null", () => {
+  const bp = remote({
+    id: "bp9",
+    sex: "female",
+    weightKg: 0,
+    description: "Ras (dari website): Mix kampung",
+    breed: null,
+    clothingSize: { chestCm: 40, neckCm: null, backCm: 30, usualSize: "2L" },
+    medical: {
+      allergies: [{ name: "Ayam", severity: "severe" }],
+      conditions: [],
+      medications: [{ name: "Apoquel", frequency: "1x sehari" }, { name: "Vitamin" }],
+      vaccinations: [{ type: "Rabies", givenAt: null, nextDueAt: "2027-03-01" }],
+      vet: { clinicName: "Klinik A", phone: null },
+    },
+    photo: { url: "https://x/full.webp", mediumUrl: "https://x/800.webp" },
+    appProfile: { personality: ["😴 Lazy"], loves: [], careful: ["Dryer"], food: { main: "RC", times: ["07:00"] }, walks: ["17:00"], medsTime: "08:00", note: "pelan" },
+    shareSlug: "mochi-2",
+  });
+  const v = petViewFromBuloo(bp, { views: 3, signups: 1 })!;
+  assert.equal(v._id, "bp9");
+  assert.equal(v.sex, "girl");
+  assert.equal(v.breed, "Mix kampung"); // breed the website sent as text
+  assert.equal(v.weightKg, undefined); // 0 is not a weight
+  assert.equal(v.size, "XXL");
+  assert.deepEqual(v.measurements, { neckCm: undefined, chestCm: 40, backCm: 30 });
+  assert.deepEqual(v.allergies, ["Ayam"]);
+  assert.deepEqual(v.vaccines, [{ name: "Rabies", due: "2027-03-01" }]);
+  assert.equal(v.meds, "Apoquel, Vitamin");
+  assert.equal(v.photo?.url, "https://x/800.webp");
+  assert.equal(v.slug, "mochi-2");
+  assert.deepEqual(v.personality, ["😴 Lazy"]);
+  assert.deepEqual(v.food, { main: "RC", portion: undefined, times: ["07:00"], treats: undefined });
+  assert.equal(v.medsTime, "08:00");
+  assert.deepEqual(v.share, { views: 3, signups: 1 });
+  assert.equal(petViewFromBuloo({ ...bp, isActive: false }), null);
+  assert.equal(petViewFromBuloo({ ...bp, species: { id: "x", name: "Kelinci" } }), null);
+  // no appProfile yet → empty lists, not undefined
+  const empty = petViewFromBuloo(remote({ appProfile: null, medical: undefined }))!;
+  assert.deepEqual([empty.personality, empty.walks, empty.food.times, empty.vaccines], [[], [], [], []]);
+});
+
+test("app profile body: whole object, limits, dedupe, HH:mm only", () => {
+  const a = appProfileFromWeb({
+    personality: ["Lazy", "lazy", " Zoomies ", "a".repeat(40), "1", "2", "3", "4", "5", "6"],
+    food: { main: "  RC  ", times: ["18:00", "07:00", "7:00", "25:00"] },
+    walks: ["07:30"],
+    medsTime: "8:00",
+  });
+  assert.deepEqual(a.personality, ["Lazy", "Zoomies", "a".repeat(30), "1", "2", "3", "4", "5"]);
+  assert.deepEqual(a.loves, []);
+  assert.deepEqual(a.food, { main: "RC", portion: null, times: ["07:00", "18:00"], treats: null });
+  assert.equal(a.medsTime, null);
+  assert.equal(a.note, null);
+  assert.equal(hasAppProfile({ personality: [], food: { times: [] }, walks: [] }), false);
+  assert.equal(hasAppProfile({ note: "x" }), true);
+});
+
+test("vaccines: keep staff givenAt, new ones with nextDueAt only; no date → refused", () => {
+  const current = [
+    { type: "Rabies", givenAt: "2026-01-01", nextDueAt: "2027-01-01" },
+    { type: "F3", givenAt: "2026-02-01", nextDueAt: null },
+  ];
+  const out = vaccinationsFromWeb(
+    [{ name: "rabies", due: "2027-01-01" }, { name: "F3" }, { name: "DHPP", due: "2027-05-05" }, { name: " " }],
+    current,
+  );
+  assert.deepEqual(out, [
+    { type: "rabies", givenAt: "2026-01-01", nextDueAt: "2027-01-01" },
+    { type: "F3", givenAt: "2026-02-01", nextDueAt: null },
+    { type: "DHPP", givenAt: null, nextDueAt: "2027-05-05" },
+  ]);
+  assert.deepEqual(vaccinesWithoutDate([{ name: "F3" }, { name: "Baru" }], current), ["Baru"]);
+});
+
+test("meds text ↔ medications: known names keep dose/frequency", () => {
+  const cur = [{ name: "Apoquel", dose: "5mg", frequency: "1x", since: null }];
+  assert.deepEqual(medicationsFromWeb("apoquel, Vitamin B", cur), [cur[0], { name: "Vitamin B", dose: null, frequency: null, since: null }]);
+  assert.deepEqual(medicationsFromWeb("", cur), []);
+});
+
+test("patch body carries vaccines/meds inside the whole medical file", () => {
+  const medical = {
+    allergies: [{ name: "Ayam", severity: "severe" as const }],
+    conditions: [{ name: "Kulit" }],
+    medications: [],
+    vaccinations: [],
+    vet: { clinicName: "A", phone: "021" },
+  };
+  const body: any = petPatchBody({ name: "M", species: "dog", vaccines: [{ name: "Rabies", due: "2027-01-01" }], meds: "Apoquel" }, ["vaccines", "meds"], null, medical);
+  assert.deepEqual(body.medical.conditions, [{ name: "Kulit" }]);
+  assert.deepEqual(body.medical.allergies, medical.allergies);
+  assert.deepEqual(body.medical.vaccinations, [{ type: "Rabies", givenAt: null, nextDueAt: "2027-01-01" }]);
+  assert.deepEqual(body.medical.medications, [{ name: "Apoquel", dose: null, frequency: null, since: null }]);
+  // create: vaccines/meds open a medical file too
+  const created: any = petCreateBody({ name: "M", species: "dog", vaccines: [{ name: "Rabies", due: "2027-01-01" }] }, OPTS);
+  assert.equal(created.medical.vaccinations.length, 1);
+});
+
+test("applyPetPatch: dotted keys, unset, only real changes reported", () => {
+  const view = petViewFromBuloo(remote({ weightKg: 5, birthDate: "2024-03-01" }))!;
+  const { next, changed } = applyPetPatch(view, { "food.main": "RC", weightKg: 5, birthDate: new Date("2024-03-01") }, { breed: "" });
+  assert.equal(next.food.main, "RC");
+  assert.deepEqual(changed.sort(), ["food"]); // same weight / date are not changes; breed was already empty
+});
+
+test("address: website ↔ addressDetail, country ISO-2, staff fields kept", () => {
+  assert.equal(toIso2("Indonesia"), "ID");
+  assert.equal(toIso2("UK"), "GB");
+  assert.equal(toIso2(""), "ID");
+  assert.equal(toIso2("Narnia"), null);
+  const d = addressDetailFromWeb(
+    { address: " Jl. Mawar 1 ", district: "Gubeng", city: "Surabaya", zipCode: "60281", country: "Indonesia" },
+    { street: "old", province: "Jawa Timur", recipientName: "Sa", recipientPhone: "+62812" },
+  );
+  assert.deepEqual(d, { street: "Jl. Mawar 1", district: "Gubeng", city: "Surabaya", province: "Jawa Timur", postalCode: "60281", country: "ID", recipientName: "Sa", recipientPhone: "+62812" });
+  assert.equal(addressDetailFromWeb({ address: "  ", city: "X" }), null);
+  assert.deepEqual(webAddressFromBuloo(d), { address: "Jl. Mawar 1", district: "Gubeng", city: "Surabaya", zipCode: "60281", country: "Indonesia" });
+  assert.equal(webAddressFromBuloo(null), null);
+});
+
+test("webhook signature: valid, tampered, old, malformed", async () => {
+  const { verifyBulooSignature, signBulooBody } = await import("../../src/lib/buloo-webhook.ts");
+  const body = '{"id":"evt_1","type":"pet.updated"}';
+  const now = 1_800_000_000;
+  const header = signBulooBody(body, "whsec_test", now);
+  assert.equal(verifyBulooSignature(body, header, "whsec_test", now + 10), true);
+  assert.equal(verifyBulooSignature(body + " ", header, "whsec_test", now), false); // body changed
+  assert.equal(verifyBulooSignature(body, header, "whsec_other", now), false);
+  assert.equal(verifyBulooSignature(body, header, "whsec_test", now + 301), false); // older than 5 minutes
+  assert.equal(verifyBulooSignature(body, "t=abc,v1=zz", "whsec_test", now), false);
+  assert.equal(verifyBulooSignature(body, null, "whsec_test", now), false);
 });

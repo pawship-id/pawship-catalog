@@ -15,6 +15,7 @@ import { after } from "next/server";
 import User from "@/lib/models/User";
 import Pet from "@/lib/models/Pet";
 import { rateLimit } from "@/lib/auth-otp";
+import { dataSource } from "@/lib/buloo-rules";
 import {
   SHARED_PET_FIELDS,
   addressLine,
@@ -27,20 +28,23 @@ import {
   sharedFieldsFromBuloo,
   toWebSize,
   toWebSpecies,
+  type BulooAddressDetail,
+  type BulooAppProfile,
   type BulooCustomer,
   type BulooPet,
+  type BulooPublicPet,
   type LinkIssue,
   type PetOptions,
   type WebPet,
 } from "@/lib/buloo-map";
 
 export { addressLine };
-export type { BulooCustomer, BulooPet, LinkIssue };
+export type { BulooCustomer, BulooPet, BulooPublicPet, LinkIssue };
 
 /** writes (create / edit) */
 const TIMEOUT_MS = 10_000;
 /** reads while a page renders or the user logs in: a slow Buloo must not hold the user for long */
-const UI_TIMEOUT_MS = 6_000;
+export const UI_TIMEOUT_MS = 6_000;
 
 export class BulooError extends Error {
   constructor(
@@ -49,6 +53,8 @@ export class BulooError extends Error {
     public requestId?: string,
     /** Buloo answered from its Idempotency-Key store (`Idempotent-Replayed: true`): an earlier answer, not a new check */
     public replayed = false,
+    /** e.g. 409 pet_has_open_booking → [{ bookingId, bookingNumber, scheduledAt }] */
+    public details?: unknown,
   ) {
     super(`Buloo ${status} ${code}${requestId ? ` (${requestId})` : ""}`);
   }
@@ -69,7 +75,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** One call to Buloo. Returns `{ status, data }`; throws BulooError on 4xx/5xx, timeout or network error. */
 export async function bulooFetch<T = any>(
   path: string,
-  opts: { method?: "GET" | "POST" | "PATCH"; body?: unknown; idempotencyKey?: string; timeoutMs?: number } = {},
+  opts: { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown; idempotencyKey?: string; timeoutMs?: number } = {},
   attempt = 0,
 ): Promise<{ status: number; data: T }> {
   if (!bulooEnabled()) throw new BulooError(0, "not_configured");
@@ -82,7 +88,9 @@ export async function bulooFetch<T = any>(
     Authorization: `Bearer ${process.env.BULOO_API_KEY}`,
     Accept: "application/json",
   };
-  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  // multipart (photo upload): fetch sets the boundary itself
+  const multipart = typeof FormData !== "undefined" && opts.body instanceof FormData;
+  if (opts.body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
 
   let res: Response;
@@ -90,7 +98,7 @@ export async function bulooFetch<T = any>(
     res = await fetch(`${process.env.BULOO_API_URL!.replace(/\/+$/, "")}${path}`, {
       method: opts.method || "GET",
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: multipart ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
       cache: "no-store",
     });
@@ -110,6 +118,7 @@ export async function bulooFetch<T = any>(
       json?.code || "unknown",
       json?.requestId || res.headers.get("x-request-id") || undefined,
       res.headers.get("idempotent-replayed") === "true",
+      json?.details,
     );
     if (json?.details) console.warn("[buloo]", err.message, JSON.stringify(json.details));
     throw err;
@@ -181,6 +190,11 @@ export async function connectBuloo(opts: {
       { $set: { bulooCustomerId: customerId }, $unset: { bulooLinkIssue: 1 } },
     );
     if (opts.syncPets === false) return { status: "linked", customerId, created };
+    if (dataSource() === "buloo") {
+      // no website copy to sync; website-only data of this account is copied once (transition)
+      later(async () => (await import("@/lib/buloo-migrate")).ensureMigrated(opts.userId));
+      return { status: "linked", customerId, created };
+    }
     // the pets list is read now (welcome screen shows them); website-only pets are sent afterwards
     await syncPetsFromBuloo(opts.userId, customerId, { timeoutMs, push: opts.context === "login" ? "later" : "now" }).catch((e) =>
       warn("pet sync", e),
@@ -226,8 +240,10 @@ export async function connectBuloo(opts: {
 /** §3f: retry the link for an unlinked account, at most once per 10 minutes. */
 export async function ensureBulooLinked(userId: string) {
   if (!bulooEnabled()) return;
-  const user = await User.findById(userId).select("fullName email phoneNumber role emailVerifiedAt phoneVerifiedAt bulooCustomerId");
+  const user = await User.findById(userId).select("fullName email phoneNumber role emailVerifiedAt phoneVerifiedAt bulooCustomerId bulooLinkIssue");
   if (!user || user.role !== "retail" || user.bulooCustomerId) return;
+  // the shop deleted this customer in Buloo (webhook): link again only at the next login, not on a page view
+  if (user.bulooLinkIssue === "customer_removed") return;
   if (!user.emailVerifiedAt && !user.phoneVerifiedAt) return;
   if (!(await rateLimit(`buloo-connect:${userId}`, 1, 600))) return;
   await connectBuloo({
@@ -245,14 +261,47 @@ export async function getBulooCustomer(customerId: string, timeoutMs?: number) {
   return data;
 }
 
-/** Website profile → Buloo (§5b). Only `name`, `email`, `address`, `location`. */
+/** Customer + its ACTIVE pets in the full pet shape, in one request (R1). Uncached: src/lib/buloo-data.ts caches it. */
+export async function getBulooCustomerWithPets(customerId: string, timeoutMs?: number) {
+  const { data } = await bulooFetch<BulooCustomer & { pets: BulooPet[] }>(`/customers/${customerId}?include=pets`, { timeoutMs });
+  return data;
+}
+
+/**
+ * Website profile → Buloo. `addressDetail` rebuilds Buloo's one-line `address`
+ * (send one or the other); `addressDetail: null` clears it; `notifications` may
+ * be partial. The phone never goes through PATCH (changeBulooPhone).
+ */
 export async function updateBulooCustomer(
   customerId: string,
-  patch: { name?: string; email?: string; address?: string | null; location?: { lat: number; lng: number } | null },
+  patch: {
+    name?: string;
+    email?: string;
+    address?: string | null;
+    addressDetail?: BulooAddressDetail | null;
+    location?: { lat: number; lng: number } | null;
+    notifications?: { bookingReminder?: boolean; membershipRenewal?: boolean; promo?: boolean };
+  },
 ) {
   const body = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-  if (!Object.keys(body).length) return;
-  await bulooFetch(`/customers/${customerId}`, { method: "PATCH", body });
+  if (!Object.keys(body).length) return null;
+  const { data } = await bulooFetch<BulooCustomer>(`/customers/${customerId}`, { method: "PATCH", body });
+  return data;
+}
+
+/**
+ * C2: the new WhatsApp number, AFTER the website proved it with an OTP to that
+ * number (BULOO_RULES.phoneChangeAfterOtp). Same number → 200; used by another
+ * customer → 409 phone_taken; unreadable → 422 invalid_phone. The caller then
+ * updates users.phoneNumber. Not offered in the UI while WhatsApp verification
+ * is off (NEXT_PUBLIC_WA_VERIFICATION).
+ */
+export async function changeBulooPhone(customerId: string, userId: string, phone: string) {
+  const body = { phone, verifiedBy: "app_otp" };
+  // a stored 409 must not answer a retry next day (the other customer may have changed number)
+  const key = `${bodyKey(`pw-phone-${userId}`, body)}-${new Date().toISOString().slice(0, 10)}`;
+  const { data } = await bulooFetch<BulooCustomer>(`/customers/${customerId}/phone`, { method: "POST", idempotencyKey: key, body });
+  return data;
 }
 
 /**
@@ -309,7 +358,7 @@ export async function pushPetToBuloo(customerId: string, pet: any): Promise<stri
       (e.code === "idempotency_key_reused" || (e.replayed && e.status >= 400 && e.status < 500 && e.code !== "idempotency_in_progress"));
     if (!retry) throw e;
     // look before creating again, so a lost answer never becomes a second pet
-    const { data: remote } = await bulooFetch<BulooPet[]>(`/customers/${customerId}/pets`);
+    const { data: remote } = await bulooFetch<BulooPet[]>(`/customers/${customerId}/pets?includeArchived=true`);
     const linked = new Set((await Pet.find({ ownerId: pet.ownerId, bulooPetId: { $type: "string" } }).select("bulooPetId").lean()).map((p) => p.bulooPetId as string));
     const same = planPetLinks([{ _id: pet._id, name: pet.name, species: pet.species }], remote, linked).link[0]?.remote;
     id = same ? same.id : (await create(`${bodyKey(`pw-pet-${pet._id}`, body)}-${Date.now().toString(36)}`)).data.id;
@@ -322,6 +371,107 @@ export async function pushPetToBuloo(customerId: string, pet: any): Promise<stri
 export async function getBulooPet(customerId: string, petId: string, timeoutMs?: number) {
   const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets/${petId}`, { timeoutMs });
   return data;
+}
+
+// ---- pet writes used when Buloo is the only store (BULOO_DATA_SOURCE=buloo) --
+
+/** POST …/pets with a key per body, so a retried submit replays instead of making a second pet. */
+export async function createBulooPet(customerId: string, userId: string, body: Record<string, unknown>) {
+  const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets`, {
+    method: "POST",
+    idempotencyKey: bodyKey(`pw-newpet-${userId}`, body),
+    body,
+  });
+  return data;
+}
+
+export async function patchBulooPet(customerId: string, petId: string, body: Record<string, unknown>) {
+  const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets/${petId}`, { method: "PATCH", body });
+  return data;
+}
+
+/** Replaces the whole appProfile (no Idempotency-Key: PUT). Returns the full pet. */
+export async function putBulooAppProfile(customerId: string, petId: string, appProfile: BulooAppProfile) {
+  const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets/${petId}/app-profile`, { method: "PUT", body: appProfile });
+  return data;
+}
+
+/**
+ * Photo upload (JPG/PNG/WebP ≤ 8 MB; HEIC → 422 unsupported_media, the browser
+ * converts it first). Buloo builds the Idempotency-Key from the path only, so
+ * the key carries a hash of the file.
+ */
+export async function uploadBulooPetPhoto(customerId: string, petId: string, bytes: Uint8Array, type: string, filename: string) {
+  const hash = crypto.createHash("sha1").update(bytes).digest("hex").slice(0, 16);
+  const form = new FormData();
+  form.append("file", new Blob([bytes as BlobPart], { type }), filename);
+  const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets/${petId}/photo`, {
+    method: "POST",
+    idempotencyKey: `pw-petphoto-${petId}-${hash}`,
+    body: form,
+    timeoutMs: 30_000,
+  });
+  return data;
+}
+
+/** One key per user action: a stored 409 (e.g. open booking) must not answer the next try. */
+const actionKey = (what: string, petId: string) => `pw-${what}-${petId}-${crypto.randomUUID()}`;
+
+export async function removeBulooPetPhoto(customerId: string, petId: string) {
+  const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets/${petId}/photo/remove`, {
+    method: "POST",
+    idempotencyKey: actionKey("petphoto-rm", petId),
+    body: {},
+  });
+  return data;
+}
+
+/** "Hapus pet" (P3): 409 pet_has_open_booking with details [{ bookingId, bookingNumber, scheduledAt }]. */
+export async function archiveBulooPet(customerId: string, petId: string, reason = "removed_in_app") {
+  await bulooFetch(`/customers/${customerId}/pets/${petId}/archive`, {
+    method: "POST",
+    idempotencyKey: actionKey("pet-archive", petId),
+    body: { reason: reason.slice(0, 60) },
+  });
+}
+
+export async function unarchiveBulooPet(customerId: string, petId: string) {
+  await bulooFetch(`/customers/${customerId}/pets/${petId}/unarchive`, { method: "POST", idempotencyKey: actionKey("pet-unarchive", petId), body: {} });
+}
+
+/**
+ * P5: the pet's public slug. A pet that has one always gets it back. `preferred`
+ * is checked against the website's reserved words by the caller; when Buloo
+ * answers 409 slug_unavailable the call is repeated without it (Buloo then
+ * derives one from the name and adds -2, -3…).
+ */
+export async function requestBulooShareSlug(customerId: string, petId: string, preferred?: string): Promise<string> {
+  const call = async (body: { preferred?: string }) =>
+    (
+      await bulooFetch<{ shareSlug: string }>(`/customers/${customerId}/pets/${petId}/share-slug`, {
+        method: "POST",
+        idempotencyKey: bodyKey(`pw-pet-slug-${petId}`, body),
+        body,
+      })
+    ).data.shareSlug;
+  if (!preferred) return call({});
+  try {
+    return await call({ preferred });
+  } catch (e) {
+    if (e instanceof BulooError && (e.code === "slug_unavailable" || e.status === 422)) return call({});
+    throw e;
+  }
+}
+
+/** Public mini-profile behind pawship.id/<slug>; null when missing or archived. */
+export async function getBulooPublicPet(slug: string, timeoutMs?: number): Promise<BulooPublicPet | null> {
+  try {
+    const { data } = await bulooFetch<BulooPublicPet>(`/pets/by-share-slug/${encodeURIComponent(slug)}`, { timeoutMs });
+    return data?.isActive === false ? null : data;
+  } catch (e) {
+    if (e instanceof BulooError && e.status === 404) return null;
+    throw e;
+  }
 }
 
 /** Website pet edit → Buloo (§5d). `changed` = top-level website keys, e.g. ["weightKg", "allergies"]. */
@@ -346,7 +496,7 @@ export async function syncPetsFromBuloo(
   customerId: string,
   opts: { timeoutMs?: number; push?: "now" | "later" } = {},
 ) {
-  const { data: remote } = await bulooFetch<BulooPet[]>(`/customers/${customerId}/pets`, { timeoutMs: opts.timeoutMs });
+  const { data: remote } = await bulooFetch<BulooPet[]>(`/customers/${customerId}/pets?includeArchived=true`, { timeoutMs: opts.timeoutMs });
   const local = await Pet.find({ ownerId: userId });
   // §5f: pets the user deleted on the website stay hidden
   const owner = await User.findById(userId).select("hiddenBulooPetIds").lean<{ hiddenBulooPetIds?: string[] }>();
@@ -417,6 +567,7 @@ export async function syncMyPets(userId: string) {
     const user = await User.findById(userId).select("bulooCustomerId role").lean<{ bulooCustomerId?: string; role?: string }>();
     if (!user || user.role !== "retail") return;
     if (!user.bulooCustomerId) return await ensureBulooLinked(userId);
+    if (dataSource() === "buloo") return; // pages read Buloo directly (src/lib/buloo-data.ts)
     if (!(await rateLimit(`buloo-pets:${userId}`, 1, 300))) return;
     await syncPetsFromBuloo(userId, user.bulooCustomerId, { timeoutMs: UI_TIMEOUT_MS });
   } catch (e: any) {
@@ -430,7 +581,7 @@ export async function syncMyPets(userId: string) {
  * send it if it never reached Buloo, otherwise read Buloo's latest values.
  */
 export async function refreshMyPet(userId: string, petId: string) {
-  if (!bulooEnabled()) return;
+  if (!bulooEnabled() || dataSource() === "buloo") return;
   try {
     const user = await User.findById(userId).select("bulooCustomerId").lean<{ bulooCustomerId?: string }>();
     if (!user?.bulooCustomerId) return;
@@ -461,7 +612,7 @@ export async function refreshMyPet(userId: string, petId: string) {
 
 /** POST/PATCH pet routes: send the change to Buloo; on failure mark it so it is sent later. */
 export async function pushMyPetChange(userId: string, petId: string, changed: string[] | "created") {
-  if (!bulooEnabled()) return;
+  if (!bulooEnabled() || dataSource() === "buloo") return;
   const user = await User.findById(userId).select("bulooCustomerId").lean<{ bulooCustomerId?: string }>();
   if (!user?.bulooCustomerId) return; // sent when the account gets linked (syncPetsFromBuloo)
   const pet = await Pet.findOne({ _id: petId, ownerId: userId });
@@ -500,7 +651,7 @@ export async function backfillPets(userId: string, customerId: string | null, op
   const local = await Pet.find({ ownerId: userId, bulooPetId: { $exists: false } });
   if (!local.length) return out;
   // a customer that is not created yet (dry run) has no pets in Buloo
-  const remote = customerId ? (await bulooFetch<BulooPet[]>(`/customers/${customerId}/pets`)).data : [];
+  const remote = customerId ? (await bulooFetch<BulooPet[]>(`/customers/${customerId}/pets?includeArchived=true`)).data : [];
   const owner = await User.findById(userId).select("hiddenBulooPetIds").lean<{ hiddenBulooPetIds?: string[] }>();
   const linkedElsewhere = (await Pet.find({ ownerId: userId, bulooPetId: { $type: "string" } }).select("bulooPetId").lean()).map((p) => p.bulooPetId as string);
   const plan = planPetLinks(local, remote, new Set([...(owner?.hiddenBulooPetIds || []), ...linkedElsewhere]));

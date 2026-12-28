@@ -1,6 +1,8 @@
 import { Types } from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import HotelRequest from "@/lib/models/HotelRequest";
+import PetIdMap from "@/lib/models/PetIdMap";
+import { dataSource } from "@/lib/buloo-rules";
 import Order from "@/lib/models/Order";
 import { getAllProducts } from "@/lib/data/storefront";
 import { enrichProduct } from "@/lib/helpers/product";
@@ -30,11 +32,17 @@ export async function getUpcomingStays(userId: string): Promise<NextStay[]> {
   const rows: any[] = await HotelRequest.find({ ownerId: userId, status: { $ne: "cancelled" }, checkOut: { $gte: today } })
     .sort({ checkIn: 1 })
     .limit(10)
-    .select("ref petIds petNames checkIn checkOut status")
+    .select("ref petIds bulooPetIds petNames checkIn checkOut status")
     .lean();
+  // BULOO_DATA_SOURCE=buloo: pets have Buloo ids; requests made before the switch carry website ids → pet_id_map
+  const moved = new Map<string, string>();
+  if (dataSource() === "buloo") {
+    const old = rows.filter((r) => !r.bulooPetIds?.length).flatMap((r) => r.petIds || []);
+    if (old.length) for (const m of await PetIdMap.find({ mongoId: { $in: old } }).select("mongoId bulooPetId").lean()) moved.set(String(m.mongoId), m.bulooPetId);
+  }
   return rows.map((r) => ({
     ref: r.ref,
-    petIds: (r.petIds || []).map(String),
+    petIds: r.bulooPetIds?.length ? r.bulooPetIds : (r.petIds || []).map((id: unknown) => moved.get(String(id)) ?? String(id)),
     petNames: r.petNames || [],
     checkIn: new Date(r.checkIn).toISOString(),
     nights: Math.max(1, Math.round((+new Date(r.checkOut) - +new Date(r.checkIn)) / 86400000)),

@@ -10,6 +10,8 @@ import { sanitizePetPatch } from "@/lib/pets";
 import { deleteFileFromCloudinary } from "@/lib/helpers/cloudinary";
 import User from "@/lib/models/User";
 import { pushMyPetChange, refreshMyPet } from "@/lib/buloo";
+import { dataSource } from "@/lib/buloo-rules";
+import { bulooArchivePet, bulooUpdatePet } from "@/lib/buloo-pets";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -22,7 +24,8 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     await dbConnect();
     await refreshMyPet(session.user.id, id); // LL-046: Buloo's latest values first
   }
-  const pet = await getMyPet(session.user.id, id);
+  const pet = await getMyPet(session.user.id, id).catch(() => undefined);
+  if (pet === undefined) return json({ success: false, code: "buloo_unavailable" }, 502);
   return pet ? json({ success: true, data: pet }) : json({ success: false, code: "not_found" }, 404);
 }
 
@@ -34,8 +37,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (!Types.ObjectId.isValid(id)) return json({ success: false, code: "not_found" }, 404);
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ success: false, code: "bad_input" }, 400);
-  const { set, unset } = sanitizePetPatch(body);
   await dbConnect();
+  if (dataSource() === "buloo") {
+    const r = await bulooUpdatePet(session.user.id, id, body);
+    return json(r.body, r.status);
+  }
+  const { set, unset } = sanitizePetPatch(body);
   // dog/cat cannot change once the pet is in Buloo (grooming prices and breeds depend on it)
   if (set.species && (await Pet.exists({ _id: id, ownerId: session.user.id, bulooPetId: { $type: "string" } }))) delete set.species;
   const update: Record<string, unknown> = {};
@@ -57,6 +64,11 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   if (!Types.ObjectId.isValid(id)) return json({ success: false, code: "not_found" }, 404);
   await dbConnect();
+  if (dataSource() === "buloo") {
+    // "Hapus pet" = archive in Buloo (history, membership and invoices stay)
+    const r = await bulooArchivePet(session.user.id, id);
+    return json(r.body, r.status);
+  }
   const pet = await Pet.findOneAndDelete({ _id: id, ownerId: session.user.id });
   if (!pet) return json({ success: false, code: "not_found" }, 404);
   if (pet.photo?.publicId) await deleteFileFromCloudinary(pet.photo.publicId).catch(() => {});

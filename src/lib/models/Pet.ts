@@ -28,6 +28,8 @@ export interface IPet extends Document {
   bulooArchived?: boolean;
   /** an edit did not reach Buloo yet (sent again when the pet is opened) */
   bulooSyncPending?: boolean;
+  /** website-only fields (app profile, vaccines, meds, photo, slug, stats) copied to Buloo (migrate:to-buloo) */
+  bulooMigratedAt?: Date;
 
   /** public link pawship.id/<slug>, made on first share */
   slug?: string;
@@ -65,6 +67,7 @@ const PetSchema = new Schema<IPet>(
     bulooPetId: { type: String },
     bulooArchived: { type: Boolean },
     bulooSyncPending: { type: Boolean },
+    bulooMigratedAt: { type: Date },
 
     slug: { type: String, trim: true, lowercase: true },
     photo: { url: String, publicId: String },
