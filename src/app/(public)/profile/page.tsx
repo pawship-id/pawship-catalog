@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
+import { useT } from "@/context/LanguageContext";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,9 +31,10 @@ import {
   Phone,
   Building2,
   Globe,
+  LogOut,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { showErrorAlert, showSuccessAlert } from "@/lib/helpers/sweetalert2";
+import { showConfirmAlert, showErrorAlert, showSuccessAlert } from "@/lib/helpers/sweetalert2";
 import Link from "next/link";
 import WaVerifyBanner from "@/components/auth/wa-verify-banner";
 
@@ -62,6 +64,16 @@ interface UserProfile {
 export default function ProfilePage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const t = useT();
+
+  const handleSignOut = async () => {
+    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"));
+    if (result.isConfirmed) {
+      localStorage.removeItem("variantRows");
+      localStorage.removeItem("cartItem");
+      await signOut({ callbackUrl: "/login" });
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -511,6 +523,15 @@ export default function ProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+      {/* Log out lives in Profile (Pawship menu baru): the phone menu no longer lists it */}
+      <button
+        type="button"
+        onClick={handleSignOut}
+        className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-line bg-white text-[15px] font-bold text-coral-dark sm:w-auto sm:px-8"
+      >
+        <LogOut className="size-[18px]" strokeWidth={2} /> {t("menu.logout")}
+      </button>
 
       {/* Change Password Modal */}
       {showChangePassword && (

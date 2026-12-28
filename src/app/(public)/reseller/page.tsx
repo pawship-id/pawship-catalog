@@ -27,11 +27,12 @@ export default function ResellerPage() {
         </a>
       </PageTitle>
 
+      {/* Starter package (from 10 pcs) and White-labeling (from 35 pcs) first:
+          "Become a reseller" in the menu opens this one page (Pawship menu baru) */}
+      <ResellingTypes />
+
       {/* Why Trust Us? */}
       <WhyTrustUs />
-
-      {/* Reselling Types */}
-      <ResellingTypes />
 
       {/* How it Works */}
       <HowItWorks />

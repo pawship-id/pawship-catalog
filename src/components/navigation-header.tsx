@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
   ChevronDown,
-  ChevronRight,
   Heart,
   Home,
   LogOut,
@@ -25,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import SearchBar from "@/components/search-bar";
-import BottomSheet from "@/components/site/bottom-sheet";
+import SiteMenu from "@/components/site/site-menu";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { LanguageSheet, RegionSheet } from "@/components/site/region-sheets";
@@ -34,7 +33,6 @@ import { useFavorites } from "@/context/FavoritesContext";
 import { useCartUI } from "@/context/CartUIContext";
 import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
 import {
-  INFO_LINKS,
   PICK_SHELVES,
   RESELLER_LINKS,
   THEME_SHELVES,
@@ -117,7 +115,7 @@ export default function NavigationHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [regionOpen, setRegionOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { market } = useCurrency();
   const [panel, setPanel] = useState<PanelKey>(null);
   const [pop, setPop] = useState(false);
@@ -133,6 +131,13 @@ export default function NavigationHeader() {
     };
     window.addEventListener("cartBadgePop", onPop);
     return () => window.removeEventListener("cartBadgePop", onPop);
+  }, []);
+
+  // the Shop page search pill opens the same search
+  useEffect(() => {
+    const onOpen = () => setSearchOpen(true);
+    window.addEventListener("pawship:open-search", onOpen);
+    return () => window.removeEventListener("pawship:open-search", onOpen);
   }, []);
 
   // close menus on navigation
@@ -344,89 +349,12 @@ export default function NavigationHeader() {
         </div>
       </div>
 
-      {/* Phone / tablet menu sheet: SHOP BY TYPE first, then picks, themes, info */}
-      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" desktop="left" labelledBy="menu-title">
-        <button
-          type="button"
-          onClick={() => { setMenuOpen(false); setSearchOpen(true); }}
-          className="mb-4 flex h-12 w-full items-center gap-2 rounded-full bg-cream px-4 text-sm text-ink-3 md:hidden"
-        >
-          <Search className="size-[18px]" strokeWidth={STROKE} /> {t("nav.search")}
-        </button>
-        <MenuGroup title="Shop by type">
-          {TYPE_SHELVES.map((s) => (
-            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
-          ))}
-          <MenuLink href="/catalog">All products</MenuLink>
-        </MenuGroup>
-        <MenuGroup title="Shop by pick">
-          {PICK_SHELVES.map((s) => (
-            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
-          ))}
-        </MenuGroup>
-        <MenuGroup title="Shop by theme">
-          {THEME_SHELVES.slice(0, 4).map((s) => (
-            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
-          ))}
-        </MenuGroup>
-        <MenuGroup title="Info">
-          {INFO_LINKS.map((l) => (
-            <MenuLink key={l.href} href={l.href}>{l.name}</MenuLink>
-          ))}
-          {RESELLER_LINKS.map((l) => (
-            <MenuLink key={l.href} href={l.href}>Reseller · {l.name}</MenuLink>
-          ))}
-        </MenuGroup>
-        <MenuGroup title="Account">
-          {isAuthed ? (
-            <>
-              {session.user.role === "admin" && <MenuLink href="/dashboard">CMS Admin</MenuLink>}
-              {market === "ID" && <MenuLink href="/pets">{t("pets.title")}</MenuLink>}
-              <MenuLink href="/my-orders">My orders</MenuLink>
-              <MenuLink href="/profile">Profile</MenuLink>
-              <button type="button" onClick={handleSignOut} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
-                Log out <LogOut className="size-[18px]" strokeWidth={STROKE} />
-              </button>
-            </>
-          ) : (
-            <MenuLink href="/login">{t("nav.login")}</MenuLink>
-          )}
-          <MenuLink href="/wishlist">{t("nav.wishlist")}</MenuLink>
-          <button type="button" onClick={() => { setMenuOpen(false); setRegionOpen(true); }} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
-            {t("region.pill")} <RegionPillLabel />
-          </button>
-          <button type="button" onClick={() => { setMenuOpen(false); setLangOpen(true); }} className="flex h-12 w-full items-center justify-between text-left text-[15px] font-semibold text-ink">
-            {t("lang.title")} <span className="text-sm font-bold text-ink-3">{lang === "id" ? "Bahasa Indonesia" : "English"}</span>
-          </button>
-        </MenuGroup>
-      </BottomSheet>
+      {/* Phone / tablet menu (Pawship menu baru): Indonesia 6 items, International keeps the clothing categories */}
+      <SiteMenu open={menuOpen} onClose={() => setMenuOpen(false)} onSearch={() => { setMenuOpen(false); setSearchOpen(true); }} />
 
       {searchOpen && <SearchBar setIsSearchOpen={setSearchOpen} />}
       <RegionSheet open={regionOpen} onClose={() => setRegionOpen(false)} />
       <LanguageSheet open={langOpen} onClose={() => setLangOpen(false)} />
     </header>
-  );
-}
-
-function RegionPillLabel() {
-  const { currency, market } = useCurrency();
-  return <span className="text-sm font-bold text-ink-3">{market === "ID" ? "Indonesia" : "International"} · {CURRENCY_LABEL[currency]}</span>;
-}
-
-function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <p className="mb-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{title}</p>
-      {children}
-    </div>
-  );
-}
-
-function MenuLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="flex h-12 items-center justify-between border-b border-line text-[15px] font-semibold text-ink">
-      {children}
-      <ChevronRight className="size-[18px] text-ink-3" strokeWidth={2} />
-    </Link>
   );
 }

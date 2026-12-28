@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowUpDown, Check, SlidersHorizontal } from "lucide-react";
+import { ArrowUpDown, Check, Search, SlidersHorizontal } from "lucide-react";
 import ProductCard, { SkeletonCard } from "@/components/product-card";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
@@ -12,7 +12,7 @@ import { useT } from "@/context/LanguageContext";
 import { visibleProducts } from "@/lib/helpers/product-filter";
 import { enrichProduct } from "@/lib/helpers/product";
 import { ProductData } from "@/lib/types/product";
-import { TYPE_SHELVES, normaliseName, shelfHref, sortSizes } from "@/lib/etalase";
+import { PICK_SHELVES, THEME_SHELVES, TYPE_SHELVES, normaliseName, shelfHref, sortSizes } from "@/lib/etalase";
 import { cn } from "@/lib/utils";
 
 /**
@@ -140,6 +140,17 @@ export default function CatalogView({
         <span className="text-sm font-semibold text-ink-3">{list.length}</span>
       </div>
 
+      {/* search sits on top of the Shop page (Pawship menu baru: it left the phone menu) */}
+      <div className="px-4 pt-3 lg:hidden">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("pawship:open-search"))}
+          className="flex h-11 w-full items-center gap-2.5 rounded-full border border-line bg-white px-4 text-sm text-ink-3"
+        >
+          <Search className="size-[18px]" strokeWidth={1.8} /> {t("catalog.search")}
+        </button>
+      </div>
+
       {/* one sticky row: [Filter] [Sort] */}
       <div className="sticky top-14 z-20 grid grid-cols-2 gap-2 bg-cream px-4 py-3 lg:static lg:flex lg:justify-end lg:px-8">
         <button type="button" onClick={() => setFilterOpen(true)} className="flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-ink">
@@ -180,6 +191,28 @@ export default function CatalogView({
           </Link>
         ))}
       </nav>
+
+      {/* picks and themes: the links that used to sit in the phone menu */}
+      {[
+        { label: t("catalog.pick"), shelves: PICK_SHELVES },
+        { label: t("catalog.theme"), shelves: THEME_SHELVES.slice(0, 4) },
+      ].map((g) => (
+        <nav
+          key={g.label}
+          aria-label={g.label}
+          className="-mt-1 flex items-center gap-2 overflow-x-auto px-4 pb-3.5 [scrollbar-width:none] lg:flex-wrap lg:px-8 [&::-webkit-scrollbar]:hidden"
+        >
+          <span className="shrink-0 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{g.label}</span>
+          {g.shelves.map((s) => {
+            const href = shelfHref(s);
+            return (
+              <Link key={s.slug} href={href} aria-current={pathname === href ? "page" : undefined} className={cn(chipCls(pathname === href), "shrink-0 whitespace-nowrap")}>
+                {s.name}
+              </Link>
+            );
+          })}
+        </nav>
+      ))}
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 px-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5 lg:px-8 xl:grid-cols-5">
         {list.slice(0, shown).map((p, i) => (
