@@ -7,6 +7,9 @@ import { addressLine, ensureBulooLinked, syncProfileWithBuloo, updateBulooCustom
 import { dataSource } from "@/lib/buloo-rules";
 import { readBulooProfile, updateBulooProfile } from "@/lib/buloo-profile";
 
+/** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
+export const maxDuration = 30;
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);

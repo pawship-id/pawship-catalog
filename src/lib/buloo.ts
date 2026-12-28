@@ -41,8 +41,14 @@ import {
 export { addressLine };
 export type { BulooCustomer, BulooPet, BulooPublicPet, LinkIssue };
 
-/** writes (create / edit) */
+/** reads without a tighter limit */
 const TIMEOUT_MS = 10_000;
+/**
+ * writes (create / edit / archive / profile): Buloo staging takes ~5 s to create
+ * a pet, so 10 s cut saves off and the user saw "Belum bisa menyimpan" (502).
+ * A cut write is safe to repeat: POSTs carry an Idempotency-Key.
+ */
+const WRITE_TIMEOUT_MS = 25_000;
 /** reads while a page renders or the user logs in: a slow Buloo must not hold the user for long */
 export const UI_TIMEOUT_MS = 6_000;
 
@@ -77,7 +83,7 @@ export async function bulooFetch<T = any>(
   path: string,
   opts: { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown; idempotencyKey?: string; timeoutMs?: number } = {},
   attempt = 0,
-): Promise<{ status: number; data: T }> {
+): Promise<{ status: number; data: T; replayed: boolean }> {
   if (!bulooEnabled()) throw new BulooError(0, "not_configured");
   if (pacing.minGapMs) {
     const wait = pacing.last + pacing.minGapMs - Date.now();
@@ -99,7 +105,7 @@ export async function bulooFetch<T = any>(
       method: opts.method || "GET",
       headers,
       body: multipart ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? (!opts.method || opts.method === "GET" ? TIMEOUT_MS : WRITE_TIMEOUT_MS)),
       cache: "no-store",
     });
   } catch (e: any) {
@@ -123,7 +129,7 @@ export async function bulooFetch<T = any>(
     if (json?.details) console.warn("[buloo]", err.message, JSON.stringify(json.details));
     throw err;
   }
-  return { status: res.status, data: json.data as T };
+  return { status: res.status, data: json.data as T, replayed: res.headers.get("idempotent-replayed") === "true" };
 }
 
 const warn = (what: string, e: any) => console.warn(`[buloo] ${what}:`, e?.message || e);
@@ -375,13 +381,21 @@ export async function getBulooPet(customerId: string, petId: string, timeoutMs?:
 
 // ---- pet writes used when Buloo is the only store (BULOO_DATA_SOURCE=buloo) --
 
-/** POST …/pets with a key per body, so a retried submit replays instead of making a second pet. */
+/**
+ * POST …/pets with a key per body, so a retried submit replays instead of making a second pet.
+ * A replay can also be an older pet with the same details that was deleted (archived) since:
+ * then the user means a new pet, so it is created again under a fresh key.
+ */
 export async function createBulooPet(customerId: string, userId: string, body: Record<string, unknown>) {
-  const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets`, {
-    method: "POST",
-    idempotencyKey: bodyKey(`pw-newpet-${userId}`, body),
-    body,
+  const path = `/customers/${customerId}/pets`;
+  const first = await bulooFetch<BulooPet>(path, { method: "POST", idempotencyKey: bodyKey(`pw-newpet-${userId}`, body), body });
+  if (!first.replayed) return first.data;
+  const current = await getBulooPet(customerId, first.data.id).catch((e) => {
+    if (e instanceof BulooError && e.status === 404) return null;
+    throw e;
   });
+  if (current && current.isActive !== false) return current;
+  const { data } = await bulooFetch<BulooPet>(path, { method: "POST", idempotencyKey: `pw-newpet-${userId}-${crypto.randomUUID()}`, body });
   return data;
 }
 

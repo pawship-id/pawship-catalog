@@ -13,6 +13,9 @@ import { pushMyPetChange, refreshMyPet } from "@/lib/buloo";
 import { dataSource } from "@/lib/buloo-rules";
 import { bulooArchivePet, bulooUpdatePet } from "@/lib/buloo-pets";
 
+/** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
+export const maxDuration = 30;
+
 type Ctx = { params: Promise<{ id: string }> };
 
 /** One pet, owner only (anyone else gets 404, never another pawrent's data). */
