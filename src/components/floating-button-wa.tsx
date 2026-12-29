@@ -23,6 +23,9 @@ export default function FloatingButtonWA() {
     window.open(waLink(text, isReseller ? WA_RESELLER : WA_RETAIL), "_blank", "noopener");
   };
 
+  // one pet's page: the bubble sat on top of "Edit"
+  if (pathname && /^\/pets\/[^/]+$/.test(pathname)) return null;
+
   return (
     <button
       type="button"

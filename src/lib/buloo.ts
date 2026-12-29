@@ -183,10 +183,14 @@ export async function connectBuloo(opts: {
   context?: "login" | "page";
   /** false = only link the customer; the caller handles pets (backfill script) */
   syncPets?: boolean;
+  /** nobody is waiting on a page render: give a slow Buloo the full read/write time */
+  patient?: boolean;
 }): Promise<ConnectResult> {
   if (!bulooEnabled()) return { status: "pending", reason: "not_configured" };
   if (!opts.phone || (!opts.phoneVerified && !opts.verifiedEmail)) return { status: "pending", reason: "not_proven" };
-  const timeoutMs = UI_TIMEOUT_MS;
+  const timeoutMs = opts.patient ? TIMEOUT_MS : UI_TIMEOUT_MS;
+  const started = Date.now();
+  const via = `${opts.context ?? "page"}${opts.patient ? "/patient" : ""}`;
   const proof = { phoneVerified: opts.phoneVerified, verifiedEmail: opts.verifiedEmail };
 
   const save = async (customerId: string, created: boolean): Promise<ConnectResult> => {
@@ -195,6 +199,8 @@ export async function connectBuloo(opts: {
       { _id: opts.userId, bulooCustomerId: { $in: [null, ""] } },
       { $set: { bulooCustomerId: customerId }, $unset: { bulooLinkIssue: 1 } },
     );
+    // answers "when was this account connected, and by what?" from the logs
+    console.info(`[buloo] linked user ${opts.userId} → customer ${customerId} (${created ? "created" : "found"}, via ${via}, ${Date.now() - started} ms)`);
     if (opts.syncPets === false) return { status: "linked", customerId, created };
     if (dataSource() === "buloo") {
       // no website copy to sync; website-only data of this account is copied once (transition)
@@ -228,7 +234,7 @@ export async function connectBuloo(opts: {
         method: "POST",
         idempotencyKey: bodyKey(`pw-cust-${opts.userId}`, body),
         body,
-        timeoutMs,
+        timeoutMs: opts.patient ? WRITE_TIMEOUT_MS : timeoutMs,
       });
       // created:false = the shop added this number in between: apply K1 again
       if (!data.created && !(opts.phoneVerified || sameEmail(data.customer.email, opts.verifiedEmail))) return needsShop("email_mismatch");
@@ -238,20 +244,29 @@ export async function connectBuloo(opts: {
       throw e;
     }
   } catch (e: any) {
-    warn("connect", e);
+    warn(`connect user ${opts.userId} (via ${via}, ${Date.now() - started} ms)`, e);
     return e instanceof BulooError ? { status: "pending", reason: e.code, requestId: e.requestId } : { status: "pending", reason: "error" };
   }
 }
 
-/** §3f: retry the link for an unlinked account, at most once per 10 minutes. */
-export async function ensureBulooLinked(userId: string) {
+/**
+ * §3f: retry the link for an unlinked account. A slow Buloo (lookup ~3 s on
+ * staging) used to lock the account out for 10 minutes; now a page view may try
+ * once a minute. An account that waits for the shop (bulooLinkIssue) still
+ * tries once per 10 minutes. `patient`: called by the retry card / after the
+ * login response, with its own small limit.
+ */
+export async function ensureBulooLinked(userId: string, opts: { patient?: boolean } = {}) {
   if (!bulooEnabled()) return;
   const user = await User.findById(userId).select("fullName email phoneNumber role emailVerifiedAt phoneVerifiedAt bulooCustomerId bulooLinkIssue");
   if (!user || user.role !== "retail" || user.bulooCustomerId) return;
   // the shop deleted this customer in Buloo (webhook): link again only at the next login, not on a page view
   if (user.bulooLinkIssue === "customer_removed") return;
   if (!user.emailVerifiedAt && !user.phoneVerifiedAt) return;
-  if (!(await rateLimit(`buloo-connect:${userId}`, 1, 600))) return;
+  const allowed = opts.patient
+    ? await rateLimit(`buloo-connect-now:${userId}`, 5, 60)
+    : await rateLimit(`buloo-connect:${userId}`, 1, user.bulooLinkIssue ? 600 : 60);
+  if (!allowed) return;
   await connectBuloo({
     userId,
     name: user.fullName,
@@ -259,8 +274,12 @@ export async function ensureBulooLinked(userId: string) {
     verifiedEmail: user.emailVerifiedAt ? user.email : null,
     phoneVerified: !!user.phoneVerifiedAt,
     context: "page",
+    patient: opts.patient,
   });
 }
+
+/** The login could not link in time: try again right after the response, with the full time. */
+export const retryLinkLater = (userId: string) => later(() => ensureBulooLinked(userId, { patient: true }));
 
 export async function getBulooCustomer(customerId: string, timeoutMs?: number) {
   const { data } = await bulooFetch<BulooCustomer>(`/customers/${customerId}`, { timeoutMs });
@@ -495,7 +514,7 @@ export async function updateBulooPet(customerId: string, pet: any, changed: stri
   if (!shared.length) return pet.bulooPetId;
   const opts = shared.includes("breed") ? await getPetOptions() : null;
   // medical replaces the whole file: start from Buloo's current one
-  const medical = shared.includes("allergies") || shared.includes("vet") ? (await getBulooPet(customerId, pet.bulooPetId)).medical ?? null : null;
+  const medical = shared.includes("allergies") || shared.includes("severeAllergies") || shared.includes("vet") ? (await getBulooPet(customerId, pet.bulooPetId)).medical ?? null : null;
   const body = petPatchBody(pet as WebPet, shared, opts, medical);
   if (Object.keys(body).length) await bulooFetch(`/customers/${customerId}/pets/${pet.bulooPetId}`, { method: "PATCH", body });
   return pet.bulooPetId;
@@ -554,7 +573,8 @@ export async function syncPetsFromBuloo(
         weightKg: bp.weightKg && bp.weightKg <= 150 ? bp.weightKg : undefined,
         size: toWebSize(c?.usualSize),
         measurements: { neckCm: c?.neckCm ?? undefined, chestCm: c?.chestCm ?? undefined, backCm: c?.backCm ?? undefined },
-        allergies: (bp.medical?.allergies || []).map((a) => a.name.slice(0, 40)).slice(0, 10),
+        allergies: (bp.medical?.allergies || []).map((a) => a.name),
+        severeAllergies: (bp.medical?.allergies || []).filter((a) => a.severity === "severe").map((a) => a.name),
         vet: bp.medical?.vet?.clinicName?.slice(0, 80) || undefined,
       });
       local.push(created);

@@ -106,7 +106,9 @@ export type PetOptions = {
 };
 
 /** The website pet fields that are shared with Buloo (top-level keys, as in sanitizePetPatch). */
-export const SHARED_PET_FIELDS = ["name", "sex", "birthDate", "weightKg", "breed", "size", "measurements", "allergies", "vet"] as const;
+export const SHARED_PET_FIELDS = ["name", "sex", "birthDate", "weightKg", "breed", "size", "measurements", "allergies", "severeAllergies", "vet"] as const;
+
+export type WebVaccine = { name: string; given?: Date | string | null; due?: Date | string | null };
 
 /** Minimal website pet shape these helpers read. */
 export type WebPet = {
@@ -120,9 +122,10 @@ export type WebPet = {
   weightKg?: number;
   size?: string;
   allergies?: string[];
+  severeAllergies?: string[];
   vet?: string;
   measurements?: { neckCm?: number; chestCm?: number; backCm?: number };
-  vaccines?: { name: string; due?: Date | string }[];
+  vaccines?: WebVaccine[];
   meds?: string;
 };
 
@@ -193,7 +196,7 @@ export function petCreateBody(pet: WebPet, opts: PetOptions): Record<string, unk
   };
   if (pet.allergies?.length || pet.vet || pet.vaccines?.some((v) => v.name) || pet.meds?.trim()) {
     body.medical = {
-      allergies: (pet.allergies || []).map((name) => ({ name })),
+      allergies: allergiesFromWeb(pet, []),
       conditions: [],
       medications: medicationsFromWeb(pet.meds, []),
       vaccinations: vaccinationsFromWeb(pet.vaccines, []),
@@ -207,7 +210,7 @@ export function petCreateBody(pet: WebPet, opts: PetOptions): Record<string, unk
  * Body for `PATCH /customers/:id/pets/:petId` with only the fields in `changed`.
  * `currentMedical` is Buloo's medical file right now: `medical` replaces the whole
  * file, so the parts the website does not own (conditions, medications, vaccinations,
- * allergy severity/notes set by staff) are carried over.
+ * allergy notes set by staff) are carried over.
  */
 export function petPatchBody(pet: WebPet, changed: string[], opts: PetOptions | null, currentMedical: BulooMedical | null) {
   const has = (k: string) => changed.includes(k);
@@ -222,11 +225,11 @@ export function petPatchBody(pet: WebPet, changed: string[], opts: PetOptions | 
     if (pet.breed && !breed) body.description = `Ras (dari website): ${pet.breed}`;
   }
   if (has("size") || has("measurements")) body.clothingSize = clothing(pet);
-  if ((has("allergies") || has("vet") || has("vaccines") || has("meds")) && currentMedical) {
-    const keep = new Map(currentMedical.allergies.map((a) => [norm(a.name), a]));
+  const allergy = has("allergies") || has("severeAllergies");
+  if ((allergy || has("vet") || has("vaccines") || has("meds")) && currentMedical) {
     body.medical = {
       ...currentMedical,
-      allergies: has("allergies") ? (pet.allergies || []).map((name) => keep.get(norm(name)) ?? { name }) : currentMedical.allergies,
+      allergies: allergy ? allergiesFromWeb(pet, currentMedical.allergies) : currentMedical.allergies,
       vet: has("vet") ? { ...currentMedical.vet, clinicName: pet.vet || null } : currentMedical.vet,
       vaccinations: has("vaccines") ? vaccinationsFromWeb(pet.vaccines, currentMedical.vaccinations) : currentMedical.vaccinations,
       medications: has("meds") ? medicationsFromWeb(pet.meds, currentMedical.medications) : currentMedical.medications,
@@ -252,7 +255,8 @@ export function sharedFieldsFromBuloo(bp: BulooPet): Record<string, unknown> {
     "measurements.neckCm": c?.neckCm ?? undefined,
     "measurements.chestCm": c?.chestCm ?? undefined,
     "measurements.backCm": c?.backCm ?? undefined,
-    allergies: bp.medical?.allergies?.length ? bp.medical.allergies.map((a) => a.name.slice(0, 40)).slice(0, 10) : undefined,
+    allergies: bp.medical?.allergies?.length ? bp.medical.allergies.map((a) => a.name) : undefined,
+    severeAllergies: bp.medical?.allergies?.length ? severeNames(bp.medical) : undefined,
     vet: bp.medical?.vet?.clinicName?.slice(0, 80) || undefined,
   };
   return dropUndefined(set);
@@ -320,16 +324,34 @@ export function planPetLinks<L extends { _id: unknown; name: string; species: "d
   return { link, create };
 }
 
+// ---- medical: allergies ----------------------------------------------------
+
+const severeNames = (m?: BulooMedical | null) => (m?.allergies || []).filter((a) => a.severity === "severe").map((a) => a.name);
+
+/**
+ * Website allergies → Buloo. One already in Buloo keeps its staff note. The
+ * severity is the owner's choice; when the website does not know it
+ * (`severeAllergies` missing) Buloo's stays, and a new one gets Buloo's default (mild).
+ */
+export function allergiesFromWeb(pet: Pick<WebPet, "allergies" | "severeAllergies">, current: BulooMedical["allergies"]): BulooMedical["allergies"] {
+  const keep = new Map(current.map((a) => [norm(a.name), a]));
+  const severe = pet.severeAllergies && new Set(pet.severeAllergies.map(norm));
+  return (pet.allergies || []).map((name) => {
+    const old = keep.get(norm(name)) ?? { name };
+    return severe ? { ...old, severity: severe.has(norm(name)) ? ("severe" as const) : ("mild" as const) } : old;
+  });
+}
+
 // ---- medical: vaccines + medications ---------------------------------------
 
 /**
- * Website vaccines `{ name, due }` → Buloo `vaccinations { type, nextDueAt, givenAt }`.
- * A vaccine that is already in Buloo (same type) keeps its `givenAt` and other
- * staff fields; a new one is sent with `givenAt: null` (allowed since 27 Dec
- * 2026 when `nextDueAt` is set, BULOO_RULES.vaccineNextDueOnly).
+ * Website vaccines `{ name, given, due }` → Buloo `vaccinations { type, givenAt, nextDueAt }`.
+ * A vaccine that is already in Buloo (same type) keeps its other staff fields,
+ * and its `givenAt` when the website sends none. Buloo refuses the WHOLE medical
+ * file (422) when one vaccine has no `givenAt`: check vaccinesWithoutDate first.
  */
 export function vaccinationsFromWeb(
-  vaccines: { name: string; due?: Date | string | null }[] | undefined,
+  vaccines: WebVaccine[] | undefined,
   current: BulooMedical["vaccinations"],
 ): BulooMedical["vaccinations"] {
   const used = new Set<number>();
@@ -343,13 +365,13 @@ export function vaccinationsFromWeb(
         return i >= 0 ? current[i] : undefined;
       };
       const keep = pick((c) => (c.nextDueAt ? ymd(c.nextDueAt) : null) === due) ?? pick(() => true);
-      return { ...(keep || {}), type: v.name.trim(), givenAt: keep?.givenAt ?? null, nextDueAt: due };
+      return { ...(keep || {}), type: v.name.trim(), givenAt: v.given ? ymd(v.given) : (keep?.givenAt ?? null), nextDueAt: due };
     });
 }
 
-/** Website vaccines Buloo would refuse: new (no `givenAt` in Buloo) and without a due date (422). */
-export function vaccinesWithoutDate(vaccines: { name: string; due?: Date | string | null }[] | undefined, current: BulooMedical["vaccinations"]) {
-  return vaccinationsFromWeb(vaccines, current).filter((v) => !v.givenAt && !v.nextDueAt).map((v) => v.type);
+/** Website vaccines Buloo would refuse (422): no date given, on the website or in Buloo. */
+export function vaccinesWithoutDate(vaccines: WebVaccine[] | undefined, current: BulooMedical["vaccinations"]) {
+  return vaccinationsFromWeb(vaccines, current).filter((v) => !v.givenAt).map((v) => v.type);
 }
 
 /** Buloo medications → the website's one-line "meds" text. */
@@ -395,7 +417,8 @@ export function petViewFromBuloo(bp: BulooPet, share?: { views: number; signups:
     food: { main: a?.food?.main || undefined, portion: a?.food?.portion || undefined, times: a?.food?.times || [], treats: a?.food?.treats || undefined },
     walks: a?.walks || [],
     allergies: (m?.allergies || []).map((x) => x.name),
-    vaccines: (m?.vaccinations || []).map((v) => ({ name: v.type, due: v.nextDueAt || undefined })),
+    severeAllergies: severeNames(m),
+    vaccines: (m?.vaccinations || []).map((v) => ({ name: v.type, given: v.givenAt || undefined, due: v.nextDueAt || undefined })),
     meds: medsText(m?.medications),
     medsTime: a?.medsTime || undefined,
     vet: m?.vet?.clinicName || undefined,
@@ -460,6 +483,7 @@ export function applyPetPatch(view: PetView, set: Record<string, unknown>, unset
 /** Compare values the way they are stored (dates as YYYY-MM-DD, empty = missing). */
 function normView(v: unknown): unknown {
   if (v === "" || v === null || v === undefined) return undefined;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
   if (Array.isArray(v)) return v.map(normView);
   if (typeof v === "object") return Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, normView(x)]).filter(([, x]) => x !== undefined).sort());

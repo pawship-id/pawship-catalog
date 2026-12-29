@@ -8,7 +8,7 @@ import { getMyPets } from "@/lib/data/pets";
 import { sanitizePetPatch } from "@/lib/pets";
 import { pushMyPetChange, syncMyPets } from "@/lib/buloo";
 import { dataSource } from "@/lib/buloo-rules";
-import { bulooAddPet } from "@/lib/buloo-pets";
+import { bulooAddPet, invalidFields } from "@/lib/buloo-pets";
 
 /** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
 export const maxDuration = 30;
@@ -39,6 +39,8 @@ export async function POST(req: NextRequest) {
   const name = String(body.name || "").trim().slice(0, 40);
   const species = body.species === "cat" ? "cat" : body.species === "dog" ? "dog" : null;
   if (!name || !species) return json({ success: false, code: "bad_input" }, 400);
+  const bad = invalidFields(body);
+  if (bad) return json(bad.body, bad.status);
   await dbConnect();
   if ((await Pet.countDocuments({ ownerId: session.user.id })) >= 20) return json({ success: false, code: "too_many" }, 400);
   const { set } = sanitizePetPatch({ ...body, name, species });

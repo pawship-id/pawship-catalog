@@ -73,6 +73,7 @@ const UserSchema = new Schema<IUser>(
     },
     phoneNumber: {
       type: String,
+      index: true, // looked up on every login (findUserByPhone)
       required: [true, "Please input a phone number"],
       maxLength: [25, "Phone number cannot exceed 25 characters"],
     },

@@ -35,6 +35,15 @@ const TILE_BG = ["bg-white", "bg-sky", "bg-mint", "bg-white", "bg-sky", "bg-mint
  * Shop by type (UI-002): 3×2 photo tiles on phone, 6 in a row on tablet,
  * white tiles with a 52px photo on desktop. Names come from the etalase.
  */
+/** A photo deleted from Cloudinary (404): show the plain tile, not a broken-image icon. */
+const hideBroken = (e: { currentTarget: HTMLImageElement }) => {
+  e.currentTarget.style.visibility = "hidden";
+};
+/** …also when it failed before React was ready to hear onError. */
+const hideIfBroken = (img: HTMLImageElement | null) => {
+  if (img?.complete && img.currentSrc && !img.naturalWidth) img.style.visibility = "hidden";
+};
+
 export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?: string; aside?: string }) {
   const t = useT();
   return (
@@ -48,7 +57,7 @@ export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?
             <div className={cn("aspect-square w-full overflow-hidden rounded-[20px]", TILE_BG[i])}>
               {t.image && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={cldUrl(t.image, 220, { square: true })} alt="" loading="lazy" className="size-full object-cover" />
+                <img src={cldUrl(t.image, 220, { square: true })} onError={hideBroken} ref={hideIfBroken} alt="" loading="lazy" className="size-full object-cover" />
               )}
             </div>
             {t.name}
@@ -60,7 +69,7 @@ export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?
           <Link key={t.slug} href={t.href} className="flex items-center gap-3 rounded-[18px] bg-white p-2.5 text-sm font-bold text-ink hover:shadow-[0_6px_18px_rgba(60,30,25,.08)]">
             {t.image && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={cldUrl(t.image, 120, { square: true })} alt="" loading="lazy" className="size-[52px] rounded-xl object-cover" />
+              <img src={cldUrl(t.image, 120, { square: true })} onError={hideBroken} ref={hideIfBroken} alt="" loading="lazy" className="size-[52px] rounded-xl object-cover" />
             )}
             {t.name}
           </Link>

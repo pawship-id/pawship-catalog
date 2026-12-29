@@ -134,12 +134,14 @@ async function migratePet(pet: any, cid: string, userId: string, remote: BulooPe
   for (const v of pet.vaccines || []) {
     if (!v.name?.trim()) continue;
     const due = ymd(v.due);
-    if (!due) {
-      r.skipped.push(`vaccine "${v.name}" has no date (Buloo needs one)`);
+    if (med.vaccinations.some((x) => norm(x.type) === norm(v.name) && (!due || ymd(x.nextDueAt) === due))) continue;
+    const given = ymd(v.given);
+    if (!given) {
+      // Buloo would refuse the whole medical file (422), medicine included
+      r.skipped.push(`vaccine "${v.name}" has no date given (Buloo needs one)${due ? `, due ${due}` : ""}`);
       continue;
     }
-    const known = med.vaccinations.some((x) => norm(x.type) === norm(v.name) && ymd(x.nextDueAt) === due);
-    if (!known) addVacc.push({ type: v.name.trim(), givenAt: null, nextDueAt: due });
+    addVacc.push({ type: v.name.trim(), givenAt: given, nextDueAt: due });
   }
   const meds = pet.meds?.trim();
   const addMed = meds && !med.medications.some((m) => norm(m.name) === norm(meds)) ? [{ name: meds.slice(0, 120), dose: null, frequency: null, since: null }] : [];
@@ -327,7 +329,7 @@ export async function pullUserFromBuloo(userId: string, opts: { apply: boolean }
       walks: a?.walks || [],
       note: a?.note || undefined,
       medsTime: a?.medsTime || undefined,
-      vaccines: (bp.medical?.vaccinations || []).filter((v) => v.type).slice(0, 10).map((v) => ({ name: v.type.slice(0, 40), due: v.nextDueAt ? new Date(v.nextDueAt) : undefined })),
+      vaccines: (bp.medical?.vaccinations || []).filter((v) => v.type).slice(0, 10).map((v) => ({ name: v.type.slice(0, 40), given: v.givenAt ? new Date(v.givenAt) : undefined, due: v.nextDueAt ? new Date(v.nextDueAt) : undefined })),
       meds: (bp.medical?.medications || []).map((m) => m.name).join(", ").slice(0, 120) || undefined,
     };
     if (bp.photo?.url) fields.photo = { url: bp.photo.mediumUrl || bp.photo.url };

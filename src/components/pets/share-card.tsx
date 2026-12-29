@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Copy } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { ageText, toPublicPet, type PetView } from "@/lib/pets";
+import { ageText, tagLabel, toPublicPet, type PetView } from "@/lib/pets";
 import { cldUrl } from "@/lib/helpers/storefront";
 import { FIRST_GROOM_PROMO } from "@/lib/data/services";
 
@@ -114,7 +114,7 @@ export default function ShareCard({ pet }: { pet: PetView }) {
     }
 
     // tags
-    const tags = [...(pub.personality || []), ...(pub.loves || [])].slice(0, 3);
+    const tags = [...(pub.personality || []), ...(pub.loves || [])].slice(0, 3).map((x) => tagLabel(x, lang));
     ctx.font = `700 38px ${display}`;
     const widths = tags.map((x) => ctx.measureText(x).width + 56);
     let tx = (W - (widths.reduce((a, b) => a + b, 0) + (tags.length - 1) * 16)) / 2;

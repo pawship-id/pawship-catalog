@@ -43,7 +43,7 @@ export default function LoginFlow() {
   const callbackUrl = safeCallback(params.get("callbackUrl"));
   const { update } = useSession();
 
-  const [step, setStep] = useState<Step>("phone");
+  const [step, setStep] = useState<Step>(params.get("staff") ? "password" : "phone"); // staff log in with a password (/login?staff=1)
   const [history, setHistory] = useState<Step[]>([]);
   const [phoneInput, setPhoneInput] = useState("");
   const [phone, setPhone] = useState(""); // normalised +62…
@@ -182,11 +182,8 @@ export default function LoginFlow() {
           </div>
           <p id="wa-hint" className="mb-4 text-xs leading-snug text-ink-3">{t("login.waHint")}</p>
           <ErrorLine text={error} />
-          <button className={BTN} disabled={busy || !phoneInput.trim()}>{busy ? "…" : t("login.continue")}</button>
+          <button className={BTN} disabled={busy || !phoneInput.trim()}>{busy ? t("login.checking") : t("login.continue")}</button>
           <p className="mt-4 rounded-2xl bg-white px-3 py-2.5 text-[12.5px] font-semibold text-ink-2">🔒 {t(WA_VERIFICATION ? "login.safe" : "login.safeEmail")}</p>
-          <button type="button" onClick={() => go("password")} className="mt-4 block min-h-11 w-full text-center text-[13px] font-bold text-ink-3 underline underline-offset-2">
-            {t("login.withPassword")}
-          </button>
         </form>
       )}
 
@@ -203,7 +200,7 @@ export default function LoginFlow() {
               {t("login.chatUs")} →
             </a>
           )}
-          <button className={BTN} disabled={busy}>{busy ? "…" : t("login.sendCode")}</button>
+          <button className={BTN} disabled={busy}>{busy ? t("login.sending") : t("login.sendCode")}</button>
           {/* O-1 default: "Not my number" goes back, with a WhatsApp line to report it */}
           <div className="mt-2 grid gap-1 text-center">
             <button type="button" onClick={back} className="min-h-11 text-[13.5px] font-extrabold text-coral-dark">{t("login.notMine")}</button>
@@ -221,7 +218,7 @@ export default function LoginFlow() {
           <label htmlFor="em2" className={LABEL}>Email</label>
           <input id="em2" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" className={cn(INPUT, "mb-3")} aria-describedby="login-error" />
           <ErrorLine text={error} />
-          <button className={BTN} disabled={busy}>{busy ? "…" : t("login.sendCode")}</button>
+          <button className={BTN} disabled={busy}>{busy ? t("login.sending") : t("login.sendCode")}</button>
         </form>
       )}
 
@@ -231,7 +228,7 @@ export default function LoginFlow() {
           <p className={LEAD}>{t("login.checkEmailLead", { email: email.trim() })}</p>
           <OtpInput value={code} onChange={setCode} onComplete={(v) => verify(undefined, v)} />
           <ErrorLine text={error} />
-          <button className={BTN} disabled={busy || code.length !== 6}>{busy ? "…" : t("login.verify")}</button>
+          <button className={BTN} disabled={busy || code.length !== 6}>{busy ? t("login.verifying") : t("login.verify")}</button>
           <p className="mt-3 text-center text-xs text-ink-3">
             {resendIn > 0 ? (
               t("login.resendIn", { s: `0:${String(resendIn).padStart(2, "0")}` })
@@ -258,7 +255,7 @@ export default function LoginFlow() {
         </div>
       )}
 
-      {step === "password" && <PasswordForm callbackUrl={callbackUrl} onCode={back} />}
+      {step === "password" && <PasswordForm callbackUrl={callbackUrl} onCode={() => go("phone", false)} />}
     </div>
   );
 }
@@ -410,6 +407,7 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const kg = parseWeight(weight);
+  const badWeight = !!weight.trim() && kg === null;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -446,10 +444,14 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
         ))}
       </div>
       <label htmlFor="pw" className={LABEL}>{t("pets.weightOpt")}</label>
-      <input id="pw" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={t("pets.weightPh")} aria-describedby="pw-hint" className={INPUT} />
-      <p id="pw-hint" className="mb-4 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
+      <input id="pw" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={t("pets.weightPh")} aria-describedby="pw-hint" aria-invalid={badWeight} className={cn(INPUT, badWeight && "border-coral")} />
+      {badWeight ? (
+        <p id="pw-hint" role="alert" className="mb-4 mt-1.5 text-xs font-semibold text-coral-dark">{t("pets.bad.weight")}</p>
+      ) : (
+        <p id="pw-hint" className="mb-4 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
+      )}
       <ErrorLine text={error} />
-      <button className={BTN} disabled={busy || !name.trim() || !species || (!!weight.trim() && kg === null)}>{busy ? "…" : t("common.save")}</button>
+      <button className={BTN} disabled={busy || !name.trim() || !species || (!!weight.trim() && kg === null)}>{busy ? t("common.saving") : t("common.save")}</button>
       <button type="button" onClick={() => onSaved(null)} className="mt-1 block min-h-12 w-full text-center text-[13.5px] font-extrabold text-coral-dark">
         {t("login.skip")}
       </button>
@@ -498,7 +500,7 @@ function Welcome({ firstName, callbackUrl }: { firstName: string; callbackUrl: s
   );
 }
 
-/** Email + password, for admins and older accounts (O-10). */
+/** Email + password, for staff only (BO 28 Dec 2026). */
 function PasswordForm({ callbackUrl, onCode }: { callbackUrl: string; onCode: () => void }) {
   const t = useT();
   const [show, setShow] = useState(false);

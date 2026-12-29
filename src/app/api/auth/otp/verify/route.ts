@@ -4,7 +4,8 @@ import User from "@/lib/models/User";
 import { OtpCode } from "@/lib/models/AuthCode";
 import Pet from "@/lib/models/Pet";
 import { REF_COOKIE } from "@/lib/referral";
-import { connectBuloo, type ConnectResult } from "@/lib/buloo";
+import { connectBuloo, retryLinkLater, type ConnectResult } from "@/lib/buloo";
+import { normalizePhone } from "@/lib/phone";
 import { dataSource } from "@/lib/buloo-rules";
 import PetShareStat from "@/lib/models/PetShareStat";
 import {
@@ -20,6 +21,9 @@ import {
   rateLimit,
   safeEqual,
 } from "@/lib/auth-otp";
+
+/** the response is quick; the link to Buloo may go on after it (retryLinkLater) */
+export const maxDuration = 60;
 
 /**
  * LL-042: check the 6-digit code. On success returns a one-time `loginToken`
@@ -91,8 +95,10 @@ export async function POST(req: NextRequest) {
     } else {
       if (!user) return json({ success: false, code: "expired" }, 400);
       const set: Record<string, unknown> = { emailVerifiedAt: user.emailVerifiedAt || new Date() };
-      // tidy an old-format number now that we know it is this account's
-      if (user.phoneNumber !== otp.phone) set.phoneNumber = otp.phone;
+      // tidy an old-format number. A DIFFERENT number (older account found by its email) is never
+      // stored: only the email was proven, and the number decides which Buloo customer is linked.
+      const saved = normalizePhone(user.phoneNumber || "");
+      if (saved === otp.phone && user.phoneNumber !== otp.phone) set.phoneNumber = otp.phone;
       await User.updateOne({ _id: user._id }, { $set: set });
     }
 
@@ -103,11 +109,12 @@ export async function POST(req: NextRequest) {
       buloo = await connectBuloo({
         userId: String(user._id),
         name: user.fullName,
-        phone: otp.phone || user.phoneNumber,
+        phone: isNew ? otp.phone : normalizePhone(user.phoneNumber || "") || "",
         verifiedEmail: email,
         phoneVerified: !!user.phoneVerifiedAt,
         context: "login",
       });
+      if (buloo.status === "pending") retryLinkLater(String(user._id));
     }
 
     const loginToken = randomToken();

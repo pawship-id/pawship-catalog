@@ -22,7 +22,9 @@ import {
 /**
  * LL-042 / LL-050: send a 6-digit code to the email.
  * - Registered number: the email must be the account's email (O-1 default).
- * - New number: name + email; the email must not belong to another account.
+ * - New number: name + email. When the email already has an account (older
+ *   pawship.id accounts saved with another number), the code logs in to THAT
+ *   account: whoever reads the email owns it. Its number is not replaced.
  * The account itself is only created after the code is verified.
  */
 export async function POST(req: NextRequest) {
@@ -53,7 +55,7 @@ export async function POST(req: NextRequest) {
       return json({ success: false, code: "rate_limited" }, 429);
     }
 
-    const user = await findUserByPhone(phone);
+    let user = await findUserByPhone(phone);
     let purpose: "login" | "signup";
     if (user) {
       if (String(user.email).toLowerCase() !== email) {
@@ -63,9 +65,8 @@ export async function POST(req: NextRequest) {
       purpose = "login";
     } else {
       if (!name) return json({ success: false, code: "bad_name" }, 400);
-      const taken = await User.findOne({ email });
-      if (taken) return json({ success: false, code: "email_taken" }, 409);
-      purpose = "signup";
+      user = await User.findOne({ email });
+      purpose = user ? "login" : "signup";
     }
 
     const code = randomDigits(6);

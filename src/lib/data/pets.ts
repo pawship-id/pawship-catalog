@@ -103,6 +103,8 @@ export type MyPets = {
   unavailable: boolean;
   /** false: retail account not linked to a Buloo customer yet (cannot add pets in buloo mode) */
   linked: boolean;
+  /** not linked because the shop has to fix the data: BulooLinkCard explains it, waiting does not help */
+  needsShop?: boolean;
 };
 
 /** The pawrent's pets for a page, never throwing. */
@@ -111,9 +113,9 @@ export async function loadMyPets(userId: string): Promise<MyPets> {
   const o = await owner(userId);
   if (!o || o.role !== "retail") return { pets: [], unavailable: false, linked: false };
   if (!o.bulooCustomerId) {
-    await ensureBulooLinked(userId).catch(() => {}); // max. once per 10 minutes
+    await ensureBulooLinked(userId).catch(() => {}); // rate-limited inside
     const again = await owner(userId);
-    if (!again?.bulooCustomerId) return { pets: [], unavailable: false, linked: false };
+    if (!again?.bulooCustomerId) return { pets: [], unavailable: false, linked: false, needsShop: !!again?.bulooLinkIssue };
     o.bulooCustomerId = again.bulooCustomerId;
   }
   try {

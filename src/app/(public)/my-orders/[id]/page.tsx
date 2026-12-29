@@ -21,6 +21,7 @@ import {
   ImageIcon,
 } from "lucide-react";
 import Image from "next/image";
+import { useLanguage } from "@/context/LanguageContext";
 import { UploadPaymentProofModal } from "@/components/orders/upload-payment-proof-modal";
 import { PaymentProofDetailModal } from "@/components/orders/payment-proof-detail-modal";
 import { calculateOrderPayable, currencyFormat } from "@/lib/helpers";
@@ -101,46 +102,45 @@ interface OrderDetail {
 
 const statusConfig = {
   "pending confirmation": {
-    label: "Pending Confirmation",
+    label: "ord.st.pending",
     icon: Clock,
     color: "text-orange-600 bg-orange-50",
-    description:
-      "We're reviewing your order and calculating shipping.\nOur team will message you on WhatsApp shortly with your final total.",
+    description: "ord.std.pending",
   },
   "awaiting payment": {
-    label: "Awaiting Payment",
+    label: "ord.st.awaiting",
     icon: CheckCircle,
     color: "text-green-600 bg-green-50",
-    description:
-      "Your total has been confirmed. Please complete your payment and upload your proof here.",
+    description: "ord.std.awaiting",
   },
   "payment confirmed": {
-    label: "Payment Confirmed",
+    label: "ord.st.paid",
     icon: CheckCircle,
     color: "text-blue-600 bg-blue-50",
-    description: "Thank you! Your payment has been verified.",
+    description: "ord.std.paid",
   },
   processing: {
-    label: "Processing",
+    label: "ord.st.processing",
     icon: Package,
     color: "text-purple-600 bg-purple-50",
-    description: "Your order is being packed with love 💛",
+    description: "ord.std.processing",
   },
   shipped: {
-    label: "Shipped",
+    label: "ord.st.shipped",
     icon: Truck,
     color: "text-green-600 bg-green-50",
-    description: "Your order is on the way!",
+    description: "ord.std.shipped",
   },
-};
+} as const;
 
 export default function OrderDetailPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { t, lang } = useLanguage();
   const params = useParams();
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "ord.notFound" | "ord.loadErr">("");
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [selectedProof, setSelectedProof] = useState<PaymentProof | null>(null);
   const [showProofDetail, setShowProofDetail] = useState(false);
@@ -171,11 +171,11 @@ export default function OrderDetailPage() {
         // Fetch latest slugs for all products in the order
         await fetchProductSlugs(result.data.orderDetails);
       } else {
-        setError(result.message || "Failed to fetch order");
+        setError(response.status === 404 ? "ord.notFound" : "ord.loadErr");
       }
     } catch (error) {
       console.error("Error fetching order:", error);
-      setError("An error occurred while fetching order details");
+      setError("ord.loadErr");
     } finally {
       setLoading(false);
     }
@@ -218,7 +218,7 @@ export default function OrderDetailPage() {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
+    return date.toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -244,10 +244,10 @@ export default function OrderDetailPage() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Package className="h-16 w-16 text-muted-foreground mb-4" />
             <p className="text-lg font-semibold mb-2">
-              {error || "Order not found"}
+              {t(error || "ord.notFound")}
             </p>
             <Link href="/my-orders">
-              <Button>Back to My Orders</Button>
+              <Button>{t("ord.back")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -264,10 +264,10 @@ export default function OrderDetailPage() {
         <Link href="/my-orders">
           <Button variant="ghost" className="gap-2 mb-4">
             <ArrowLeft className="h-4 w-4" />
-            Back to Orders
+            {t("ord.back")}
           </Button>
         </Link>
-        <h1 className="text-3xl font-bold">Order Details</h1>
+        <h1 className="text-3xl font-bold">{t("ord.details")}</h1>
       </div>
 
       {/* Order Status */}
@@ -285,16 +285,16 @@ export default function OrderDetailPage() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold">
-                    {statusConfig[order.status].label}
+                    {t(statusConfig[order.status].label)}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    {statusConfig[order.status].description}
+                    {t(statusConfig[order.status].description)}
                   </p>
                 </div>
               </div>
             </div>
             <div className="text-right">
-              <p className="text-sm text-muted-foreground">Order Number</p>
+              <p className="text-sm text-muted-foreground">{t("ord.number")}</p>
               <p className="font-semibold text-lg">{order.invoiceNumber}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 {formatDate(order.orderDate)}
@@ -357,7 +357,7 @@ export default function OrderDetailPage() {
                           : "text-muted-foreground"
                       }`}
                     >
-                      {config.label}
+                      {t(config.label)}
                     </p>
                   </div>
                 );
@@ -374,7 +374,7 @@ export default function OrderDetailPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Package className="h-5 w-5" />
-                Order Items
+                {t("ord.items")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -409,7 +409,7 @@ export default function OrderDetailPage() {
                             </h3>
                           </Link>
                           <p className="text-xs text-gray-600 mb-2">
-                            Variant: {item.variantName}
+                            {t("ord.variant")}: {item.variantName}
                           </p>
                           <div className="flex items-center justify-between">
                             <div className="flex flex-col space-y-0.5">
@@ -491,12 +491,12 @@ export default function OrderDetailPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <MapPin className="h-5 w-5" />
-                {order.isPickup ? "Contact & Pickup Info" : "Shipping Address"}
+                {order.isPickup ? t("ord.pickupInfo") : t("prof.ship")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <Badge variant="outline" className="mb-1">
-                {order.isPickup ? "Pickup at store" : "Delivery"}
+                {order.isPickup ? t("ord.pickup") : t("ord.delivery")}
               </Badge>
               <p className="font-semibold">{order.shippingAddress.fullName}</p>
               <p className="text-muted-foreground">
@@ -508,8 +508,7 @@ export default function OrderDetailPage() {
               <Separator className="my-2" />
               {order.isPickup ? (
                 <p className="text-muted-foreground">
-                  You are collecting this order at our store — no delivery
-                  address needed.
+                  {t("ord.pickupNote")}
                 </p>
               ) : (
                 <>
@@ -534,7 +533,7 @@ export default function OrderDetailPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <CreditCard className="h-5 w-5" />
-                Payment Summary
+                {t("ord.summary")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -543,20 +542,20 @@ export default function OrderDetailPage() {
                 <span>{currencyFormat(order.totalAmount, order.currency)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping Cost</span>
+                <span className="text-muted-foreground">{t("ord.shipping")}</span>
                 <span>
                   {currencyFormat(order.shippingCost, order.currency)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Discount Shipping</span>
+                <span className="text-muted-foreground">{t("ord.shipDisc")}</span>
                 <span className="font-semibold text-red-600">
                   - {currencyFormat(order.discountShipping, order.currency)}
                 </span>
               </div>
               {(order.appliedPromotions?.length ?? 0) > 0 && (
                 <div className="space-y-2 pt-1">
-                  <span className="text-muted-foreground">Promotions</span>
+                  <span className="text-muted-foreground">{t("ord.promos")}</span>
                   {order.appliedPromotions!.map((ap) => (
                     <div key={ap.code} className="space-y-0.5">
                       <div className="flex justify-between gap-2">
@@ -577,7 +576,7 @@ export default function OrderDetailPage() {
                       </div>
                       {ap.freeGift && (
                         <p className="text-xs text-green-700">
-                          Free gift: {ap.freeGift.variantName || "item"} ×{" "}
+                          {t("ord.gift")}: {ap.freeGift.variantName || "item"} ×{" "}
                           {ap.freeGift.quantity}
                         </p>
                       )}
@@ -602,12 +601,12 @@ export default function OrderDetailPage() {
                   {order.status === "awaiting payment" ? (
                     <>
                       <Hourglass className="h-5 w-5" />
-                      Confirmation Payment
+                      {t("ord.confirmPay")}
                     </>
                   ) : (
                     <>
                       <ImageIcon className="h-5 w-5" />
-                      Payment Proofs ({order.paymentProofs.length})
+                      {t("ord.proofs")} ({order.paymentProofs.length})
                     </>
                   )}
                 </CardTitle>
@@ -619,8 +618,7 @@ export default function OrderDetailPage() {
                     {order.status === "awaiting payment" && (
                       <div className="space-y-4 mb-5">
                         <p className="text-sm">
-                          Already transferred? Upload your payment proof here.
-                          We’ll confirm your order shortly.
+                          {t("ord.proofLead")}
                         </p>
                         <Button
                           onClick={() => setShowUploadModal(true)}
@@ -628,7 +626,7 @@ export default function OrderDetailPage() {
                           size="sm"
                         >
                           <Upload className="h-4 w-4" />
-                          Upload payment proof
+                          {t("ord.upload")}
                         </Button>
 
                         <div className="flex items-center gap-2">
@@ -647,7 +645,7 @@ export default function OrderDetailPage() {
                               height={20}
                             />
                             <span className="text-sm font-medium">
-                              Chat via WhatsApp
+                              {t("menu.waChat")}
                             </span>
                           </a>
                         </div>
@@ -662,7 +660,7 @@ export default function OrderDetailPage() {
                             <Separator />
                             <div className="flex items-center justify-between pt-2">
                               <h4 className="text-base font-semibold text-gray-900">
-                                Payment Proofs ({order.paymentProofs.length})
+                                {t("ord.proofs")} ({order.paymentProofs.length})
                               </h4>
                             </div>
                           </>

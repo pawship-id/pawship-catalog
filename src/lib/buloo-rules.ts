@@ -6,8 +6,8 @@
 export const BULOO_RULES = {
   /** 1. A pet with an active membership may be archived ("Hapus pet"). Buloo enforces this; the website only explains it. */
   archiveWithActiveMembership: true,
-  /** 2. A vaccine may be saved with only the next due date (no "given" date). The website does not ask for the given date. */
-  vaccineNextDueOnly: true,
+  /** 2. BO refused "next due date only" (27 Dec 2026): every vaccine needs the date it was given, so the form asks for it. */
+  vaccineNextDueOnly: false,
   /** 3. A phone change takes effect right after the OTP to the new number (no staff approval). */
   phoneChangeAfterOtp: true,
   /** 4. appProfile (tags, food, walks, note) is shown to staff read-only, never to other customers except personality/loves on the share page. */

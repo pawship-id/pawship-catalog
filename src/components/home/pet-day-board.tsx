@@ -10,7 +10,7 @@ import ProductCard from "@/components/product-card";
 import { useLanguage } from "@/context/LanguageContext";
 import { BOOKING_WA } from "@/lib/data/services";
 import { titleCase, waLink } from "@/lib/helpers/storefront";
-import { ageText, daysToBirthday, daysUntil, type PetView } from "@/lib/pets";
+import { ageText, daysToBirthday, daysUntil, tagLabel, type PetView } from "@/lib/pets";
 import type { LastItem, NextStay } from "@/lib/data/home";
 import type { ProductData } from "@/lib/types/product";
 import { STAMPS_FOR_GIFT, TIER_LABEL, type PetRewards, type RewardsByPet } from "@/lib/rewards";
@@ -192,7 +192,7 @@ function DayCard({ pet, now, t, lang }: { pet: PetView; now: string | null; t: T
             {bday === 0 ? t("pets.bdayToday") : t("pets.bday", { n: bday })}
           </span>
         ) : tag ? (
-          <span className="max-w-[45%] shrink-0 truncate rounded-full bg-blush px-2.5 py-1 text-xs font-extrabold text-ink">{tag}</span>
+          <span className="max-w-[45%] shrink-0 truncate rounded-full bg-blush px-2.5 py-1 text-xs font-extrabold text-ink">{tagLabel(tag, lang)}</span>
         ) : null}
       </div>
 

@@ -15,6 +15,8 @@ import { PET_SIZES } from "@/lib/pets";
 
 export interface IPetVaccine {
   name: string;
+  /** date it was given (required by Buloo; missing on vaccines saved before 28 Dec 2026) */
+  given?: Date;
   /** next due date */
   due?: Date;
 }
@@ -48,6 +50,7 @@ export interface IPet extends Document {
   /** Walk times "07:30" (Mochi's day on the homescreen) */
   walks: string[];
   allergies: string[];
+  severeAllergies?: string[];
   vaccines: IPetVaccine[];
   meds?: string;
   medsTime?: string;
@@ -89,7 +92,8 @@ const PetSchema = new Schema<IPet>(
     },
     walks: { type: [String], default: [] },
     allergies: { type: [String], default: [] },
-    vaccines: { type: [{ name: { type: String, trim: true, maxlength: 40 }, due: Date }], default: [] },
+    severeAllergies: { type: [String], default: undefined },
+    vaccines: { type: [{ name: { type: String, trim: true, maxlength: 120 }, given: Date, due: Date }], default: [] },
     meds: { type: String, trim: true, maxlength: 120 },
     medsTime: { type: String, trim: true, maxlength: 5 },
     vet: { type: String, trim: true, maxlength: 80 },

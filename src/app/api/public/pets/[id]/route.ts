@@ -11,7 +11,7 @@ import { deleteFileFromCloudinary } from "@/lib/helpers/cloudinary";
 import User from "@/lib/models/User";
 import { pushMyPetChange, refreshMyPet } from "@/lib/buloo";
 import { dataSource } from "@/lib/buloo-rules";
-import { bulooArchivePet, bulooUpdatePet } from "@/lib/buloo-pets";
+import { bulooArchivePet, bulooUpdatePet, invalidFields } from "@/lib/buloo-pets";
 
 /** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
 export const maxDuration = 30;
@@ -45,6 +45,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const r = await bulooUpdatePet(session.user.id, id, body);
     return json(r.body, r.status);
   }
+  const bad = invalidFields(body);
+  if (bad) return json(bad.body, bad.status);
   const { set, unset } = sanitizePetPatch(body);
   // dog/cat cannot change once the pet is in Buloo (grooming prices and breeds depend on it)
   if (set.species && (await Pet.exists({ _id: id, ownerId: session.user.id, bulooPetId: { $type: "string" } }))) delete set.species;

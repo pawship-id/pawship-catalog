@@ -1,6 +1,7 @@
 // Run: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { petPatchErrors, sanitizePetPatch, tagLabel } from "../../src/lib/pets.ts";
 import {
   addressDetailFromWeb,
   addressLine,
@@ -145,6 +146,7 @@ test("Buloo → website: empty values never clear website data", () => {
     size: "XXL",
     "measurements.chestCm": 40,
     allergies: ["Ayam"],
+    severeAllergies: [],
     vet: "Klinik A",
   });
 });
@@ -211,7 +213,7 @@ test("Buloo pet → PetView: app profile, medical, photo, slug; archived and oth
   assert.equal(v.size, "XXL");
   assert.deepEqual(v.measurements, { neckCm: undefined, chestCm: 40, backCm: 30 });
   assert.deepEqual(v.allergies, ["Ayam"]);
-  assert.deepEqual(v.vaccines, [{ name: "Rabies", due: "2027-03-01" }]);
+  assert.deepEqual(v.vaccines, [{ name: "Rabies", given: undefined, due: "2027-03-01" }]);
   assert.equal(v.meds, "Apoquel, Vitamin");
   assert.equal(v.photo?.url, "https://x/800.webp");
   assert.equal(v.slug, "mochi-2");
@@ -242,21 +244,21 @@ test("app profile body: whole object, limits, dedupe, HH:mm only", () => {
   assert.equal(hasAppProfile({ note: "x" }), true);
 });
 
-test("vaccines: keep staff givenAt, new ones with nextDueAt only; no date → refused", () => {
+test("vaccines: staff givenAt is kept, the owner's date is sent; no givenAt → refused before Buloo does (422)", () => {
   const current = [
     { type: "Rabies", givenAt: "2026-01-01", nextDueAt: "2027-01-01" },
     { type: "F3", givenAt: "2026-02-01", nextDueAt: null },
   ];
   const out = vaccinationsFromWeb(
-    [{ name: "rabies", due: "2027-01-01" }, { name: "F3" }, { name: "DHPP", due: "2027-05-05" }, { name: " " }],
+    [{ name: "rabies", due: "2027-01-01" }, { name: "F3" }, { name: "DHPP", given: "2026-05-05", due: "2027-05-05" }, { name: " " }],
     current,
   );
   assert.deepEqual(out, [
     { type: "rabies", givenAt: "2026-01-01", nextDueAt: "2027-01-01" },
     { type: "F3", givenAt: "2026-02-01", nextDueAt: null },
-    { type: "DHPP", givenAt: null, nextDueAt: "2027-05-05" },
+    { type: "DHPP", givenAt: "2026-05-05", nextDueAt: "2027-05-05" },
   ]);
-  assert.deepEqual(vaccinesWithoutDate([{ name: "F3" }, { name: "Baru" }], current), ["Baru"]);
+  assert.deepEqual(vaccinesWithoutDate([{ name: "F3" }, { name: "Baru", due: "2027-01-01" }], current), ["Baru"]);
 });
 
 test("meds text ↔ medications: known names keep dose/frequency", () => {
@@ -273,10 +275,10 @@ test("patch body carries vaccines/meds inside the whole medical file", () => {
     vaccinations: [],
     vet: { clinicName: "A", phone: "021" },
   };
-  const body: any = petPatchBody({ name: "M", species: "dog", vaccines: [{ name: "Rabies", due: "2027-01-01" }], meds: "Apoquel" }, ["vaccines", "meds"], null, medical);
+  const body: any = petPatchBody({ name: "M", species: "dog", vaccines: [{ name: "Rabies", given: "2026-01-01", due: "2027-01-01" }], meds: "Apoquel" }, ["vaccines", "meds"], null, medical);
   assert.deepEqual(body.medical.conditions, [{ name: "Kulit" }]);
   assert.deepEqual(body.medical.allergies, medical.allergies);
-  assert.deepEqual(body.medical.vaccinations, [{ type: "Rabies", givenAt: null, nextDueAt: "2027-01-01" }]);
+  assert.deepEqual(body.medical.vaccinations, [{ type: "Rabies", givenAt: "2026-01-01", nextDueAt: "2027-01-01" }]);
   assert.deepEqual(body.medical.medications, [{ name: "Apoquel", dose: null, frequency: null, since: null }]);
   // create: vaccines/meds open a medical file too
   const created: any = petCreateBody({ name: "M", species: "dog", vaccines: [{ name: "Rabies", due: "2027-01-01" }] }, OPTS);
@@ -316,4 +318,60 @@ test("webhook signature: valid, tampered, old, malformed", async () => {
   assert.equal(verifyBulooSignature(body, header, "whsec_test", now + 301), false); // older than 5 minutes
   assert.equal(verifyBulooSignature(body, "t=abc,v1=zz", "whsec_test", now), false);
   assert.equal(verifyBulooSignature(body, null, "whsec_test", now), false);
+});
+
+test("petPatchErrors: what sanitizePetPatch would drop is refused (tes staging BO 28 Des 2026)", () => {
+  const now = new Date("2026-12-28T05:00:00Z");
+  const e = (b: unknown) => petPatchErrors(b, now);
+  assert.deepEqual(e({ food: { times: ["jam 8 pagi", "18.00"] } }), { foodTimes: "time" });
+  assert.deepEqual(e({ food: { times: ["8.00", "18:00"] } }), { foodTimes: "time" });
+  assert.deepEqual(e({ measurements: { neckCm: "abc" } }), { neckCm: "cm" });
+  assert.deepEqual(e({ measurements: { neckCm: "999" } }), { neckCm: "cm" });
+  assert.deepEqual(e({ weightKg: "abc" }), { weightKg: "weight" });
+  // fine or empty
+  assert.deepEqual(e({ weightKg: "5,5", measurements: { neckCm: "", chestCm: "28,5" }, food: { times: ["08:00", "18:00"] }, walks: [], medsTime: "" }), {});
+  // vaccines
+  assert.deepEqual(e({ vaccines: [{ name: "Rabies", due: "2027-03-15" }] }), { vaccines: "vaccineGiven" });
+  assert.deepEqual(e({ vaccines: [{ name: "Rabies", given: "2027-03-15" }] }), { vaccines: "vaccineFuture" });
+  assert.deepEqual(e({ vaccines: [{ name: "Rabies", given: "2026-03-15", due: "2025-03-15" }] }), { vaccines: "vaccineOrder" });
+  assert.deepEqual(e({ vaccines: [{ name: "", given: "2026-03-15" }] }), { vaccines: "vaccineName" });
+  assert.deepEqual(e({ vaccines: [{ name: "Rabies", given: "2026-03-15", due: "2027-03-15" }, { name: "", given: "", due: "" }] }), {});
+});
+
+test("a vaccine from the form reaches Buloo with both dates, and reads back the same", () => {
+  const view = petViewFromBuloo(remote())!;
+  const { set, unset } = sanitizePetPatch({ vaccines: [{ name: "Rabies", given: "2026-03-15", due: "2027-03-15" }] });
+  const { next, changed } = applyPetPatch(view, set, unset);
+  assert.deepEqual(changed, ["vaccines"]);
+  const body: any = petPatchBody(next as any, changed, null, remote().medical!);
+  assert.deepEqual(body.medical.vaccinations, [{ type: "Rabies", givenAt: "2026-03-15", nextDueAt: "2027-03-15" }]);
+  const again = petViewFromBuloo(remote({ medical: body.medical }))!;
+  assert.deepEqual(again.vaccines, [{ name: "Rabies", given: "2026-03-15", due: "2027-03-15" }]);
+  // saving the tab again without edits changes nothing
+  assert.deepEqual(applyPetPatch(again, set, unset).changed, []);
+});
+
+test("suggested tags are shown in Bahasa, stored in English; own tags stay as typed", () => {
+  assert.equal(tagLabel("🤍 Belly rubs", "id"), "🤍 Diusap perutnya");
+  assert.equal(tagLabel("🤍 Belly rubs", "en"), "🤍 Belly rubs");
+  assert.equal(tagLabel("Suka tidur", "id"), "Suka tidur");
+});
+
+test("allergies: the owner's level reaches Buloo, staff notes stay, no level → refused", () => {
+  const medical = { ...remote().medical!, allergies: [{ name: "Ayam", severity: "mild" as const, note: "gatal" }] };
+  const view = petViewFromBuloo(remote({ medical }))!;
+  const input = { allergies: [{ name: "Ayam", severity: "severe" }, { name: "Sapi", severity: "mild" }] };
+  const { set, unset } = sanitizePetPatch(input);
+  const { next, changed } = applyPetPatch(view, set, unset);
+  const body: any = petPatchBody(next as any, changed, null, medical);
+  assert.deepEqual(body.medical.allergies, [{ name: "Ayam", severity: "severe", note: "gatal" }, { name: "Sapi", severity: "mild" }]);
+  // only the level changed
+  const only = sanitizePetPatch({ allergies: [{ name: "Ayam", severity: "severe" }] });
+  const r = applyPetPatch(view, only.set, only.unset);
+  assert.deepEqual(r.changed, ["severeAllergies"]);
+  assert.equal((petPatchBody(r.next as any, r.changed, null, medical) as any).medical.allergies[0].severity, "severe");
+  assert.deepEqual(petPatchErrors(input), {});
+  assert.deepEqual(petPatchErrors({ allergies: [{ name: "Ayam", severity: "" }] }), { allergies: "allergyLevel" });
+  assert.deepEqual(petPatchErrors({ allergies: [] }), {});
+  assert.deepEqual(sanitizePetPatch({ allergies: ["Ayam"] }).set, { allergies: ["Ayam"] }); // older open pages
 });

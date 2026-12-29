@@ -18,8 +18,9 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
   const [error, setError] = useState("");
 
   const kg = parseWeight(weight);
+  const badWeight = !!weight.trim() && kg === null;
   // weight is optional; when typed it must be a real weight
-  const ready = !!name.trim() && (!weight.trim() || kg !== null);
+  const ready = !!name.trim() && !badWeight;
 
   const save = async () => {
     if (!ready || busy) return;
@@ -61,7 +62,7 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
           disabled={!ready || busy}
           className="h-12 w-full rounded-full bg-coral text-[15px] font-extrabold text-white disabled:bg-[#E9D9D5] disabled:text-ink-2"
         >
-          {t("common.save")}
+          {t(busy ? "common.saving" : "common.save")}
         </button>
       }
     >
@@ -105,9 +106,14 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
         onKeyDown={(e) => e.key === "Enter" && save()}
         placeholder={t("pets.weightPh")}
         aria-describedby="new-pet-weight-hint"
+        aria-invalid={badWeight}
         className="h-[52px] w-full rounded-2xl border border-line bg-white px-4 text-base outline-none focus:border-coral focus:ring-4 focus:ring-coral/15"
       />
-      <p id="new-pet-weight-hint" className="mb-2 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
+      {badWeight ? (
+        <p id="new-pet-weight-hint" role="alert" className="mb-2 mt-1.5 text-xs font-semibold text-coral-dark">{t("pets.bad.weight")}</p>
+      ) : (
+        <p id="new-pet-weight-hint" className="mb-2 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
+      )}
       {error && <p role="alert" className="text-[13px] font-semibold text-coral-dark">{error}</p>}
     </BottomSheet>
   );

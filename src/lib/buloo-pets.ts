@@ -8,7 +8,7 @@
  */
 import dbConnect from "@/lib/mongodb";
 import PetShareStat from "@/lib/models/PetShareStat";
-import { sanitizePetPatch, type PetView } from "@/lib/pets";
+import { petPatchErrors, sanitizePetPatch, type PetFieldErrors, type PetView } from "@/lib/pets";
 import {
   BulooError,
   archiveBulooPet,
@@ -42,12 +42,38 @@ const fail = (status: number, code: string, extra: Record<string, unknown> = {})
 
 const EMPTY_MEDICAL: BulooMedical = { allergies: [], conditions: [], medications: [], vaccinations: [], vet: { clinicName: null, phone: null } };
 
+const PARTS: [RegExp, string][] = [
+  [/vaccinations/, "vaccines"],
+  [/allergies/, "allergies"],
+  [/medications|medsTime/, "meds"],
+  [/\bvet\b/, "vet"],
+  [/weightKg/, "weight"],
+  [/birthDate/, "birthday"],
+  [/clothingSize/, "sizes"],
+  [/breed/, "breed"],
+  [/food|walks/, "food"],
+  [/personality|loves|careful/, "personality"],
+];
+/** Buloo field path → the `pets.f.*` name the form shows. */
+const formPart = (path: string) => PARTS.find(([r]) => r.test(path))?.[1];
+
+/** 422 with the refused form fields, or null when the input is fine. */
+export const invalidFields = (input: any, extra: PetFieldErrors = {}): Result | null => {
+  const fields = { ...petPatchErrors(input), ...extra };
+  return Object.keys(fields).length ? fail(422, "invalid_fields", { fields }) : null;
+};
+
 /** Buloo error → API answer. Validation answers keep Buloo's code; outages become 502 buloo_unavailable. */
 export function fromBulooError(e: unknown): Result {
   if (e instanceof BulooError) {
     if (e.status === 404) return fail(404, "not_found");
     if (e.status === 413 || e.code === "file_too_large") return fail(400, "too_big");
     if (e.code === "unsupported_media") return fail(400, "bad_type");
+    if (e.code === "validation_failed") {
+      // say which part of the form Buloo refused (details[].field = "body.medical.vaccinations.0.givenAt")
+      const at = Array.isArray(e.details) ? (e.details as any[]).map((d) => String(d?.field || "")) : [];
+      return fail(422, "validation_failed", { requestId: e.requestId, parts: [...new Set(at.map(formPart).filter(Boolean))] });
+    }
     if (e.status === 409 || e.status === 422 || e.status === 400) return fail(e.status, e.code, { requestId: e.requestId });
   }
   console.warn("[buloo] pet write:", (e as any)?.message || e);
@@ -99,6 +125,8 @@ export async function bulooAddPet(userId: string, input: any): Promise<Result> {
   const name = String(input.name || "").trim().slice(0, 40);
   const species = input.species === "cat" ? "cat" : input.species === "dog" ? "dog" : null;
   if (!name || !species) return fail(400, "bad_input");
+  const bad = invalidFields(input);
+  if (bad) return bad;
   try {
     const { set, unset } = sanitizePetPatch({ ...input, name, species });
     const { next } = applyPetPatch(blankView(name, species), set, unset);
@@ -124,6 +152,10 @@ export async function bulooUpdatePet(userId: string, petId: string, input: any):
     const current = await getBulooPet(c.customerId, petId); // fresh: medical is sent whole
     const view = petViewFromBuloo(current);
     if (!view) return fail(404, "not_found");
+    // Buloo cannot clear a weight: do not say "Saved" while the old one stays
+    const cleared = input.weightKg !== undefined && !String(input.weightKg ?? "").trim() && !!view.weightKg;
+    const bad = invalidFields(input, cleared ? { weightKg: "weightEmpty" } : {});
+    if (bad) return bad;
     const { set, unset } = sanitizePetPatch(input);
     delete set.species; // dog/cat cannot change (prices and breeds depend on it)
     const { next, changed } = applyPetPatch(view, set, unset);
