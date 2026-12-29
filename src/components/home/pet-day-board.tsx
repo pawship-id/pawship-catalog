@@ -94,10 +94,10 @@ export default function PetDashboard({
       {pet && (
         <>
           <div className="lg:grid lg:grid-cols-2 lg:gap-6">
-            <div>
+            <div className="lg:flex lg:flex-col">
               <DayCard key={pet._id} pet={pet} now={now} t={t} lang={lang} />
             </div>
-            <div>
+            <div className="lg:flex lg:flex-col">
               <NextUp stay={stay} pet={pet} t={t} lang={lang} />
             </div>
           </div>
@@ -178,7 +178,7 @@ function DayCard({ pet, now, t, lang }: { pet: PetView; now: string | null; t: T
   const tag = pet.personality?.[0];
 
   return (
-    <div className="mt-3 rounded-3xl border border-line bg-white p-4">
+    <div className="mt-3 rounded-3xl border border-line bg-white p-4 lg:flex-1">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Link href={`/pets/${pet._id}`} className="inline-flex items-center gap-0.5 font-display text-lg font-extrabold text-ink">
@@ -237,10 +237,11 @@ function DayCard({ pet, now, t, lang }: { pet: PetView; now: string | null; t: T
 /** "Next up" for the chosen pet: its next hotel stay (grooming bookings join when Buloo is linked), or a nudge to book. */
 function NextUp({ stay, pet, t, lang }: { stay: NextStay | null; pet: PetView; t: Tr; lang: Lang }) {
   return (
-    <>
-      <SecHead title={t("home.next.title")} />
+    // desktop: one card with the title inside, level with "<pet>'s day" next to it
+    <div className="lg:mt-3 lg:flex-1 lg:rounded-3xl lg:border lg:border-line lg:bg-white lg:p-4">
+      <h2 className="mb-2.5 mt-5 font-display text-lg font-extrabold text-ink lg:mb-3 lg:mt-0">{t("home.next.title")}</h2>
       {stay ? (
-        <Link href="/hotel" className="flex items-center gap-3.5 rounded-3xl border border-line bg-white p-4">
+        <Link href="/hotel" className="flex items-center gap-3.5 rounded-3xl border border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0">
           <span className="w-[58px] shrink-0 rounded-2xl bg-coral py-2 text-center text-white">
             <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(stay.checkIn, lang, { weekday: "short" }).replace(".", "")}</small>
             <b className="block font-display text-[26px] leading-none">{fmt(stay.checkIn, lang, { day: "numeric" })}</b>
@@ -262,7 +263,7 @@ function NextUp({ stay, pet, t, lang }: { stay: NextStay | null; pet: PetView; t
           </span>
         </Link>
       ) : (
-        <div className="flex items-center gap-3.5 rounded-3xl border border-dashed border-line bg-white p-4">
+        <div className="flex items-center gap-3.5 rounded-3xl border border-dashed border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0">
           <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl bg-blush text-2xl" aria-hidden>
             ✂️
           </span>
@@ -279,7 +280,7 @@ function NextUp({ stay, pet, t, lang }: { stay: NextStay | null; pet: PetView; t
           </ServiceAction>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
