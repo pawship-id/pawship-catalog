@@ -33,7 +33,7 @@ import {
   type BulooMedical,
   type WebPet,
 } from "@/lib/buloo-map";
-import { bustPets, getPets } from "@/lib/buloo-data";
+import { bustPets, getPetForEdit, getPets } from "@/lib/buloo-data";
 import { myCustomerId } from "@/lib/data/pets";
 
 type Result = { status: number; body: Record<string, unknown> };
@@ -144,13 +144,18 @@ export async function bulooAddPet(userId: string, input: any): Promise<Result> {
   }
 }
 
+/** Changes that rewrite something staff also edit (medical is sent whole, a breed may touch `description`): compare with Buloo's latest. */
+const NEEDS_LATEST = ["allergies", "severeAllergies", "vaccines", "meds", "vet", "breed"];
+
 /** PATCH /api/public/pets/:id — pet fields + medical → PATCH; owner's fields → PUT app-profile. */
 export async function bulooUpdatePet(userId: string, petId: string, input: any): Promise<Result> {
   const c = await customerOr(userId);
   if ("status" in c) return c;
   try {
-    const current = await getBulooPet(c.customerId, petId); // fresh: medical is sent whole
-    const view = petViewFromBuloo(current);
+    // each Buloo call takes 1–2 s: compare with the cached pet, and read the pet again only when the change needs it
+    const cached = await getPetForEdit(c.customerId, petId);
+    let current = cached?.pet ?? (await getBulooPet(c.customerId, petId));
+    let view = petViewFromBuloo(current);
     if (!view) return fail(404, "not_found");
     // Buloo cannot clear a weight: do not say "Saved" while the old one stays
     const cleared = input.weightKg !== undefined && !String(input.weightKg ?? "").trim() && !!view.weightKg;
@@ -158,7 +163,13 @@ export async function bulooUpdatePet(userId: string, petId: string, input: any):
     if (bad) return bad;
     const { set, unset } = sanitizePetPatch(input);
     delete set.species; // dog/cat cannot change (prices and breeds depend on it)
-    const { next, changed } = applyPetPatch(view, set, unset);
+    let { next, changed } = applyPetPatch(view, set, unset);
+    if (cached && !cached.fresh && changed.some((k) => NEEDS_LATEST.includes(k))) {
+      current = await getBulooPet(c.customerId, petId);
+      view = petViewFromBuloo(current);
+      if (!view) return fail(404, "not_found");
+      ({ next, changed } = applyPetPatch(view, set, unset));
+    }
     const petFields = changed.filter((k) => (PET_PATCH_FIELDS as readonly string[]).includes(k));
     const appFields = changed.filter((k) => (APP_PROFILE_FIELDS as readonly string[]).includes(k));
     if (petFields.includes("vaccines")) {

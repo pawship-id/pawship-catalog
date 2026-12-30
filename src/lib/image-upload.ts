@@ -8,7 +8,7 @@
  * Returns null when the browser cannot read the file (e.g. HEIC on Chrome on
  * Windows); the caller then asks for a JPG/PNG.
  */
-export async function prepareUploadPhoto(file: File, maxSide = 1600, quality = 0.85): Promise<File | null> {
+export async function prepareUploadPhoto(file: File, maxSide = 1200, quality = 0.8): Promise<File | null> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

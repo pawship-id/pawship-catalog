@@ -11,6 +11,7 @@ registerHooks({
   resolve(specifier, context, next) {
     let spec = specifier;
     if (spec.startsWith("@/")) spec = pathToFileURL(path.join(SRC, spec.slice(2))).href;
+    if (/^next\/(cache|server|headers)$/.test(spec)) spec += ".js"; // Next adds the extension itself; plain node does not
     const isPath = spec.startsWith(".") || spec.startsWith("file:");
     if (isPath && !path.extname(spec)) {
       const base = spec.startsWith("file:") ? fileURLToPath(spec) : path.resolve(path.dirname(fileURLToPath(context.parentURL)), spec);

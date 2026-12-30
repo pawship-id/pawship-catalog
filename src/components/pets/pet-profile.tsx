@@ -108,13 +108,22 @@ export default function PetProfile({ initial }: { initial: PetView }) {
       setUploading(false);
       return flash(t("pets.photoReadErr"));
     }
+    // show the new photo at once; it goes back to the old one when the upload fails
+    const before = pet.photo;
+    const preview = URL.createObjectURL(file);
+    setPet((p) => ({ ...p, photo: { url: preview } }));
     const form = new FormData();
     form.append("photo", file);
     const res = await fetch(`/api/public/pets/${pet._id}/photo`, { method: "POST", body: form }).catch(() => null);
     const body = await res?.json().catch(() => ({}));
     setUploading(false);
-    if (!res?.ok || !body?.success) return flash(t("pets.photoErr"));
-    setPet((p) => ({ ...p, photo: body.data.photo }));
+    if (!res?.ok || !body?.success) {
+      setPet((p) => ({ ...p, photo: before }));
+      URL.revokeObjectURL(preview);
+      return flash(t("pets.photoErr"));
+    }
+    // the preview stays on screen (same picture, no second download); the next page load uses the stored one
+    if (!body.data.photo) setPet((p) => ({ ...p, photo: before }));
     router.refresh();
   };
 

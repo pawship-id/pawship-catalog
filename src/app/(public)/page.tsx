@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { getServerSession } from "next-auth";
 import Hero from "@/components/home/hero";
 import { FreshPicks, ReviewStrip, ShopByType } from "@/components/home/sections";
 import { HeroID, JoinCard, PromoBanner, ResellerBanner, ResellerProgramCard, Services } from "@/components/home/landing";
 import PawrentHome from "@/components/home/pawrent-home";
+import { HomeSkeleton } from "@/components/site/skeletons";
 import { getHomeData } from "@/lib/data/storefront";
 import { authOptions } from "@/lib/auth";
 import { getRegion, getT } from "@/lib/i18n/server";
@@ -33,7 +35,10 @@ export default async function Home() {
       <>
         {/* logged in: the pawrent dashboard replaces the landing hero (design `home`) */}
         {session?.user?.id ? (
-          <PawrentHome userId={session.user.id} name={session.user.fullName || session.user.name} region={region} />
+          // the rest of the page does not wait for Buloo
+          <Suspense fallback={<HomeSkeleton />}>
+            <PawrentHome userId={session.user.id} name={session.user.fullName || session.user.name} region={region} />
+          </Suspense>
         ) : (
           <HeroID image={data.heroImages[0]} />
         )}

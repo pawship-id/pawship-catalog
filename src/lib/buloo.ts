@@ -12,6 +12,7 @@
  */
 import crypto from "crypto";
 import { after } from "next/server";
+import { unstable_cache } from "next/cache";
 import User from "@/lib/models/User";
 import Pet from "@/lib/models/Pet";
 import { rateLimit } from "@/lib/auth-otp";
@@ -53,16 +54,22 @@ const WRITE_TIMEOUT_MS = 25_000;
 export const UI_TIMEOUT_MS = 6_000;
 
 export class BulooError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    public requestId?: string,
-    /** Buloo answered from its Idempotency-Key store (`Idempotent-Replayed: true`): an earlier answer, not a new check */
-    public replayed = false,
-    /** e.g. 409 pet_has_open_booking → [{ bookingId, bookingNumber, scheduledAt }] */
-    public details?: unknown,
-  ) {
+  status: number;
+  code: string;
+  requestId?: string;
+  /** Buloo answered from its Idempotency-Key store (`Idempotent-Replayed: true`): an earlier answer, not a new check */
+  replayed: boolean;
+  /** e.g. 409 pet_has_open_booking → [{ bookingId, bookingNumber, scheduledAt }] */
+  details?: unknown;
+
+  // written out (no `public` in the constructor) so the unit tests can load this file with plain node
+  constructor(status: number, code: string, requestId?: string, replayed = false, details?: unknown) {
     super(`Buloo ${status} ${code}${requestId ? ` (${requestId})` : ""}`);
+    this.status = status;
+    this.code = code;
+    this.requestId = requestId;
+    this.replayed = replayed;
+    this.details = details;
   }
 }
 
@@ -152,10 +159,21 @@ const bodyKey = (prefix: string, body: unknown) =>
 
 let optionsCache: { at: number; data: PetOptions } | null = null;
 
-/** Buloo's pet option lists (species, breeds…), cached 1 hour per server instance. */
+/** Shared by all server instances: a new instance does not have to ask Buloo again (1–2 s). */
+const sharedPetOptions = async (): Promise<PetOptions> => {
+  const load = async () => (await bulooFetch<PetOptions>("/pet-options")).data;
+  try {
+    return await unstable_cache(load, ["buloo-pet-options"], { revalidate: 3600 })();
+  } catch (e) {
+    if (e instanceof BulooError) throw e;
+    return load(); // scripts run outside Next: there is no cache
+  }
+};
+
+/** Buloo's pet option lists (species, breeds…), cached 1 hour. */
 export async function getPetOptions(): Promise<PetOptions> {
   if (optionsCache && Date.now() - optionsCache.at < 3600_000) return optionsCache.data;
-  const { data } = await bulooFetch<PetOptions>("/pet-options");
+  const data = await sharedPetOptions();
   optionsCache = { at: Date.now(), data };
   return data;
 }

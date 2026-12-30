@@ -26,16 +26,41 @@ const REVALIDATE_S = 600;
 
 export type BulooCustomerFull = BulooCustomer & { pets: BulooPet[] };
 
-/** Customer + active pets (cached). */
-export function getCustomerFull(customerId: string): Promise<BulooCustomerFull> {
-  return unstable_cache(() => getBulooCustomerWithPets(customerId, UI_TIMEOUT_MS), ["buloo-customer-full", customerId], {
+/** unstable_cache puts the text of its callback in the key, so every reader must go through this one. */
+const cachedCustomerFull = (customerId: string, load: () => Promise<BulooCustomerFull>): Promise<BulooCustomerFull> =>
+  unstable_cache(() => load(), ["buloo-customer-full", customerId], {
     tags: [bulooTags.customer(customerId), bulooTags.pets(customerId)],
     revalidate: REVALIDATE_S,
   })();
+
+/** Customer + active pets (cached). */
+export function getCustomerFull(customerId: string): Promise<BulooCustomerFull> {
+  return cachedCustomerFull(customerId, () => getBulooCustomerWithPets(customerId, UI_TIMEOUT_MS));
 }
 
 export async function getPets(customerId: string): Promise<BulooPet[]> {
   return (await getCustomerFull(customerId)).pets || [];
+}
+
+/**
+ * The pet to compare an edit with. `fresh` = Buloo was asked just now (nothing
+ * was cached); false = the cached copy the page also showed. Null: not in the
+ * list or not readable, the caller then reads the pet itself.
+ */
+export async function getPetForEdit(customerId: string, petId: string): Promise<{ pet: BulooPet; fresh: boolean } | null> {
+  let fresh = false;
+  const load = async () => {
+    const data = await getBulooCustomerWithPets(customerId, UI_TIMEOUT_MS);
+    fresh = true; // only after the answer: an expired entry is returned first and renewed in the background
+    return data;
+  };
+  try {
+    const pets: BulooPet[] = (await cachedCustomerFull(customerId, load)).pets || [];
+    const pet = pets.find((p) => p.id === petId);
+    return pet ? { pet, fresh } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** One active pet of this customer, or null (another customer's pet is never in the list). */
