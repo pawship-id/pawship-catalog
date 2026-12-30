@@ -1,4 +1,4 @@
-import type { PetView } from "@/lib/pets";
+import type { PetView, PetVisits } from "@/lib/pets";
 
 /**
  * Website ↔ Buloo field mapping (LL-046). Pure functions, no database or
@@ -16,6 +16,23 @@ export type BulooPetBrief = {
 };
 
 export type BulooPhoto = { url: string; mediumUrl?: string | null; thumbUrl?: string | null; updatedAt?: string | null };
+
+/**
+ * Buloo staging hands out photo addresses on its own machine
+ * (http://localhost:5000/media/…, MEDIA_PUBLIC_BASE_URL not set there), which
+ * no phone can open. The same file is served by the API host, so point there.
+ */
+export function bulooPhotoUrl(photo?: BulooPhoto | null, apiUrl = process.env.BULOO_API_URL): string | undefined {
+  const url = photo?.mediumUrl || photo?.url;
+  if (!url) return undefined;
+  const local = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/.*)$/i.exec(url);
+  if (!local || !apiUrl) return url;
+  try {
+    return new URL(apiUrl).origin + local[1];
+  } catch {
+    return url;
+  }
+}
 
 /** Owner's own fields (PUT …/app-profile replaces the whole object). */
 export type BulooAppProfile = {
@@ -404,7 +421,7 @@ export function petViewFromBuloo(bp: BulooPet, share?: { views: number; signups:
     name: bp.name,
     species,
     slug: bp.shareSlug || undefined,
-    photo: bp.photo?.url ? { url: bp.photo.mediumUrl || bp.photo.url } : undefined,
+    photo: bp.photo?.url ? { url: bulooPhotoUrl(bp.photo)! } : undefined,
     breed: bp.breed?.name || WEB_BREED.exec(bp.description || "")?.[1]?.trim() || undefined,
     sex: toWebSex(bp.sex),
     birthDate: bp.birthDate || undefined,
@@ -426,6 +443,21 @@ export function petViewFromBuloo(bp: BulooPet, share?: { views: number; signups:
     share,
     bulooLinked: true,
   };
+}
+
+/** `GET …/pets/:petId/grooms`: finished grooming visits (at most the last 200). */
+export type BulooGrooms = {
+  count: number;
+  lastGroomedAt?: string | null;
+  items: { bookingId: string; bookingNumber?: string; date: string; service?: string | null; branch?: { id: string; name: string } | null }[];
+};
+
+export function visitsFromBuloo(g: BulooGrooms): PetVisits {
+  const items = (g.items || [])
+    .filter((x) => x.date)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((x) => ({ id: x.bookingId, date: x.date, service: x.service || undefined, branch: x.branch?.name || undefined }));
+  return { count: g.count ?? items.length, since: items.at(-1)?.date, items: items.slice(0, 20) };
 }
 
 /** The website keys that live in Buloo's `appProfile` (the rest are pet fields / `medical`). */

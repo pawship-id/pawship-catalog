@@ -22,7 +22,8 @@ import {
   profileScore,
   tagLabel,
   type PetFieldErrors,
-  type PetView,
+    type PetView,
+  type PetVisits,
 } from "@/lib/pets";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,20 @@ export default function PetProfile({ initial }: { initial: PetView }) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
+
+    // grooming history from Buloo; "error" = could not be read now
+  const [visits, setVisits] = useState<PetVisits | "error" | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/public/pets/${initial._id}/grooms`)
+      .then((r) => r.json())
+      .then((b) => alive && setVisits(b?.success ? b.data : "error"))
+      .catch(() => alive && setVisits("error"));
+    return () => {
+      alive = false;
+    };
+  }, [initial._id]);
+  const since = [visits && visits !== "error" ? visits.since : undefined, pet.createdAt].filter((d): d is string => !!d).sort()[0];
 
   const fmtDate = (d?: string) =>
     d ? new Date(d).toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -285,7 +300,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
               [t("pets.birthday"), fmtDate(pet.birthDate)],
               [t("pets.weight"), pet.weightKg ? decimalText(pet.weightKg, lang) : ""],
               [t("pets.size"), pet.size],
-              [t("pets.since"), fmtMonth(pet.createdAt)],
+              [t("pets.since"), fmtMonth(since)],
             ]}
             empty={t("pets.notSet")}
             note={pet.note ? `💬 “${pet.note}”` : undefined}
@@ -334,6 +349,32 @@ export default function PetProfile({ initial }: { initial: PetView }) {
         <button type="button" onClick={() => setEditing(tab)} className="mt-3 h-11 w-full rounded-full bg-sand text-sm font-bold text-ink">
           {t("pets.edit")}
         </button>
+      </section>
+
+            <section aria-labelledby="visits-title" className="mt-3 rounded-3xl border border-line bg-white p-4">
+        <h2 id="visits-title" className="font-display text-lg font-extrabold text-ink">
+          {t("pets.visits")}
+          {visits && visits !== "error" && visits.count > 0 && <span className="ml-1.5 text-sm font-semibold text-ink-3">{visits.count}</span>}
+        </h2>
+        {!visits ? (
+          <div aria-busy="true" className="mt-2 h-10 animate-pulse rounded-xl bg-line/70 motion-reduce:animate-none" />
+        ) : visits === "error" ? (
+          <p className="mt-1 text-[13px] text-ink-3">{t("pets.visitsErr")}</p>
+        ) : !visits.items.length ? (
+          <p className="mt-1 text-[13px] text-ink-3">{t("pets.visitsNone", { name: pet.name })}</p>
+        ) : (
+          <ul className="mt-1 divide-y divide-line">
+            {visits.items.map((v) => (
+              <li key={v.id} className="flex items-baseline justify-between gap-3 py-2.5">
+                <span className="min-w-0">
+                  <b className="block text-[15px] text-ink">{v.service || t("pets.visitGroom")}</b>
+                  {v.branch && <span className="block text-xs text-ink-3">{v.branch}</span>}
+                </span>
+                <span className="shrink-0 text-[13px] font-semibold text-ink-2">{fmtDate(v.date)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <button type="button" onClick={remove} className="mx-auto mt-8 block min-h-11 text-sm font-semibold text-ink-3 underline underline-offset-4">

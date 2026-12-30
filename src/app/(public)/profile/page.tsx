@@ -59,7 +59,7 @@ export default function ProfilePage() {
   const t = useT();
 
   const handleSignOut = async () => {
-    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"));
+    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"), { title: t("co.sure"), cancel: t("co.cancel") });
     if (result.isConfirmed) {
       localStorage.removeItem("variantRows");
       localStorage.removeItem("cartItem");

@@ -13,6 +13,8 @@ export interface IHotelRequest extends Document {
   bulooPetIds?: string[];
   /** pet names at the time of the request, for staff */
   petNames: string[];
+    /** where the pet stays (STORE_BRANCHES key); missing on requests made before 30 Dec 2026 */
+  branch?: "barat" | "timur";
   checkIn: Date;
   checkOut: Date;
   nights: number;
@@ -28,6 +30,7 @@ const HotelRequestSchema = new Schema<IHotelRequest>(
     petIds: [{ type: Schema.Types.ObjectId, ref: "Pet" }],
     bulooPetIds: { type: [String], default: undefined },
     petNames: [String],
+    branch: { type: String, enum: ["barat", "timur"] },
     checkIn: { type: Date, required: true },
     checkOut: { type: Date, required: true },
     nights: { type: Number, required: true, min: 1, max: 60 },

@@ -68,6 +68,9 @@ export type PetView = {
   bulooLinked?: boolean;
 };
 
+/** Finished grooming visits of one pet (Buloo), newest first; `since` = the first one. */
+export type PetVisits = { count: number; since?: string; items: { id: string; date: string; service?: string; branch?: string }[] };
+
 /** The only fields that may leave the account (share card, public page). Never health, food or measurements. */
 export type PublicPet = Pick<PetView, "name" | "species" | "slug" | "photo" | "breed" | "sex" | "size" | "personality" | "loves"> & {
   birthYear?: number;

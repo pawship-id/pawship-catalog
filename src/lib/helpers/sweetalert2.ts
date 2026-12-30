@@ -45,17 +45,19 @@ export const showErrorAlert = (
 // function to confirm alert
 export const showConfirmAlert = async (
   text: string,
-  textConfirmButton: string
+  textConfirmButton: string,
+  /** translated texts; English when left out (dashboard) */
+  texts: { title?: string; cancel?: string } = {}
 ) => {
   return await Swal.fire({
-    title: "Are you sure?",
+    title: texts.title ?? "Are you sure?",
     text: text,
     icon: "warning",
     showCancelButton: true,
     confirmButtonColor: "#3085d6",
     cancelButtonColor: "#d33",
     confirmButtonText: textConfirmButton,
-    cancelButtonText: "Cancel",
+    cancelButtonText: texts.cancel ?? "Cancel",
   });
 };
 

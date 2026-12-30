@@ -9,6 +9,7 @@ import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useSession } from "next-auth/react";
 import { useT } from "@/context/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { visibleProducts } from "@/lib/helpers/product-filter";
 import { enrichProduct } from "@/lib/helpers/product";
 import { ProductData } from "@/lib/types/product";
@@ -22,10 +23,10 @@ import { cn } from "@/lib/utils";
  */
 
 const SORTS = [
-  { value: "newest", label: "Newest" },
-  { value: "price-low", label: "Price: low to high" },
-  { value: "price-high", label: "Price: high to low" },
-  { value: "name", label: "Name A–Z" },
+  { value: "newest", label: "cat.newest" },
+  { value: "price-low", label: "cat.low" },
+  { value: "price-high", label: "cat.high" },
+  { value: "name", label: "cat.name" },
 ] as const;
 
 const PAGE = 24;
@@ -33,21 +34,24 @@ const PAGE = 24;
 const CURRENCY_SYMBOL: Record<string, string> = { USD: "$", IDR: "Rp", SGD: "S$", HKD: "HK$" };
 
 export default function CatalogView({
-  title,
+    title,
+  titleKey,
   products,
   activeShelf,
   showTypeFilter = true,
   typeIndex,
   emptyHint,
 }: {
-  title: string;
+    /** a collection name typed by the admin; shelves use titleKey */
+  title?: string;
+  titleKey?: MessageKey;
   products: ProductData[];
   /** slug of the type shelf this page shows (highlights the chip) */
   activeShelf?: string;
   showTypeFilter?: boolean;
   /** productId → type shelf slugs (from the server) for the Type filter */
   typeIndex?: Record<string, string[]>;
-  emptyHint?: string;
+  emptyHint?: MessageKey;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -122,7 +126,7 @@ export default function CatalogView({
     return sorted.map((p) => p.product);
   }, [base, types, sizes, min, max, stock, sort, typeIndex]);
 
-  const sortLabel = SORTS.find((s) => s.value === sort)?.label || "Newest";
+  const sortLabel = t(SORTS.find((s) => s.value === sort)?.label || "cat.newest");
   const symbol = CURRENCY_SYMBOL[currency] || currency;
 
   const toggle = (key: "size" | "type", list: string[], value: string) => {
@@ -136,7 +140,7 @@ export default function CatalogView({
   return (
     <div className="mx-auto max-w-[1200px] pb-16">
       <div className="flex items-baseline gap-2 px-4 pt-2 lg:px-8 lg:pt-6">
-        <h1 className="font-display text-2xl font-extrabold text-ink lg:text-[32px]">{title}</h1>
+        <h1 className="font-display text-2xl font-extrabold text-ink lg:text-[32px]">{titleKey ? t(titleKey) : title}</h1>
         <span className="text-sm font-semibold text-ink-3">{list.length}</span>
       </div>
 
@@ -154,11 +158,15 @@ export default function CatalogView({
       {/* one sticky row: [Filter] [Sort] */}
       <div className="sticky top-14 z-20 grid grid-cols-2 gap-2 bg-cream px-4 py-3 lg:static lg:flex lg:justify-end lg:px-8">
         <button type="button" onClick={() => setFilterOpen(true)} className="flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-ink">
-          <SlidersHorizontal className="size-[18px]" strokeWidth={1.8} /> Filter
+          <SlidersHorizontal className="size-[18px]" strokeWidth={1.8} /> {t("cat.filter")}
           {activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-coral text-xs font-bold text-white">{activeCount}</span>}
         </button>
         <button type="button" onClick={() => setSortOpen(true)} className="flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-ink">
-          <ArrowUpDown className="size-[18px]" strokeWidth={1.8} /> Sort: {sortLabel}
+          <ArrowUpDown className="size-[18px]" strokeWidth={1.8} />
+          <span className="truncate">
+            <span className="sr-only sm:not-sr-only">{t("cat.sort")}: </span>
+            {sortLabel}
+          </span>
         </button>
       </div>
 
@@ -183,11 +191,11 @@ export default function CatalogView({
       )}
 
       {/* shelf chips — same names as home and menus */}
-      <nav aria-label="Shop by type" className="flex flex-wrap gap-2 px-4 pb-3.5 lg:px-8">
-        <Link href="/catalog" className={chipCls(!activeShelf && pathname === "/catalog")}>All</Link>
+      <nav aria-label={t("menu.byType")} className="flex flex-wrap gap-2 px-4 pb-3.5 lg:px-8">
+        <Link href="/catalog" className={chipCls(!activeShelf && pathname === "/catalog")}>{t("cat.all")}</Link>
         {TYPE_SHELVES.map((s) => (
           <Link key={s.slug} href={shelfHref(s)} className={chipCls(activeShelf === s.slug)}>
-            {s.name}
+            {t(`shelf.${s.slug}` as MessageKey)}
           </Link>
         ))}
       </nav>
@@ -207,7 +215,7 @@ export default function CatalogView({
             const href = shelfHref(s);
             return (
               <Link key={s.slug} href={href} aria-current={pathname === href ? "page" : undefined} className={cn(chipCls(pathname === href), "shrink-0 whitespace-nowrap")}>
-                {s.name}
+                {t(`shelf.${s.slug}` as MessageKey)}
               </Link>
             );
           })}
@@ -222,11 +230,11 @@ export default function CatalogView({
 
       {list.length === 0 && (
         <div className="px-4 py-16 text-center">
-          <h2 className="font-display text-xl font-extrabold text-ink">Nothing here yet</h2>
-          <p className="mt-1 text-sm text-ink-2">{activeCount ? "Try fewer filters." : emptyHint || "New pieces drop often — check back soon."}</p>
+          <h2 className="font-display text-xl font-extrabold text-ink">{t("cat.none")}</h2>
+          <p className="mt-1 text-sm text-ink-2">{t(activeCount ? "cat.fewer" : emptyHint || "cat.soon")}</p>
           {activeCount > 0 && (
             <button type="button" onClick={() => setParams({ size: null, type: null, stock: null, min: null, max: null })} className="mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 text-sm font-bold text-white">
-              Clear filters
+              {t("cat.clearAll")}
             </button>
           )}
         </div>
@@ -235,7 +243,7 @@ export default function CatalogView({
       {list.length > shown && (
         <div className="mt-8 flex justify-center">
           <button type="button" onClick={() => setShown((s) => s + PAGE)} className="inline-flex h-12 items-center rounded-full bg-ink px-6 text-[15px] font-bold text-white">
-            Show more ({list.length - shown})
+            {t("cat.more", { n: list.length - shown })}
           </button>
         </div>
       )}
@@ -244,49 +252,49 @@ export default function CatalogView({
       <BottomSheet
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
-        title="Filter"
+        title={t("cat.filter")}
         desktop="left"
         labelledBy="filter-title"
         footer={
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setParams({ size: null, type: null, stock: null, min: null, max: null })} className="h-12 rounded-full bg-sand text-[15px] font-bold text-ink">
-              Clear
+              {t("cat.clear")}
             </button>
             <button type="button" onClick={() => setFilterOpen(false)} className="h-12 rounded-full bg-coral text-[15px] font-bold text-white">
-              Show {list.length}
+              {t("cat.show", { n: list.length })}
             </button>
           </div>
         }
       >
         {showTypeFilter && (
-          <FilterGroup title="Type">
+          <FilterGroup title={t("cat.type")}>
             {TYPE_SHELVES.map((s) => (
               <button key={s.slug} type="button" aria-pressed={types.includes(s.slug)} onClick={() => toggle("type", types, s.slug)} className={chipCls(types.includes(s.slug))}>
-                {s.name}
+                {t(`shelf.${s.slug}` as MessageKey)}
               </button>
             ))}
           </FilterGroup>
         )}
         {allSizes.length > 0 && (
-          <FilterGroup title="Size">
+          <FilterGroup title={t("cat.size")}>
             {allSizes.map((s) => (
               <button key={s} type="button" aria-pressed={sizes.includes(s)} onClick={() => toggle("size", sizes, s)} className={cn(chipCls(sizes.includes(s)), "min-w-11 justify-center")}>
                 {s}
               </button>
             ))}
             <Link href="/size-guide" className="inline-flex h-9 items-center px-1 text-[13px] font-semibold text-coral-dark">
-              Size guide
+              {t("cat.sizeGuide")}
             </Link>
           </FilterGroup>
         )}
-        <FilterGroup title={`Price (${symbol})`}>
+        <FilterGroup title={t("cat.price", { s: symbol })}>
           <PriceInputs key={`${min}-${max}-${currency}`} symbol={symbol} min={min} max={max} onApply={(a, b) => setParams({ min: a ? String(a) : null, max: b ? String(b) : null })} />
         </FilterGroup>
-        <FilterGroup title="Stock">
+        <FilterGroup title={t("cat.stock")}>
           {[
-            { v: "", l: "Any" },
-            { v: "ready", l: "Ready to ship" },
-            { v: "preorder", l: "Pre-order" },
+            { v: "", l: t("cat.any") },
+            { v: "ready", l: t("cat.ready") },
+            { v: "preorder", l: t("cat.pre") },
           ].map((o) => (
             <button key={o.v || "any"} type="button" aria-pressed={stock === o.v} onClick={() => setParams({ stock: o.v || null })} className={chipCls(stock === o.v)}>
               {o.l}
@@ -296,8 +304,8 @@ export default function CatalogView({
       </BottomSheet>
 
       {/* Sort sheet */}
-      <BottomSheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort" desktop="modal" labelledBy="sort-title">
-        <div role="radiogroup" aria-label="Sort">
+      <BottomSheet open={sortOpen} onClose={() => setSortOpen(false)} title={t("cat.sort")} desktop="modal" labelledBy="sort-title">
+        <div role="radiogroup" aria-label={t("cat.sort")}>
           {SORTS.map((s) => (
             <button
               key={s.value}
@@ -310,7 +318,7 @@ export default function CatalogView({
               }}
               className="flex h-[52px] w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink"
             >
-              {s.label}
+              {t(s.label)}
               {sort === s.value && <Check className="size-5 text-coral" strokeWidth={2.2} />}
             </button>
           ))}
@@ -330,6 +338,7 @@ function FilterGroup({ title, children }: { title: string; children: React.React
 }
 
 function PriceInputs({ symbol, min, max, onApply }: { symbol: string; min: number; max: number; onApply: (min: number, max: number) => void }) {
+  const t = useT();
   const [a, setA] = useState(min ? String(min) : "");
   const [b, setB] = useState(max ? String(max) : "");
   const apply = () => onApply(Number(a) || 0, Number(b) || 0);
@@ -338,11 +347,11 @@ function PriceInputs({ symbol, min, max, onApply }: { symbol: string; min: numbe
     <div className="grid w-full grid-cols-2 gap-2">
       <label className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-3">{symbol}</span>
-        <input inputMode="decimal" placeholder="Min" aria-label={`Minimum price in ${symbol}`} value={a} onChange={(e) => setA(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === "Enter" && apply()} className={input} />
+        <input inputMode="decimal" placeholder={t("cat.min")} aria-label={t("cat.minAria", { s: symbol })} value={a} onChange={(e) => setA(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === "Enter" && apply()} className={input} />
       </label>
       <label className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-3">{symbol}</span>
-        <input inputMode="decimal" placeholder="Max" aria-label={`Maximum price in ${symbol}`} value={b} onChange={(e) => setB(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === "Enter" && apply()} className={input} />
+        <input inputMode="decimal" placeholder={t("cat.max")} aria-label={t("cat.maxAria", { s: symbol })} value={b} onChange={(e) => setB(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === "Enter" && apply()} className={input} />
       </label>
     </div>
   );

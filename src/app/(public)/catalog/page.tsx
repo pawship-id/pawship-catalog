@@ -52,7 +52,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
   const products = await getAllProducts();
   return (
     <Suspense fallback={<CatalogSkeleton />}>
-      <CatalogView title="All products" products={products} typeIndex={await getTypeIndex()} />
+      <CatalogView titleKey="menu.allProducts" products={products} typeIndex={await getTypeIndex()} />
     </Suspense>
   );
 }

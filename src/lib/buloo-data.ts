@@ -13,12 +13,13 @@
  * throws and the page shows "cannot load right now".
  */
 import { revalidateTag, unstable_cache } from "next/cache";
-import { getBulooCustomerWithPets, getBulooPublicPet, UI_TIMEOUT_MS, type BulooPet } from "@/lib/buloo";
+import { getBulooCustomerWithPets, getBulooGrooms, getBulooPublicPet, UI_TIMEOUT_MS, type BulooPet } from "@/lib/buloo";
 import type { BulooCustomer, BulooPublicPet } from "@/lib/buloo-map";
 
 export const bulooTags = {
   customer: (customerId: string) => `buloo:customer:${customerId}`,
   pets: (customerId: string) => `buloo:pets:${customerId}`,
+    grooms: (petId: string) => `buloo:grooms:${petId}`,
   slug: (slug: string) => `buloo:slug:${slug}`,
 };
 
@@ -67,6 +68,13 @@ export async function getPetForEdit(customerId: string, petId: string): Promise<
 export async function getPet(customerId: string, petId: string): Promise<BulooPet | null> {
   return (await getPets(customerId)).find((p) => p.id === petId) ?? null;
 }
+
+/** Finished grooming visits (cached; the webhook clears it when a booking changes status). */
+export const getGrooms = (customerId: string, petId: string) =>
+  unstable_cache(() => getBulooGrooms(customerId, petId, UI_TIMEOUT_MS), ["buloo-grooms", customerId, petId], {
+    tags: [bulooTags.grooms(petId)],
+    revalidate: REVALIDATE_S,
+  })();
 
 /** pawship.id/<slug> (public, no login). A missing slug is cached as null too; the share route clears it. */
 export function getPublicPetBySlug(slug: string): Promise<BulooPublicPet | null> {

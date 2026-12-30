@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import type { MessageKey } from "@/lib/i18n/messages";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -171,7 +172,7 @@ export default function NavigationHeader() {
   }, []);
 
   const handleSignOut = async () => {
-    const result = await showConfirmAlert("You will be logged out of your account", "Yes, logout!");
+    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"), { title: t("co.sure"), cancel: t("co.cancel") });
     if (result.isConfirmed) {
       localStorage.removeItem("variantRows");
       localStorage.removeItem("cartItem");
@@ -202,33 +203,33 @@ export default function NavigationHeader() {
           <div className="min-w-[240px] rounded-3xl bg-white p-3 shadow-[0_16px_40px_rgba(60,30,25,.14)]">
             {key === "shop" && (
               <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 p-1">
-                <p className="col-span-2 px-3 pb-1 pt-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">Shop by type</p>
+                <p className="col-span-2 px-3 pb-1 pt-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{t("menu.byType")}</p>
                 {TYPE_SHELVES.map((s) => (
                   <Link key={s.slug} href={shelfHref(s)} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                    {s.name}
+                    {t(`shelf.${s.slug}` as MessageKey)}
                   </Link>
                 ))}
-                <p className="col-span-2 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">Shop by pick</p>
+                <p className="col-span-2 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{t("menu.byPick")}</p>
                 {PICK_SHELVES.map((s) => (
                   <Link key={s.slug} href={shelfHref(s)} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                    {s.name}
+                    {t(`shelf.${s.slug}` as MessageKey)}
                   </Link>
                 ))}
                 <Link href="/catalog" className="col-span-2 mt-2 rounded-xl px-3 py-2.5 text-sm font-bold text-coral-dark hover:bg-cream">
-                  All products →
+                  {t("menu.allProducts")} →
                 </Link>
               </div>
             )}
             {key === "themes" &&
               THEME_SHELVES.slice(0, 4).map((s) => (
                 <Link key={s.slug} href={shelfHref(s)} className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                  {s.name}
+                  {t(`shelf.${s.slug}` as MessageKey)}
                 </Link>
               ))}
             {key === "reseller" &&
               RESELLER_LINKS.map((s) => (
                 <Link key={s.href} href={s.href} className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                  {s.name}
+                  {t(`foot.${s.href}` as MessageKey)}
                 </Link>
               ))}
           </div>
@@ -241,9 +242,9 @@ export default function NavigationHeader() {
     <header className="sticky top-0 z-50 w-full bg-cream/90 backdrop-blur-[10px]">
       {/* Desktop one-line bar, retail number (UI-011). Removed on phone/tablet. */}
       <div className="hidden h-9 items-center justify-center bg-ink text-[13px] text-white lg:flex">
-        Questions about sizes or orders?
-        <a href={waLink("Hi Pawship, I'd like to ask about your products", WA_RETAIL)} target="_blank" rel="noopener" className="ml-1.5 font-semibold underline underline-offset-2">
-          Chat on WhatsApp
+        {t("hdr.ask")}
+        <a href={waLink(t("hdr.waMsg"), WA_RETAIL)} target="_blank" rel="noopener" className="ml-1.5 font-semibold underline underline-offset-2">
+          {t("hdr.askCta")}
         </a>
       </div>
 
@@ -254,11 +255,11 @@ export default function NavigationHeader() {
 
         {/* Desktop nav */}
         <nav ref={navRef} aria-label="Main" className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-5">
-          {panelTrigger("shop", "Shop")}
-          {panelTrigger("themes", "Themes")}
-          <Link href="/shop/new" className={cn(navLink, isActive("/shop/new") && "text-coral-dark")}>New</Link>
-          <Link href="/shop/best-sellers" className={cn(navLink, isActive("/shop/best-sellers") && "text-coral-dark")}>Best Sellers</Link>
-          <Link href="/shop/sale" className={cn(navLink, isActive("/shop/sale") && "text-coral-dark")}>Sale</Link>
+          {panelTrigger("shop", t("hdr.shop"))}
+          {panelTrigger("themes", t("hdr.themes"))}
+          <Link href="/shop/new" className={cn(navLink, isActive("/shop/new") && "text-coral-dark")}>{t("shelf.new")}</Link>
+          <Link href="/shop/best-sellers" className={cn(navLink, isActive("/shop/best-sellers") && "text-coral-dark")}>{t("shelf.best-sellers")}</Link>
+          <Link href="/shop/sale" className={cn(navLink, isActive("/shop/sale") && "text-coral-dark")}>{t("shelf.sale")}</Link>
           {panelTrigger("reseller", "Reseller")}
         </nav>
 
@@ -269,12 +270,12 @@ export default function NavigationHeader() {
             onClick={() => setSearchOpen(true)}
             className="hidden h-11 w-[220px] min-w-[150px] shrink items-center gap-2 rounded-full bg-white px-4 text-sm text-ink-3 xl:flex"
           >
-            <Search className="size-[18px]" strokeWidth={STROKE} /> Search outfits
+            <Search className="size-[18px]" strokeWidth={STROKE} /> {t("catalog.search")}
           </button>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="Search"
+            aria-label={t("nav.search")}
             className="relative hidden size-11 place-items-center rounded-full md:grid xl:hidden"
           >
             <Search className={ICON} strokeWidth={STROKE} />
@@ -290,12 +291,12 @@ export default function NavigationHeader() {
             </Link>
           )}
 
-          <Link href="/wishlist" aria-label="Wishlist" className="relative hidden size-11 place-items-center rounded-full md:grid">
+          <Link href="/wishlist" aria-label={t("nav.wishlist")} className="relative hidden size-11 place-items-center rounded-full md:grid">
             <Heart className={ICON} strokeWidth={STROKE} />
             <CountBadge value={favorites.size} />
           </Link>
 
-          <Link href="/cart" aria-label={`Cart, ${count} items`} data-cart-icon className="relative grid size-11 place-items-center rounded-full">
+          <Link href="/cart" aria-label={t("hdr.cart", { n: count })} data-cart-icon className="relative grid size-11 place-items-center rounded-full">
             <ShoppingBag className={ICON} strokeWidth={STROKE} />
             <CountBadge value={count} pop={pop} />
           </Link>
@@ -320,18 +321,18 @@ export default function NavigationHeader() {
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
-                    <Link href="/my-orders"><ReceiptText className="size-4" /> My orders</Link>
+                    <Link href="/my-orders"><ReceiptText className="size-4" /> {t("menu.orders")}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/profile"><User className="size-4" /> Profile</Link>
+                    <Link href="/profile"><User className="size-4" /> {t("menu.profile")}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={handleSignOut}>
-                    <LogOut className="size-4" /> Log out
+                    <LogOut className="size-4" /> {t("menu.logout")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link href="/login" aria-label="Sign in" className="grid size-11 place-items-center rounded-full">
+              <Link href="/login" aria-label={t("nav.login")} className="grid size-11 place-items-center rounded-full">
                 <User className={ICON} strokeWidth={STROKE} />
               </Link>
             )}

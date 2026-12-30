@@ -8,10 +8,10 @@ import Pet from "@/lib/models/Pet";
 import User from "@/lib/models/User";
 import PetShareStat from "@/lib/models/PetShareStat";
 import PetIdMap from "@/lib/models/PetIdMap";
-import { slugBase, toPublicPet, type PetView, type PublicPet } from "@/lib/pets";
+import { slugBase, toPublicPet, type PetView, type PetVisits, type PublicPet } from "@/lib/pets";
 import { dataSource } from "@/lib/buloo-rules";
-import { petViewFromBuloo, toWebSex, toWebSize, toWebSpecies } from "@/lib/buloo-map";
-import { getPets, getPublicPetBySlug, bustPets, bustSlug } from "@/lib/buloo-data";
+import { bulooPhotoUrl, petViewFromBuloo, visitsFromBuloo, toWebSex, toWebSize, toWebSpecies } from "@/lib/buloo-map";
+import { getGrooms, getPets, getPublicPetBySlug, bustPets, bustSlug } from "@/lib/buloo-data";
 import { ensureBulooLinked, requestBulooShareSlug } from "@/lib/buloo";
 
 const serialise = (v: unknown): any => JSON.parse(JSON.stringify(v));
@@ -147,6 +147,15 @@ export async function getMyPet(userId: string, petId: string): Promise<PetView |
   return views[0] ?? null;
 }
 
+/** Empty in local mode and for an account without a Buloo customer. Throws when Buloo cannot be read. */
+export async function getMyPetVisits(userId: string, petId: string): Promise<PetVisits> {
+  const none = { count: 0, items: [] };
+  if (dataSource() === "local" || !/^[a-f0-9]{24}$/i.test(petId)) return none;
+  const { customerId } = await myCustomerId(userId);
+  if (!customerId) return none;
+  return visitsFromBuloo(await getGrooms(customerId, petId)); // Buloo answers 404 for another customer's pet
+}
+
 /** The Buloo customer id of a linked retail account (buloo mode writes). */
 export async function myCustomerId(userId: string): Promise<{ customerId?: string; linkIssue?: string }> {
   const o = await owner(userId);
@@ -185,7 +194,7 @@ export async function getPublicPet(slug: string): Promise<(PublicPet & { ownerFi
     name: p.name,
     species,
     slug: p.shareSlug,
-    photo: p.photo?.url ? { url: p.photo.mediumUrl || p.photo.url } : undefined,
+    photo: p.photo?.url ? { url: bulooPhotoUrl(p.photo)! } : undefined,
     breed: p.breed?.name,
     sex: toWebSex(p.sex),
     size: toWebSize(p.usualSize) as PublicPet["size"],

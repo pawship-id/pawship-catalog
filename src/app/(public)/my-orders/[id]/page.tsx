@@ -543,8 +543,12 @@ export default function OrderDetailPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("ord.shipping")}</span>
-                <span>
-                  {currencyFormat(order.shippingCost, order.currency)}
+                <span className="text-right">
+                  {order.isPickup
+                    ? t("co.shipPickup")
+                    : !order.shippingCost && order.status === "pending confirmation"
+                      ? t("co.shipLater")
+                      : currencyFormat(order.shippingCost, order.currency)}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -586,7 +590,11 @@ export default function OrderDetailPage() {
               )}
               <Separator />
               <div className="flex justify-between text-base font-bold">
-                <span>Total</span>
+                <span>
+                  {!order.isPickup && !order.shippingCost && order.status === "pending confirmation"
+                    ? t("co.totalNoShip")
+                    : t("ord.total")}
+                </span>
                 <span className="text-primary">
                   {currencyFormat(calculateOrderPayable(order), order.currency)}
                 </span>

@@ -7,11 +7,14 @@ import {
   MessageCircle,
 } from "lucide-react";
 
+import { useT } from "@/context/LanguageContext";
+
 interface ShareButtonProps {
   url?: string; // default ke window.location.href
 }
 
 export default function ShareButton({ url }: ShareButtonProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -32,7 +35,7 @@ export default function ShareButton({ url }: ShareButtonProps) {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
-      alert("Link berhasil disalin!");
+      alert(t("pd.copied"));
       setOpen(false);
     } catch (err) {
       console.error("Gagal copy link:", err);
@@ -42,6 +45,8 @@ export default function ShareButton({ url }: ShareButtonProps) {
   return (
     <div className="relative inline-block" ref={menuRef}>
       <button
+        type="button"
+        aria-label={t("pd.copy")}
         className="p-2 bg-white/80 text-gray-600 rounded-full hover:bg-white transition-colors"
         onClick={() => setOpen((prev) => !prev)}
       >
@@ -54,7 +59,7 @@ export default function ShareButton({ url }: ShareButtonProps) {
             onClick={handleCopy}
             className="flex items-center gap-2 w-full text-left p-2 rounded hover:bg-gray-100 text-sm"
           >
-            <LinkIcon className="w-4 h-4" /> Copy Link
+            <LinkIcon className="w-4 h-4" /> {t("pd.copy")}
           </button>
           <a
             href={`https://wa.me/?text=${encodeURIComponent(shareUrl)}`}

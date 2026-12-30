@@ -23,8 +23,9 @@ import {
 import {
   APP_PROFILE_FIELDS,
   PET_PATCH_FIELDS,
-  appProfileFromWeb,
+    appProfileFromWeb,
   applyPetPatch,
+  bulooPhotoUrl,
   hasAppProfile,
   petCreateBody,
   petPatchBody,
@@ -220,7 +221,7 @@ export async function bulooPetPhoto(userId: string, petId: string, file: File): 
   try {
     const pet = await uploadBulooPetPhoto(c.customerId, petId, new Uint8Array(await file.arrayBuffer()), file.type, file.name || "photo");
     bustPets(c.customerId, pet.shareSlug);
-    const url = pet.photo?.mediumUrl || pet.photo?.url;
+    const url = bulooPhotoUrl(pet.photo);
     return ok({ data: { photo: url ? { url } : undefined } });
   } catch (e) {
     return fromBulooError(e);

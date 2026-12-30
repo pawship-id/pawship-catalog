@@ -31,7 +31,9 @@ import {
   toWebSpecies,
   type BulooAddressDetail,
   type BulooAppProfile,
-  type BulooCustomer,
+    type BulooCustomer,
+  type BulooGrooms,
+
   type BulooPet,
   type BulooPublicPet,
   type LinkIssue,
@@ -413,6 +415,12 @@ export async function pushPetToBuloo(customerId: string, pet: any): Promise<stri
 
 export async function getBulooPet(customerId: string, petId: string, timeoutMs?: number) {
   const { data } = await bulooFetch<BulooPet>(`/customers/${customerId}/pets/${petId}`, { timeoutMs });
+  return data;
+}
+
+/** Finished grooming visits. Uncached: src/lib/buloo-data.ts caches it. */
+export async function getBulooGrooms(customerId: string, petId: string, timeoutMs?: number) {
+  const { data } = await bulooFetch<BulooGrooms>(`/customers/${customerId}/pets/${petId}/grooms`, { timeoutMs });
   return data;
 }
 

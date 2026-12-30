@@ -157,3 +157,10 @@ test("webhook: secret not set → 500, secret never needed in the answer", async
   assert.equal(JSON.stringify(r.body).includes("whsec"), false);
   assert.match(logs[0], /not set/);
 });
+
+test("webhook: booking.status_changed → that pet's grooming history is read again", async () => {
+  const { deps, calls } = fakeDeps();
+  const r = await send(deps, { id: "evt_groom", type: "booking.status_changed", occurredAt: "2026-12-30T10:00:00.000Z", data: { booking: { id: "b1", petId: "p1", customerId: "c1", status: "done" } } });
+  assert.equal(r.status, 200);
+  assert.ok(calls.revalidated.includes("buloo:grooms:p1"));
+});

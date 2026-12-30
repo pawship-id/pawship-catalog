@@ -40,6 +40,7 @@ export type BulooWebhookEvent = {
   data?: {
     customer?: { id: string; updatedAt?: string };
     pet?: { id: string; customerId?: string; updatedAt?: string };
+    booking?: { id: string; petId?: string };
     fields?: string[];
     mergedInto?: string | null;
   };
@@ -74,6 +75,7 @@ const tag = {
   customer: (id: string) => `buloo:customer:${id}`,
   pets: (customerId: string) => `buloo:pets:${customerId}`,
   pet: (id: string) => `buloo:pet:${id}`,
+  grooms: (petId: string) => `buloo:grooms:${petId}`,
   slug: (s: string) => `buloo:slug:${s}`,
 };
 
@@ -146,8 +148,12 @@ async function processEvent(event: BulooWebhookEvent, deps: WebhookDeps) {
       for (const s of await deps.slugsOfPet(pet.id)) deps.revalidate(tag.slug(s));
       return;
     }
+    case "booking.status_changed":
+      // a finished groom joins the pet's history
+      if (d.booking?.petId) return deps.revalidate(tag.grooms(d.booking.petId));
+      return deps.log(`${event.type} ${event.id} received without a pet`);
     default:
-      // booking.*, membership.changed and anything new: not used by the website yet
+      // other booking.* events, membership.changed and anything new: not used by the website yet
       deps.log(`${event.type} ${event.id} received, not used`);
   }
 }

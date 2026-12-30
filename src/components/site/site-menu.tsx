@@ -22,6 +22,7 @@ import {
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useT } from "@/context/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { STORE_BRANCHES } from "@/lib/data/stores";
 import { PICK_SHELVES, THEME_SHELVES, TYPE_SHELVES, shelfHref } from "@/lib/etalase";
 import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
@@ -72,7 +73,7 @@ export default function SiteMenu({
 
   const handleSignOut = async () => {
     onClose();
-    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"));
+    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"), { title: t("co.sure"), cancel: t("co.cancel") });
     if (result.isConfirmed) {
       localStorage.removeItem("variantRows");
       localStorage.removeItem("cartItem");
@@ -202,7 +203,7 @@ export default function SiteMenu({
         <p className="mt-3 text-[13px] font-extrabold text-coral-dark">{t("menu.byType")}</p>
         {TYPE_SHELVES.map((s) => (
           <Row key={s.slug} href={shelfHref(s)} onNavigate={onClose} compact>
-            {s.name}
+            {t(`shelf.${s.slug}` as MessageKey)}
           </Row>
         ))}
         <Row href="/catalog" onNavigate={onClose} compact>
@@ -212,14 +213,14 @@ export default function SiteMenu({
         <Fold title={t("menu.byPick")}>
           {PICK_SHELVES.map((s) => (
             <Chip key={s.slug} href={shelfHref(s)} onNavigate={onClose}>
-              {s.name}
+              {t(`shelf.${s.slug}` as MessageKey)}
             </Chip>
           ))}
         </Fold>
         <Fold title={t("menu.byTheme")}>
           {THEME_SHELVES.slice(0, 4).map((s) => (
             <Chip key={s.slug} href={shelfHref(s)} onNavigate={onClose}>
-              {s.name}
+              {t(`shelf.${s.slug}` as MessageKey)}
             </Chip>
           ))}
         </Fold>

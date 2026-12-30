@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { ChevronRight } from "lucide-react";
 import ProductCard from "@/components/product-card";
 import { useCurrency } from "@/context/CurrencyContext";
@@ -29,6 +30,7 @@ export function SectionHeader({ title, href, linkLabel, aside }: { title: string
   );
 }
 
+const PICK_KEY: Record<string, MessageKey> = { new: "shelf.new", best: "shelf.best-sellers", restock: "shelf.back-in-stock", sale: "shelf.sale" };
 const TILE_BG = ["bg-white", "bg-sky", "bg-mint", "bg-white", "bg-sky", "bg-mint"];
 
 /**
@@ -45,11 +47,11 @@ const hideIfBroken = (img: HTMLImageElement | null) => {
 };
 
 export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?: string; aside?: string }) {
-  const t = useT();
+  const tx = useT();
   return (
     <section className="mx-auto mt-7 max-w-[1200px] px-4 lg:px-8">
       <div className="lg:hidden">
-        <SectionHeader title={title || t("home.shopByType")} aside={aside} />
+        <SectionHeader title={title || tx("home.shopByType")} aside={aside} />
       </div>
       <div className="grid grid-cols-3 gap-3 md:grid-cols-6 lg:hidden">
         {tiles.map((t, i) => (
@@ -60,7 +62,7 @@ export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?
                 <img src={cldUrl(t.image, 220, { square: true })} onError={hideBroken} ref={hideIfBroken} alt="" loading="lazy" className="size-full object-cover" />
               )}
             </div>
-            {t.name}
+            {tx(`shelf.${t.slug}` as MessageKey)}
           </Link>
         ))}
       </div>
@@ -71,7 +73,7 @@ export function ShopByType({ tiles, title, aside }: { tiles: ShelfTile[]; title?
               // eslint-disable-next-line @next/next/no-img-element
               <img src={cldUrl(t.image, 120, { square: true })} onError={hideBroken} ref={hideIfBroken} alt="" loading="lazy" className="size-[52px] rounded-xl object-cover" />
             )}
-            {t.name}
+            {tx(`shelf.${t.slug}` as MessageKey)}
           </Link>
         ))}
       </div>
@@ -117,7 +119,7 @@ export function FreshPicks({ picks, total, title }: { picks: HomeData["picks"]; 
                 p.key === current.key ? "bg-ink text-white" : "text-ink-2",
               )}
             >
-              {p.label}
+              {t(PICK_KEY[p.key] ?? "shelf.new")}
             </button>
           ))}
         </div>

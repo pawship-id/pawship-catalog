@@ -10,7 +10,8 @@ import RelatedProduct from "@/components/product/related-product";
 import { ProductGallery } from "@/components/product/product-galery";
 import BottomSheet from "@/components/site/bottom-sheet";
 import LoginGate from "@/components/site/login-gate";
-import { useT } from "@/context/LanguageContext";
+import { useLanguage, useT } from "@/context/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 import SizeGuide from "@/components/site/size-guide";
 import { getById } from "@/lib/apiService";
 import { ProductData, VariantRow } from "@/lib/types/product";
@@ -56,6 +57,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
   const [guideOpen, setGuideOpen] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
   const t = useT();
+  const { lang } = useLanguage();
   // "Size S fits Mochi" (03-p1 §7, review BO P2): the logged-in pawrent's pets with a size
   const [petSizes, setPetSizes] = useState<{ name: string; size: string }[]>([]);
   const autoPicked = useRef(false);
@@ -147,12 +149,15 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
 
   if (loading) return <ProductSkeleton />;
   if (error) return <ErrorPublicPage errorMessage={error} />;
-  if (!product || !enriched) return <ErrorPublicPage errorMessage="Page Not Found" />;
+  if (!product || !enriched) return <ErrorPublicPage errorMessage={t("pd.notFound")} />;
 
   const isReseller = session?.user.role === "reseller";
   const name = titleCase(product.productName);
   const shelf = shelfForCategory(product.categoryDetail?.name);
-  const categoryLabel = shelf?.name || titleCase(product.categoryDetail?.name);
+  const categoryLabel = shelf ? t(`shelf.${shelf.slug}` as MessageKey) : titleCase(product.categoryDetail?.name);
+  /** attribute names are typed by the admin ("Size", "Color"): translate the known ones */
+  const attrLabel = (a: string) => (isSizeAttr(a) ? t("pd.sizeWord") : /^(colou?r|warna)$/i.test(a.trim()) ? t("pd.color") : /^(type|tipe)$/i.test(a.trim()) ? t("pd.typeWord") : a);
+  const pickLabel = (a: string) => t("pd.pick", { a: attrLabel(a).toLowerCase() });
   // Price follows every level already picked (e.g. Color + Boy/Girl): each variant
   // has its own price, so narrow the range as soon as one option is chosen.
   const matching = variants.filter((v) => Object.entries(picked).every(([a, val]) => !val || v.attrs[a] === val));
@@ -173,15 +178,15 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
   const outOfStock = !!variant && !preOrder && quantity > variant.stock;
   const disabled = noPrice || !variant || outOfStock;
   const ctaLabel = noPrice
-    ? "Price on request"
+    ? t("pd.onRequest")
     : missing
-      ? `Pick a ${missing.toLowerCase()}`
+      ? pickLabel(missing)
       : outOfStock
         ? variant!.stock > 0
-          ? `Only ${variant!.stock} in stock`
-          : "Out of stock"
-        : "Add to cart";
-  const chosenLine = attrNames.map((a) => picked[a] && `${a === sizeAttr ? "Size " : ""}${picked[a]}`).filter(Boolean).join(" · ");
+          ? t("pd.only", { n: variant!.stock })
+          : t("pd.out")
+        : t("pd.add");
+  const chosenLine = attrNames.map((a) => picked[a] && `${a === sizeAttr ? `${t("pd.sizeWord")} ` : ""}${picked[a]}`).filter(Boolean).join(" · ");
 
   /**
    * Stock line, same rules as the API / checkout: stock is per variant, pre-order is per
@@ -191,8 +196,8 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
    *  - stock 0, no pre-order → not available (chip is disabled)
    *  - qty above stock + pre-order → split: N ready now, rest pre-order
    */
-  const leadTime = formatLeadTime(product.preOrder?.leadTime);
-  const lead = leadTime ? `ships in ${leadTime}` : "made to order";
+  const leadTime = formatLeadTime(product.preOrder?.leadTime, lang);
+  const lead = leadTime ? t("pd.shipsIn", { t: leadTime }) : t("pd.made");
   const READY = { dot: "bg-mint shadow-[0_0_0_3px_#E2F5EA]" };
   const PRE = { dot: "bg-butter shadow-[0_0_0_3px_#FFF1CC]" };
   const OUT = { dot: "bg-coral shadow-[0_0_0_3px_#FCE9E4]" };
@@ -200,22 +205,22 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
     if (noPrice) return null;
     if (variant) {
       if (variant.stock > 0) {
-        if (quantity <= variant.stock) return { ...READY, text: `In stock · ${variant.stock} pcs · ships in 1–3 days` };
-        if (preOrder) return { ...PRE, text: `${variant.stock} ready now · ${quantity - variant.stock} on pre-order (${lead})` };
-        return { ...OUT, text: `Only ${variant.stock} pcs in stock` };
+        if (quantity <= variant.stock) return { ...READY, text: t("pd.inStockN", { n: variant.stock }) };
+        if (preOrder) return { ...PRE, text: t("pd.split", { n: variant.stock, m: quantity - variant.stock, lead }) };
+        return { ...OUT, text: t("pd.only", { n: variant.stock }) };
       }
-      return preOrder ? { ...PRE, text: `Pre-order · ${lead}` } : { ...OUT, text: "Out of stock" };
+      return preOrder ? { ...PRE, text: t("pd.preLead", { lead }) } : { ...OUT, text: t("pd.out") };
     }
     // P1-4: stock / pre-order only once a size is picked (design `pd`)
-    if (sizeAttr && requiredAttrs.includes(sizeAttr) && !picked[sizeAttr]) return { dot: "bg-line", text: "📦 Pick a size to see stock" };
+    if (sizeAttr && requiredAttrs.includes(sizeAttr) && !picked[sizeAttr]) return { dot: "bg-line", text: t("pd.pickSize") };
     // options not all picked yet: describe the variants that still match
     const ready = matching.filter((v) => v.stock > 0);
     if (!matching.length) return null;
-    if (ready.length === matching.length) return { ...READY, text: "In stock · ships in 1–3 days" };
-    if (!ready.length) return preOrder ? { ...PRE, text: `Pre-order · ${lead}` } : { ...OUT, text: "Out of stock" };
+    if (ready.length === matching.length) return { ...READY, text: t("pd.inStock") };
+    if (!ready.length) return preOrder ? { ...PRE, text: t("pd.preLead", { lead }) } : { ...OUT, text: t("pd.out") };
     return preOrder
-      ? { ...READY, text: "Some options ready, others on pre-order" }
-      : { ...READY, text: "In stock in some options" };
+      ? { ...READY, text: t("pd.somePre") }
+      : { ...READY, text: t("pd.some") };
   };
   /** Small pre-order dot on an option whose matching variants have no stock but can be pre-ordered. */
   const isPreOrderOnly = (attr: string, value: string) => {
@@ -230,7 +235,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
   /** Stock gate shared by both CTAs. No login needed (UI-001). */
   const resolvePurchasable = (): VariantRow | null => {
     if (!variant) {
-      setNotice(missing ? `Pick a ${missing.toLowerCase()} first.` : null);
+      setNotice(missing ? t("pd.pickFirst", { a: attrLabel(missing).toLowerCase() }) : null);
       return null;
     }
     if (!preOrder) {
@@ -239,8 +244,8 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
         const remaining = variant.stock - inCart;
         setNotice(
           remaining <= 0
-            ? `You already have all ${variant.stock} in your cart.`
-            : `You already have ${inCart} in your cart — you can add ${remaining} more.`,
+            ? t("pd.haveAll", { n: variant.stock })
+            : t("pd.haveSome", { n: inCart, m: remaining }),
         );
         return null;
       }
@@ -266,7 +271,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
       {
         name,
         image: v.image?.imageUrl || firstImage,
-        detail: `${chosenLine ? chosenLine + " · " : ""}Qty ${qty}`,
+        detail: `${chosenLine ? chosenLine + " · " : ""}${t("pd.qtyN", { n: qty })}`,
         price: format((v.price?.[currency] || 0) * qty),
       },
       galleryRef.current,
@@ -288,7 +293,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
       const { data: allProducts } = await response.json();
       const list = filterProductsByCountry(allProducts || [], userCountry);
       if (!list.length) {
-        setNotice("No products available for your country.");
+        setNotice(t("pd.bulkNone"));
         return;
       }
       const workbook = XLSX.utils.book_new();
@@ -322,15 +327,15 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
       XLSX.writeFile(workbook, `Bulk_Order_Template_${new Date().toISOString().split("T")[0]}.xlsx`);
     } catch (e) {
       console.error("Error downloading template:", e);
-      setNotice("Could not download the template. Please try again.");
+      setNotice(t("pd.bulkErr"));
     }
   };
 
   const qtyStepper = (
     <div className="flex items-center justify-between">
-      <span className="text-sm font-bold text-ink">Quantity</span>
+      <span className="text-sm font-bold text-ink">{t("pd.qty")}</span>
       <div className="flex items-center rounded-full bg-white shadow-[inset_0_0_0_1px_var(--color-line)]">
-        <button type="button" aria-label="Fewer" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1} className="grid size-11 place-items-center disabled:opacity-40">
+        <button type="button" aria-label={t("pd.fewer")} onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1} className="grid size-11 place-items-center disabled:opacity-40">
           <Minus className="size-4" />
         </button>
         <input
@@ -338,11 +343,11 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
           inputMode="numeric"
           min={1}
           value={quantity}
-          aria-label="Quantity"
+          aria-label={t("pd.qty")}
           onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
           className="w-10 bg-transparent text-center text-[15px] font-bold [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        <button type="button" aria-label="More" onClick={() => setQuantity((q) => q + 1)} className="grid size-11 place-items-center">
+        <button type="button" aria-label={t("pd.more")} onClick={() => setQuantity((q) => q + 1)} className="grid size-11 place-items-center">
           <Plus className="size-4" />
         </button>
       </div>
@@ -379,10 +384,10 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
           ) : (
             <div className="text-xl font-bold text-ink">
               {noPrice ? (
-                <span>Price on request</span>
+                <span>{t("pd.onRequest")}</span>
               ) : (
                 <>
-                  {showFrom && <span className="mr-1 text-sm font-semibold text-ink-3">from</span>}
+                  {showFrom && <span className="mr-1 text-sm font-semibold text-ink-3">{t("common.from")}</span>}
                   {format(unitPrice)}
                 </>
               )}
@@ -395,7 +400,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
               <div key={attr}>
                 <div className="mb-2 mt-[18px] flex items-center justify-between text-sm font-bold text-ink">
                   <span>
-                    <span className="capitalize">{attr}</span>
+                    <span className="capitalize">{attrLabel(attr)}</span>
                     {picked[attr] && <span className="ml-1.5 font-medium text-ink-2">{picked[attr]}</span>}
                     {isSize && fitFor(picked[attr]) && (
                       <span className="ml-2 rounded-full bg-[#E2F5EA] px-2 py-0.5 text-xs font-bold text-[#1F7A4D]">
@@ -405,7 +410,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
                   </span>
                   {isSize && (
                     <button type="button" onClick={() => setGuideOpen(true)} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-coral-dark">
-                      Size guide <ChevronRight className="size-[18px]" strokeWidth={2} />
+                      {t("cat.sizeGuide")} <ChevronRight className="size-[18px]" strokeWidth={2} />
                     </button>
                   )}
                 </div>
@@ -457,7 +462,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
             <div className="mt-[18px] grid grid-cols-2 gap-2">
               {facts.map((f) => (
                 <div key={f.label} className="rounded-[14px] bg-white px-3 py-2.5">
-                  <small className="block text-xs font-semibold text-ink-3">{f.label}</small>
+                  <small className="block text-xs font-semibold text-ink-3">{t(`fact.${f.label}` as MessageKey)}</small>
                   <b className="text-sm font-bold text-ink">{f.value}</b>
                 </div>
               ))}
@@ -481,18 +486,18 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
                 disabled={disabled}
                 className="inline-flex h-12 items-center justify-center rounded-full bg-sand px-5 text-[15px] font-bold text-ink disabled:opacity-50"
               >
-                Buy now
+                {t("pd.buy")}
               </button>
             )}
           </div>
           {noPrice && (
             <a
-              href={waLink(`Hi Pawship, what is the price of ${name}?\n\n${typeof window !== "undefined" ? window.location.href : ""}`)}
+              href={waLink(`${t("pd.askPriceMsg", { name })}\n\n${typeof window !== "undefined" ? window.location.href : ""}`)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-coral-dark underline underline-offset-4"
             >
-              Ask the price on WhatsApp
+              {t("pd.askPrice")}
             </a>
           )}
           {notice && (
@@ -514,8 +519,8 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
       {/* sticky buy bar — phone + tablet (UI-008) */}
       <div data-buybar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 bg-white px-4 pt-3 shadow-[0_-8px_24px_rgba(60,30,25,.08)] [padding-bottom:max(20px,env(safe-area-inset-bottom))] lg:hidden">
         <div className="shrink-0">
-          <b className="block text-[17px] text-ink">{noPrice ? "Price on request" : format(unitPrice * (variant ? quantity : 1))}</b>
-          <span className="text-xs text-ink-2">{chosenLine || (missing ? `Pick a ${missing.toLowerCase()}` : "")}</span>
+          <b className="block text-[17px] text-ink">{noPrice ? t("pd.onRequest") : format(unitPrice * (variant ? quantity : 1))}</b>
+          <span className="text-xs text-ink-2">{chosenLine || (missing ? pickLabel(missing) : "")}</span>
         </div>
         <button
           type="button"
@@ -531,7 +536,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
       <BottomSheet
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
-        title="Size guide"
+        title={t("cat.sizeGuide")}
         desktop="modal"
         labelledBy="size-guide-title"
         className="bg-cream"
@@ -541,7 +546,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
             onClick={() => setGuideOpen(false)}
             className="inline-flex h-12 w-full items-center justify-center rounded-full bg-coral text-[15px] font-bold text-white"
           >
-            {sizeAttr && picked[sizeAttr] ? `Choose ${picked[sizeAttr]}` : "Done"}
+            {sizeAttr && picked[sizeAttr] ? t("pd.choose", { v: picked[sizeAttr] }) : t("common.done")}
           </button>
         }
       >
@@ -570,6 +575,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct?: Pro
  */
 function Accordions({ product, isReseller, loggedIn, onBulk }: { product: ProductData; isReseller: boolean; loggedIn: boolean; onBulk: () => void }) {
   const t = useT();
+  const { lang } = useLanguage();
   const [gateOpen, setGateOpen] = useState(false);
   const productLink = typeof window !== "undefined" ? `${window.location.origin}/product/${product.slug}` : "";
   const item = (title: string, body: React.ReactNode, open = false) => (
@@ -586,26 +592,26 @@ function Accordions({ product, isReseller, loggedIn, onBulk }: { product: Produc
 
   return (
     <div className="mt-4 border-t border-line lg:mt-8">
-      {item("Description", <div className="prose prose-sm max-w-none text-ink-2" dangerouslySetInnerHTML={{ __html: product.productDescription }} />)}
+      {item(t("pd.desc"), <div className="prose prose-sm max-w-none text-ink-2" dangerouslySetInnerHTML={{ __html: product.productDescription }} />)}
       {item(
-        "Shipping & returns",
+        t("pd.ship"),
         <div className="space-y-1">
-          <p>Ready items ship within 1–3 days.</p>
-          <p>Pre-order items take 1–3 weeks to make.</p>
-          <p>Shipping fee is confirmed at checkout or on WhatsApp.</p>
+          <p>{t("pd.ship1")}</p>
+          <p>{t("pd.ship2")}</p>
+          <p>{t("pd.ship3")}</p>
         </div>,
       )}
       {item(
-        "Custom size",
+        t("pd.custom"),
         <div className="space-y-2">
-          <p>Between sizes or outside the chart? We can make it to measure for a small extra charge.</p>
+          <p>{t("pd.customBody")}</p>
           <a
-            href={waLink(`Hi Pawship, I'd like a custom size for ${product.productName}.\n\n${productLink}`)}
+            href={waLink(`${t("pd.customMsg", { name: product.productName })}\n\n${productLink}`)}
             target="_blank"
             rel="noopener"
             className="inline-flex min-h-11 items-center font-semibold text-coral-dark"
           >
-            Ask on WhatsApp →
+            {t("pd.askWa")}
           </a>
         </div>,
       )}
@@ -614,30 +620,30 @@ function Accordions({ product, isReseller, loggedIn, onBulk }: { product: Produc
           "Reseller",
           <div className="space-y-3">
             <ul className="space-y-1">
-              {moq > 0 && <li>Minimum order: <b className="text-ink">{moq} pcs</b></li>}
+              {moq > 0 && <li>{t("pd.moq")}: <b className="text-ink">{moq} pcs</b></li>}
               <li>
                 Pre-order:{" "}
-                <b className="text-ink">{product.preOrder?.enabled ? `available${formatLeadTime(product.preOrder.leadTime) ? ` · ${formatLeadTime(product.preOrder.leadTime)}` : ""}` : "not available"}</b>
+                <b className="text-ink">{product.preOrder?.enabled ? [t("pd.preYes"), formatLeadTime(product.preOrder.leadTime, lang)].filter(Boolean).join(" · ") : t("pd.preNo")}</b>
               </li>
             </ul>
             {!!product.marketingLinks?.length && (
               <div>
                 {product.marketingLinks.map((href, i) => (
                   <a key={i} href={href} target="_blank" rel="noopener" className="block min-h-11 py-2 font-semibold text-coral-dark">
-                    {isDrive(href) ? t("pd.resellerFolder") : "Download marketing content"}
+                    {isDrive(href) ? t("pd.resellerFolder") : t("pd.marketing")}
                     {product.marketingLinks!.length > 1 ? ` ${i + 1}` : ""} →
                   </a>
                 ))}
               </div>
             )}
-            <p>Ordering 100+ pieces or custom requirements? Download the bulk order template and send it to us.</p>
+            <p>{t("pd.bulk")}</p>
             <button type="button" onClick={onBulk} className="inline-flex min-h-11 items-center gap-2 font-semibold text-coral-dark">
-              <Download className="size-4" /> Download bulk order template
+              <Download className="size-4" /> {t("pd.bulkCta")}
             </button>
             <p>
-              Want your own label?{" "}
+              {t("pd.label")}{" "}
               <Link href="/reseller/white-labeling" className="font-semibold text-coral-dark">
-                White label service
+                {t("pd.labelCta")}
               </Link>
             </p>
           </div>,
@@ -672,7 +678,7 @@ function Accordions({ product, isReseller, loggedIn, onBulk }: { product: Produc
       >
         <p className="mb-2 mt-3 text-[13px] text-ink-2">
           <Link href="/reseller/white-labeling" className="font-semibold text-coral-dark">
-            White label service →
+            {t("pd.labelCta")} →
           </Link>
         </p>
       </LoginGate>

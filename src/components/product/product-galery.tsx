@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
+import { useT } from "@/context/LanguageContext";
 import ShareButton from "./share-button";
 import { TagData } from "@/lib/types/tag";
 import { VariantRow } from "@/lib/types/product";
@@ -35,7 +36,12 @@ interface ProductGalleryProps {
  * thumbnails on desktop, tap to open the full viewer. The first photo loads
  * eagerly (UI-003).
  */
-export function ProductGallery({ productMedia, product, selectedVariant }: ProductGalleryProps) {
+export function ProductGallery({ productMedia: allMedia, product, selectedVariant }: ProductGalleryProps) {
+  const t = useT();
+  // Photos whose file no longer exists (Cloudinary 404) are left out.
+  const [broken, setBroken] = useState<string[]>([]);
+  const productMedia = (allMedia || []).filter((m) => !broken.includes(m.imageUrl));
+  const drop = (url: string) => setBroken((b) => (b.includes(url) ? b : [...b, url]));
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState(false);
   const track = useRef<HTMLDivElement>(null);
@@ -74,7 +80,13 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewer, index]);
 
-  if (!productMedia?.length) return null;
+  if (!productMedia.length) {
+    return (
+      <div className="mx-3 grid aspect-square place-items-center rounded-3xl bg-sand text-sm font-semibold text-ink-3 md:mx-0">
+        {t("card.noPhoto")}
+      </div>
+    );
+  }
 
   const onScroll = () => {
     const el = track.current;
@@ -84,7 +96,8 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
   };
 
   const fav = product._id ? isFavorite(product._id) : false;
-  const current = productMedia[index];
+  const at = Math.min(index, productMedia.length - 1);
+  const current = productMedia[at];
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/product/${product.slug}` : undefined;
 
   return (
@@ -96,14 +109,15 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
               type="button"
               key={m.imageUrl + i}
               onClick={() => setViewer(true)}
-              aria-label={`Open photo ${i + 1} of ${productMedia.length}`}
+              aria-label={t("pd.openPhoto", { i: i + 1, n: productMedia.length })}
               className="relative size-full shrink-0 snap-center"
             >
               {m.type === "video" ? (
-                <video src={m.imageUrl} muted loop playsInline autoPlay={i === index} className="size-full object-cover" />
+                <video src={m.imageUrl} muted loop playsInline autoPlay={i === at} className="size-full object-cover" />
               ) : (
                 <Image
                   src={m.imageUrl}
+                  onError={() => drop(m.imageUrl)}
                   alt={i === 0 ? product.productName : ""}
                   fill
                   priority={i === 0}
@@ -117,7 +131,7 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
         </div>
 
         {isNewArrival(product.createdAt) && (
-          <span className="pw-sticker pw-hop absolute left-3 top-3 z-10 !bg-white">New</span>
+          <span className="pw-sticker pw-hop absolute left-3 top-3 z-10 !bg-white">{t("card.new")}</span>
         )}
 
         <div className="absolute right-2 top-2 z-10 flex gap-1">
@@ -126,7 +140,7 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
               type="button"
               onClick={() => toggleFavorite(product._id!)}
               aria-pressed={fav}
-              aria-label={fav ? "Remove from wishlist" : "Save to wishlist"}
+              aria-label={fav ? t("pd.unsave") : t("pd.save")}
               className="grid size-11 place-items-center rounded-full bg-white/85"
             >
               <Heart className={cn("size-5", fav ? "fill-coral stroke-coral" : "stroke-ink")} strokeWidth={1.8} />
@@ -141,13 +155,13 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
           <>
             <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5">
               {productMedia.map((_, i) => (
-                <i key={i} className={cn("block h-1.5 rounded-[3px]", i === index ? "w-4 bg-white" : "w-1.5 bg-white/60")} />
+                <i key={i} className={cn("block h-1.5 rounded-[3px]", i === at ? "w-4 bg-white" : "w-1.5 bg-white/60")} />
               ))}
             </div>
             <button
               type="button"
               onClick={() => goTo(index - 1)}
-              aria-label="Previous photo"
+              aria-label={t("pd.prevPhoto")}
               className="absolute left-3 top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white/80 opacity-0 group-hover:opacity-100 lg:grid"
             >
               <ChevronLeft className="size-5" />
@@ -155,7 +169,7 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
             <button
               type="button"
               onClick={() => goTo(index + 1)}
-              aria-label="Next photo"
+              aria-label={t("pd.nextPhoto")}
               className="absolute right-3 top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white/80 opacity-0 group-hover:opacity-100 lg:grid"
             >
               <ChevronRight className="size-5" />
@@ -171,16 +185,16 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
               type="button"
               key={m.imageUrl + i}
               onClick={() => goTo(i)}
-              aria-label={`Show photo ${i + 1}`}
+              aria-label={t("pd.showPhoto", { i: i + 1 })}
               className={cn(
                 "relative aspect-square overflow-hidden rounded-xl bg-sand ring-2 ring-offset-2 ring-offset-cream",
-                i === index ? "ring-coral" : "ring-transparent",
+                i === at ? "ring-coral" : "ring-transparent",
               )}
             >
               {m.type === "video" ? (
                 <video src={m.imageUrl} muted className="size-full object-cover" />
               ) : (
-                <Image src={m.imageUrl} alt="" fill sizes="96px" className="object-cover" />
+                <Image src={m.imageUrl} onError={() => drop(m.imageUrl)} alt="" fill sizes="96px" className="object-cover" />
               )}
             </button>
           ))}
@@ -189,15 +203,15 @@ export function ProductGallery({ productMedia, product, selectedVariant }: Produ
 
       {viewer && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90" role="dialog" aria-modal="true" data-sheet-open="">
-          <button type="button" onClick={() => setViewer(false)} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-11 place-items-center text-white">
+          <button type="button" onClick={() => setViewer(false)} aria-label={t("menu.close")} className="absolute right-3 top-3 z-10 grid size-11 place-items-center text-white">
             <X className="size-7" />
           </button>
           {productMedia.length > 1 && (
             <>
-              <button type="button" onClick={() => goTo(index - 1, false)} aria-label="Previous photo" className="absolute left-2 z-10 grid size-11 place-items-center text-white">
+              <button type="button" onClick={() => goTo(index - 1, false)} aria-label={t("pd.prevPhoto")} className="absolute left-2 z-10 grid size-11 place-items-center text-white">
                 <ChevronLeft className="size-8" />
               </button>
-              <button type="button" onClick={() => goTo(index + 1, false)} aria-label="Next photo" className="absolute right-2 z-10 grid size-11 place-items-center text-white">
+              <button type="button" onClick={() => goTo(index + 1, false)} aria-label={t("pd.nextPhoto")} className="absolute right-2 z-10 grid size-11 place-items-center text-white">
                 <ChevronRight className="size-8" />
               </button>
             </>
