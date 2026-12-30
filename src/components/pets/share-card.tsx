@@ -89,8 +89,11 @@ export default function ShareCard({ pet }: { pet: PetView }) {
     ctx.fillStyle = "#F8DCD9";
     ctx.fillRect(px, py, size, size);
     const img = pub.photo?.url ? await loadImage(cardPhoto(pub.photo.url)) : null;
-    if (img) ctx.drawImage(img, px, py, size, size);
-    else {
+    if (img) {
+      // photos from before the crop step may not be square: cut the middle, don't stretch
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, px, py, size, size);
+    } else {
       ctx.font = "360px serif";
       ctx.textBaseline = "middle";
       ctx.fillText(pet.species === "cat" ? "🐱" : "🐶", W / 2, py + size / 2 + 20);

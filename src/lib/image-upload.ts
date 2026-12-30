@@ -38,3 +38,20 @@ export async function prepareUploadPhoto(file: File, maxSide = 1200, quality = 0
     URL.revokeObjectURL(url);
   }
 }
+
+/** Browser only: the chosen square of a loaded photo as a JPG, at most `maxSide` px. Null when the canvas fails. */
+export async function cropToSquare(img: HTMLImageElement, rect: { x: number; y: number; side: number }, name: string, maxSide = 1200, quality = 0.85): Promise<File | null> {
+  const out = Math.max(1, Math.round(Math.min(maxSide, rect.side)));
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = out;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  try {
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, rect.x, rect.y, rect.side, rect.side, 0, 0, out, out);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    return blob && new File([blob], name, { type: "image/jpeg" });
+  } catch {
+    return null;
+  }
+}

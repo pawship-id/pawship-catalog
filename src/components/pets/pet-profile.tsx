@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Camera, Share2, X } from "lucide-react";
 import BottomSheet from "@/components/site/bottom-sheet";
 import PetAvatar from "./pet-avatar";
+import PhotoCrop from "./photo-crop";
 import AllergiesField, { allergyPatch, allergyRows } from "./allergies-field";
 import TimesField from "./times-field";
 import WeightReminder from "./weight-reminder";
@@ -56,6 +57,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
   const [focusWeight, setFocusWeight] = useState(false);
   const [toast, setToast] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [cropping, setCropping] = useState<File | null>(null);
+  const cancelCrop = useCallback(() => setCropping(null), []);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // "Add weight" from the pet card on /pets (?edit=weight) opens the About form
@@ -108,7 +111,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
     return null;
   };
 
-  const uploadPhoto = async (picked: File) => {
+  /** a photo was picked: make it readable, then let the owner crop it */
+  const pickPhoto = async (picked: File) => {
     // HEIC from iPhones often has an empty type: judge by the name too
     const image = /^image\/(jpeg|png|webp|heic|heif)$/.test(picked.type) || /\.(heic|heif)$/i.test(picked.name);
     if (!image || picked.size > 20 * 1024 * 1024) {
@@ -116,13 +120,16 @@ export default function PetProfile({ initial }: { initial: PetView }) {
       return;
     }
     setUploading(true);
-    // LL-046: Buloo takes JPG/PNG/WebP only → convert (HEIC) and shrink in the browser
-    const ready = await prepareUploadPhoto(picked);
-    const file = ready ?? (/^image\/(jpeg|png|webp)$/.test(picked.type) && picked.size <= 5 * 1024 * 1024 ? picked : null);
-    if (!file) {
-      setUploading(false);
-      return flash(t("pets.photoReadErr"));
-    }
+    // LL-046: Buloo takes JPG/PNG/WebP only → convert (HEIC) in the browser; still large here, so zooming in stays sharp
+    const ready = await prepareUploadPhoto(picked, 2400, 0.92);
+    setUploading(false);
+    if (!ready) return flash(t("pets.photoReadErr"));
+    setCropping(ready);
+  };
+
+  const uploadPhoto = async (file: File) => {
+    setCropping(null);
+    setUploading(true);
     // show the new photo at once; it goes back to the old one when the upload fails
     const before = pet.photo;
     const preview = URL.createObjectURL(file);
@@ -234,10 +241,11 @@ export default function PetProfile({ initial }: { initial: PetView }) {
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) uploadPhoto(f);
+            if (f) pickPhoto(f);
             e.target.value = "";
           }}
         />
+        <PhotoCrop file={cropping} onCancel={cancelCrop} onDone={uploadPhoto} />
         <div className="min-w-0">
           <h1 className="font-display text-[30px] font-extrabold leading-tight tracking-[-.02em] text-ink">{pet.name}</h1>
           {line && <p className="text-[13px] text-ink-3">{line}</p>}
