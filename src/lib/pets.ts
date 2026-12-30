@@ -2,9 +2,14 @@
  * Pet profile helpers shared by the API (server) and the pet pages (client).
  * No database imports here.
  */
+import { BULOO_RULES } from "@/lib/buloo-rules";
 
 export const PET_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3L", "4L", "5L", "6L", "7L"] as const;
 export type PetSize = (typeof PET_SIZES)[number];
+
+/** Sizes offered in the pet form. XXS is not a Buloo size (BULOO_RULES.offerXXS); a pet that has it keeps it. */
+export const petSizeChoices = (current?: string) =>
+  PET_SIZES.filter((s) => s !== "XXS" || BULOO_RULES.offerXXS || current === "XXS");
 
 /** Tag suggestions from the design (`pet` screen). The pawrent can also type their own. */
 export const TAGS = {
@@ -12,6 +17,25 @@ export const TAGS = {
   loves: ["🤍 Belly rubs", "🍗 Chicken", "🚗 Car rides", "🐶 Other dogs"],
   careful: ["😨 Dryer", "💅 Nail trim", "🐱 Cats", "👶 Kids"],
 } as const;
+
+/** Suggested tags in Bahasa. The English text is what is stored (Buloo, both languages); only the label changes. */
+const TAG_ID: Record<string, string> = {
+  "👑 Drama queen": "👑 Ratu drama",
+  "😴 Lazy": "😴 Suka rebahan",
+  "⚡ Zoomies": "⚡ Suka lari-lari",
+  "🥰 Clingy": "🥰 Manja",
+  "🎾 Ball obsessed": "🎾 Pecinta bola",
+  "🛁 Spa lover": "🛁 Suka spa",
+  "🤍 Belly rubs": "🤍 Diusap perutnya",
+  "🍗 Chicken": "🍗 Ayam",
+  "🚗 Car rides": "🚗 Naik mobil",
+  "🐶 Other dogs": "🐶 Anjing lain",
+  "😨 Dryer": "😨 Hair dryer",
+  "💅 Nail trim": "💅 Potong kuku",
+  "🐱 Cats": "🐱 Kucing",
+  "👶 Kids": "👶 Anak kecil",
+};
+export const tagLabel = (tag: string, lang: "en" | "id") => (lang === "id" && TAG_ID[tag]) || tag;
 
 export type PetView = {
   _id: string;
@@ -31,14 +55,21 @@ export type PetView = {
   food: { main?: string; portion?: string; times: string[]; treats?: string };
   walks: string[];
   allergies: string[];
-  vaccines: { name: string; due?: string }[];
+  /** the names in `allergies` that are severe: staff get a red warning at booking (BO 29 Dec 2026) */
+  severeAllergies?: string[];
+  vaccines: { name: string; given?: string; due?: string }[];
   meds?: string;
   medsTime?: string;
   vet?: string;
   measurements: { neckCm?: number; chestCm?: number; backCm?: number };
   share?: { views: number; signups: number };
   createdAt?: string;
+  /** also saved in Buloo (the shop's system); the Buloo id itself stays on the server */
+  bulooLinked?: boolean;
 };
+
+/** Finished grooming visits of one pet (Buloo), newest first; `since` = the first one. */
+export type PetVisits = { count: number; since?: string; items: { id: string; date: string; service?: string; branch?: string }[] };
 
 /** The only fields that may leave the account (share card, public page). Never health, food or measurements. */
 export type PublicPet = Pick<PetView, "name" | "species" | "slug" | "photo" | "breed" | "sex" | "size" | "personality" | "loves"> & {
@@ -115,6 +146,89 @@ export const daysUntil = (d: string | Date | undefined, now = new Date()) => {
   return Math.round((day.getTime() - today.getTime()) / 86400000);
 };
 
+/** "5,5" / "5.5" → 5.5; null when empty or not a weight (0.1–150 kg). Used by the add-pet forms. */
+export const parseWeight = (v: string) => {
+  const n = Number(String(v).trim().replace(",", "."));
+  return v.trim() && Number.isFinite(n) && n >= 0.1 && n <= 150 ? Math.round(n * 10) / 10 : null;
+};
+
+/** 5.5 → "5,5" (id) / "5.5" (en) */
+export const decimalText = (n: number, lang: "en" | "id") => String(n).replace(".", lang === "id" ? "," : ".");
+
+/** Buloo's limit per medical list: staff entries count too, so the form must not cut them off. */
+export const MAX_VACCINES = 20;
+export const MAX_ALLERGIES = 20;
+const MEDICAL_TEXT = 120;
+
+// ---- input checks (form + API) ---------------------------------------------
+
+export type AllergySeverity = "mild" | "severe";
+
+/**
+ * The form sends `[{ name, severity }]`. Plain names (older pages still open)
+ * are accepted too: then the severity is left as it is in Buloo.
+ */
+function readAllergies(v: unknown): { names: unknown; severe?: string[]; unrated: boolean } {
+  if (!Array.isArray(v) || !v.some((x) => x && typeof x === "object")) return { names: v, unrated: false };
+  const rows = v.filter((x) => typeof x?.name === "string" && x.name.trim());
+  return {
+    names: rows.map((x) => x.name),
+    severe: rows.filter((x) => x.severity === "severe").map((x) => x.name),
+    unrated: rows.some((x) => x.severity !== "mild" && x.severity !== "severe"),
+  };
+}
+
+/** Form fields that can be refused, and why. The form shows it under the field (`pets.bad.<code>`). */
+export type PetFieldErrors = Partial<
+  Record<"name" | "birthDate" | "weightKg" | "neckCm" | "chestCm" | "backCm" | "foodTimes" | "walks" | "allergies" | "vaccines" | "medsTime", PetErrorCode>
+>;
+export type PetErrorCode = "name" | "birthDate" | "weight" | "weightEmpty" | "cm" | "time" | "allergies" | "allergyLevel" | "vaccineName" | "vaccineGiven" | "vaccineFuture" | "vaccineOrder";
+
+/**
+ * Values that sanitizePetPatch would silently drop. The form checks this before
+ * sending and the API answers 422 invalid_fields, so "Saved" is only shown when
+ * everything the pawrent typed was kept (tes staging BO 28 Des 2026).
+ */
+export function petPatchErrors(body: any, now = new Date()): PetFieldErrors {
+  const e: PetFieldErrors = {};
+  const blank = (v: unknown) => v === undefined || v === null || v === "" || (typeof v === "string" && !v.trim());
+  const badList = (v: unknown, max: number, ok: (x: string) => boolean) =>
+    v !== undefined && (!Array.isArray(v) || v.length > max || v.some((x) => typeof x !== "string" || !ok(x)));
+  // the phone may already be on the next day (WIB is 7 hours ahead of the server)
+  const latest = new Date(now.getTime() + 24 * 3600_000);
+
+  if (body.name !== undefined && blank(body.name)) e.name = "name";
+  if (!blank(body.birthDate)) {
+    const d = date(body.birthDate);
+    if (!d || d > latest) e.birthDate = "birthDate";
+  }
+  if (!blank(body.weightKg) && num(body.weightKg, 0.1, 150) === undefined) e.weightKg = "weight";
+  for (const [k, max] of [["neckCm", 200], ["chestCm", 300], ["backCm", 300]] as const) {
+    const v = body.measurements?.[k];
+    if (!blank(v) && num(v, 1, max) === undefined) e[k] = "cm";
+  }
+  if (badList(body.food?.times, 6, (x) => TIME.test(x))) e.foodTimes = "time";
+  if (badList(body.walks, 4, (x) => TIME.test(x))) e.walks = "time";
+  if (!blank(body.medsTime) && !(typeof body.medsTime === "string" && TIME.test(body.medsTime))) e.medsTime = "time";
+  if (body.allergies !== undefined) {
+    const { names, unrated } = readAllergies(body.allergies);
+    if (badList(names, MAX_ALLERGIES, (x) => x.trim().length <= MEDICAL_TEXT)) e.allergies = "allergies";
+    else if (unrated) e.allergies = "allergyLevel";
+  }
+  for (const v of Array.isArray(body.vaccines) ? body.vaccines : []) {
+    const given = date(v?.given);
+    const due = date(v?.due);
+    if (blank(v?.name)) {
+      if (blank(v?.given) && blank(v?.due)) continue; // an empty row is not saved
+      e.vaccines = "vaccineName";
+    } else if (!given) e.vaccines = "vaccineGiven";
+    else if (given > latest) e.vaccines = "vaccineFuture";
+    else if (due && due < given) e.vaccines = "vaccineOrder";
+    if (e.vaccines) break;
+  }
+  return e;
+}
+
 // ---- input sanitising (API) ------------------------------------------------
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
@@ -155,7 +269,7 @@ export const sanitizePetPatch = (body: any) => {
   if (body.sex !== undefined) put("sex", body.sex === "girl" || body.sex === "boy" ? body.sex : null);
   if (body.birthDate !== undefined) {
     const d = date(body.birthDate);
-    put("birthDate", d && d > new Date() ? undefined : d);
+    put("birthDate", d && d.getTime() > Date.now() + 24 * 3600_000 ? undefined : d);
   }
   if (body.weightKg !== undefined) put("weightKg", num(body.weightKg, 0.1, 150));
   if (body.size !== undefined) put("size", PET_SIZES.includes(body.size) ? body.size : null);
@@ -169,11 +283,15 @@ export const sanitizePetPatch = (body: any) => {
     if (body.food.times !== undefined) set["food.times"] = (list(body.food.times, 6, 5) ?? []).filter((x) => TIME.test(x)).sort();
   }
   if (body.walks !== undefined) set.walks = (list(body.walks, 4, 5) ?? []).filter((x) => TIME.test(x)).sort();
-  if (body.allergies !== undefined) set.allergies = list(body.allergies, 10, 40) ?? [];
+  if (body.allergies !== undefined) {
+    const { names, severe } = readAllergies(body.allergies);
+    set.allergies = list(names, MAX_ALLERGIES, MEDICAL_TEXT) ?? [];
+    if (severe) set.severeAllergies = list(severe, MAX_ALLERGIES, MEDICAL_TEXT) ?? [];
+  }
   if (body.vaccines !== undefined && Array.isArray(body.vaccines)) {
     set.vaccines = body.vaccines
-      .slice(0, 10)
-      .map((v: any) => ({ name: str(v?.name, 40), due: date(v?.due) || undefined }))
+      .slice(0, MAX_VACCINES)
+      .map((v: any) => ({ name: str(v?.name, MEDICAL_TEXT), given: date(v?.given) || undefined, due: date(v?.due) || undefined }))
       .filter((v: any) => v.name);
   }
   if (body.meds !== undefined) put("meds", str(body.meds, 120) ?? null);

@@ -263,14 +263,21 @@ export const hasTag = (
  *   "7 - 10 Working Days weeks" → "7–10 working days"
  *   "2-3"                       → "2–3 weeks"
  */
-export const formatLeadTime = (raw?: string | null): string | null => {
+const UNIT_ID: [RegExp, string][] = [
+  [/(working|business) days?|hari kerja/i, "hari kerja"],
+  [/days?|hari/i, "hari"],
+  [/weeks?|minggu/i, "minggu"],
+  [/months?|bulan/i, "bulan"],
+];
+export const formatLeadTime = (raw?: string | null, lang: "en" | "id" = "en"): string | null => {
+  const unit = (u: string) => (lang === "id" ? UNIT_ID.find(([re]) => re.test(u))?.[1] : null) ?? u.toLowerCase();
   let s = (raw || "").trim().replace(/\s+/g, " ");
   if (!s) return null;
   s = s.replace(/(\d)\s*[-–—]\s*(\d)/g, "$1–$2");
   const units = s.match(/\b(working days?|business days?|days?|weeks?|months?|hari kerja|hari|minggu|bulan)\b/gi) || [];
-  if (units.length === 0) return `${s} weeks`;
+  if (units.length === 0) return `${s} ${unit("weeks")}`;
   // keep the first unit only ("Days weeks" → "days")
   const first = units[0] ?? "";
   s = s.replace(/\b(working days?|business days?|days?|weeks?|months?|hari kerja|hari|minggu|bulan)\b/gi, "").replace(/\s+/g, " ").trim();
-  return `${s} ${first.toLowerCase()}`.trim();
+  return `${s} ${unit(first)}`.trim();
 };

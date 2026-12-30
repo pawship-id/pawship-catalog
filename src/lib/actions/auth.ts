@@ -18,7 +18,6 @@ export async function registerAction(
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
-  console.log(fullName, phoneNumber, email, password, confirmPassword);
 
   try {
     await dbConnect();
@@ -157,7 +156,6 @@ export async function resetPasswordAction(
   const token = formData.get("token") as string;
   const newPassword = formData.get("newPassword") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
-  console.log(token, newPassword, confirmPassword);
 
   if (!newPassword) {
     return { status: "error", message: "Please input a password" };

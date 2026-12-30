@@ -9,8 +9,12 @@ export interface IHotelRequest extends Document {
   ref: string;
   ownerId: Types.ObjectId;
   petIds: Types.ObjectId[];
+  /** BULOO_DATA_SOURCE=buloo: the pets' Buloo ids (petIds stays empty) */
+  bulooPetIds?: string[];
   /** pet names at the time of the request, for staff */
   petNames: string[];
+    /** where the pet stays (STORE_BRANCHES key); missing on requests made before 30 Dec 2026 */
+  branch?: "barat" | "timur";
   checkIn: Date;
   checkOut: Date;
   nights: number;
@@ -24,7 +28,9 @@ const HotelRequestSchema = new Schema<IHotelRequest>(
     ref: { type: String, required: true, unique: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     petIds: [{ type: Schema.Types.ObjectId, ref: "Pet" }],
+    bulooPetIds: { type: [String], default: undefined },
     petNames: [String],
+    branch: { type: String, enum: ["barat", "timur"] },
     checkIn: { type: Date, required: true },
     checkOut: { type: Date, required: true },
     nights: { type: Number, required: true, min: 1, max: 60 },

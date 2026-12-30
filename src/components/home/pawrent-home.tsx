@@ -1,7 +1,11 @@
 import Link from "next/link";
 import SetupCard from "@/components/home/setup-card";
 import PetDashboard, { SecHead } from "@/components/home/pet-day-board";
-import { getMyPets } from "@/lib/data/pets";
+import { loadMyPets } from "@/lib/data/pets";
+import NotLinkedCard from "@/components/pets/not-linked-card";
+import BulooLinkCard from "@/components/pets/buloo-link-card";
+import dbConnect from "@/lib/mongodb";
+import { syncMyPets } from "@/lib/buloo";
 import { getFitsShelf, getLastOrderItem, getRewards, getUpcomingStays } from "@/lib/data/home";
 import { getT } from "@/lib/i18n/server";
 import type { ProductData } from "@/lib/types/product";
@@ -26,8 +30,11 @@ export default async function PawrentHome({
   name?: string | null;
   region: { country: string; currency: string };
 }) {
-  const [pets, t, stays, last, rewards] = await Promise.all([
-    getMyPets(userId),
+  // LL-046: link if still unlinked + salon pets (rate-limited inside), before the pets are read
+  await dbConnect();
+  await syncMyPets(userId);
+  const [{ pets, linked, unavailable, needsShop }, t, stays, last, rewards] = await Promise.all([
+    loadMyPets(userId), // never throws: Buloo down + nothing cached → the home shows no pet row
     getT(),
     getUpcomingStays(userId),
     getLastOrderItem(userId),
@@ -47,6 +54,16 @@ export default async function PawrentHome({
 
       {/* setup: Add to home screen + Turn on reminders */}
       <SetupCard />
+
+      <BulooLinkCard userId={userId} className="mt-3 md:max-w-[560px]" />
+
+      {/* never an empty home without a reason */}
+      {!pets.length && !linked && !needsShop && <NotLinkedCard className="mt-3 md:max-w-[560px]" />}
+      {!pets.length && unavailable && (
+        <p role="status" className="mt-3 rounded-3xl border border-line bg-white p-5 text-center text-sm text-ink-2 md:max-w-[560px]">
+          {t("pets.unavailable")}
+        </p>
+      )}
 
       <PetDashboard pets={pets} stays={stays} last={last} shelves={shelves} rewards={rewards} />
 

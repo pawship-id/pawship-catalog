@@ -258,6 +258,26 @@ export default function CreateOrderPage() {
       });
     }
 
+    // LL-046 (BULOO_DATA_SOURCE=buloo): a linked retail customer's address lives in Buloo
+    if (customer.role === "retail" && customer._id) {
+      fetch(`/api/admin/users/${customer._id}/profile`)
+        .then((r) => r.json())
+        .then((p) => {
+          const a = p?.data?.bulooManaged && !p.data.bulooUnavailable ? p.data.retailProfile?.shippingAddress : null;
+          if (!a?.address) return;
+          setShippingAddress((prev) => ({
+            ...prev,
+            fullName: p.data.fullName || prev.fullName,
+            country: a.country || "",
+            city: a.city || "",
+            district: a.district || "",
+            zipCode: a.zipCode || "",
+            address: a.address || "",
+          }));
+        })
+        .catch(() => {});
+    }
+
     setShowCustomerModal(false);
   };
 

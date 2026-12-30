@@ -9,8 +9,10 @@ import { hashSecret } from "@/lib/auth-otp";
 // NOTE: kept outside the route handler file because Next.js only allows a
 // route file to export route fields (GET, POST, ...)
 export const authOptions: AuthOptions = {
+  // BO 28 Dec 2026: no password for customers, so they stay logged in on their device for 90 days (renewed on every visit)
+  session: { strategy: "jwt", maxAge: 90 * 24 * 60 * 60 },
   providers: [
-    // Email + password: admins and older accounts (kept until O-10 is decided).
+    // Email + password: staff only, at /login?staff=1 (BO 28 Dec 2026: customers use the email code).
     CredentialsProvider({
       id: "credentials",
       name: "Credentials",

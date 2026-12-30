@@ -15,6 +15,9 @@
     "price:bulk-update": "node ./scripts/bulk-update-price.js",
     "migrate:exclusive-countries": "node ./src/lib/migrations/normalizeExclusiveCountries.js",
     "migrate:phones": "node ./src/lib/migrations/normalizePhoneNumbers.js",
+    "backfill:buloo": "node ./src/lib/migrations/backfillBuloo.js",
+    "migrate:to-buloo": "node ./src/lib/migrations/migrateToBuloo.js",
+    "pull:from-buloo": "node ./src/lib/migrations/pullFromBuloo.js",
     "test:unit": "node --import ./scripts/tests/register.mjs --test scripts/tests/*.test.ts",
     "ebook:upload": "node ./scripts/upload-ebook.js"
   },

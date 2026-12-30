@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Copy } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { ageText, toPublicPet, type PetView } from "@/lib/pets";
+import { ageText, tagLabel, toPublicPet, type PetView } from "@/lib/pets";
 import { cldUrl } from "@/lib/helpers/storefront";
 import { FIRST_GROOM_PROMO } from "@/lib/data/services";
 
@@ -88,9 +88,12 @@ export default function ShareCard({ pet }: { pet: PetView }) {
     ctx.clip();
     ctx.fillStyle = "#F8DCD9";
     ctx.fillRect(px, py, size, size);
-    const img = pub.photo?.url ? await loadImage(cldUrl(pub.photo.url, 800, { square: true })) : null;
-    if (img) ctx.drawImage(img, px, py, size, size);
-    else {
+    const img = pub.photo?.url ? await loadImage(cardPhoto(pub.photo.url)) : null;
+    if (img) {
+      // photos from before the crop step may not be square: cut the middle, don't stretch
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, px, py, size, size);
+    } else {
       ctx.font = "360px serif";
       ctx.textBaseline = "middle";
       ctx.fillText(pet.species === "cat" ? "🐱" : "🐶", W / 2, py + size / 2 + 20);
@@ -114,7 +117,7 @@ export default function ShareCard({ pet }: { pet: PetView }) {
     }
 
     // tags
-    const tags = [...(pub.personality || []), ...(pub.loves || [])].slice(0, 3);
+    const tags = [...(pub.personality || []), ...(pub.loves || [])].slice(0, 3).map((x) => tagLabel(x, lang));
     ctx.font = `700 38px ${display}`;
     const widths = tags.map((x) => ctx.measureText(x).width + 56);
     let tx = (W - (widths.reduce((a, b) => a + b, 0) + (tags.length - 1) * 16)) / 2;
@@ -151,14 +154,22 @@ export default function ShareCard({ pet }: { pet: PetView }) {
     });
 
     // link sticker (bottom 12% stays clear for Instagram's reply bar)
-    const label = `🔗 ${shortLink.toUpperCase()}`;
-    ctx.font = `800 40px ${display}`;
-    const lw = ctx.measureText(label).width + 80;
+    // a long address (staging) gets smaller letters, and is cut in the middle only when that is not enough
+    const maxText = W - 120 - 80;
+    let label = `🔗 ${shortLink.toUpperCase()}`;
+    let fs = 40;
+    const fit = () => {
+      ctx.font = `800 ${fs}px ${display}`;
+      return ctx.measureText(label).width;
+    };
+    while (fit() > maxText && fs > 26) fs -= 2;
+    for (let keep = host.length - 1; fit() > maxText && keep > 6; keep--) label = `🔗 ${host.slice(0, keep).toUpperCase()}…/${slug.toUpperCase()}`;
+    const lw = Math.min(fit(), maxText) + 80;
     ctx.fillStyle = "#fff";
     roundRect(ctx, (W - lw) / 2, 1620, lw, 90, 45);
     ctx.fill();
     ctx.fillStyle = CORAL_D;
-    ctx.fillText(label, W / 2, 1679);
+    ctx.fillText(label, W / 2, 1665 + fs * 0.35, maxText);
     setReady(true);
   }, [slug, pet, pub, lang, t, shortLink]);
 
@@ -251,6 +262,10 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
+
+/** Buloo's photo host allows only its own site to read the pixels, so other hosts go through our image route. */
+const cardPhoto = (url: string) =>
+  url.includes("res.cloudinary.com") ? cldUrl(url, 800, { square: true }) : `/_next/image?url=${encodeURIComponent(url)}&w=828&q=75`;
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement | null>((resolve) => {

@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { useT } from "@/context/LanguageContext";
 import Tooltip from "./tooltip";
 import { VariantRow } from "@/lib/types/product";
 import { useCurrency } from "@/context/CurrencyContext";
@@ -37,6 +38,7 @@ export default function PricingDisplay({
   resellerPricing,
 }: PricingDisplayProps) {
   const { data: session } = useSession();
+  const t = useT();
 
   // Determine which currency to use:
   // 1. If reseller pricing exists, use its currency as default
@@ -106,7 +108,7 @@ export default function PricingDisplay({
           </div>
           {showResellerPricing && (
             <span className="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded-full font-medium">
-              Base Price
+              {t("pd.basePrice")}
             </span>
           )}
         </div>
@@ -115,7 +117,7 @@ export default function PricingDisplay({
           <div>
             <div className="flex items-center gap-2 mb-3">
               <h3 className="font-semibold text-gray-900">
-                Your Reseller Discount Tiers
+                {t("pd.tiers")}
               </h3>
               <Tooltip />
             </div>
@@ -125,13 +127,13 @@ export default function PricingDisplay({
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900">
-                      Min Qty
+                      {t("pd.minQty")}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900">
-                      Discount
+                      {t("pd.discount")}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900">
-                      Unit Price
+                      {t("pd.unit")}
                     </th>
                   </tr>
                 </thead>
@@ -157,8 +159,7 @@ export default function PricingDisplay({
             </div>
 
             <div className="mt-2 text-xs text-gray-500">
-              * Prices shown in {effectiveCurrency}. Discount applies
-              automatically at checkout.
+              {t("pd.tierNote", { c: effectiveCurrency })}
             </div>
           </div>
         )}
@@ -168,7 +169,7 @@ export default function PricingDisplay({
       {session?.user.role === "reseller" && moq > 1 && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
           <div className="text-sm text-blue-800">
-            <strong>MOQ:</strong> {moq} pieces minimum order for this product.
+            <strong>MOQ:</strong> {t("pd.moqNote", { n: moq })}
           </div>
         </div>
       )}

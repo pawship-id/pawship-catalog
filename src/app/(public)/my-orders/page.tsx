@@ -24,47 +24,47 @@ import {
   ChevronUp,
 } from "lucide-react";
 import Image from "next/image";
+import { useLanguage } from "@/context/LanguageContext";
 import { OrderData } from "@/lib/types/order";
 import { calculateOrderPayable, currencyFormat } from "@/lib/helpers";
 
 const statusConfig = {
   "pending confirmation": {
-    label: "Pending Confirmation",
+    label: "ord.st.pending",
     icon: Clock,
     color: "text-orange-600 bg-orange-50",
-    description:
-      "We're reviewing your order and calculating shipping.\nOur team will message you on WhatsApp shortly with your final total.",
+    description: "ord.std.pending",
   },
   "awaiting payment": {
-    label: "Awaiting Payment",
+    label: "ord.st.awaiting",
     icon: CheckCircle,
     color: "text-green-600 bg-green-50",
-    description:
-      "Your total has been confirmed. Please complete your payment and upload your proof here.",
+    description: "ord.std.awaiting",
   },
   "payment confirmed": {
-    label: "Payment Confirmed",
+    label: "ord.st.paid",
     icon: CheckCircle,
     color: "text-blue-600 bg-blue-50",
-    description: "Thank you! Your payment has been verified.",
+    description: "ord.std.paid",
   },
   processing: {
-    label: "Processing",
+    label: "ord.st.processing",
     icon: Package,
     color: "text-purple-600 bg-purple-50",
-    description: "Your order is being packed with love 💛",
+    description: "ord.std.processing",
   },
   shipped: {
-    label: "Shipped",
+    label: "ord.st.shipped",
     icon: Truck,
     color: "text-green-600 bg-green-50",
-    description: "Your order is on the way! Tracking number: XXXX",
+    description: "ord.std.shipped",
   },
-};
+} as const;
 
 export default function MyOrdersPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { t, lang } = useLanguage();
   const [orders, setOrders] = useState<OrderData[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
@@ -162,7 +162,7 @@ export default function MyOrdersPage() {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
+    return date.toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -182,28 +182,24 @@ export default function MyOrdersPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="text-3xl font-bold">My Orders</h1>
+        <h1 className="text-3xl font-bold">{t("menu.orders")}</h1>
 
         <div className="flex items-center gap-2">
           <Select value={activeTab} onValueChange={setActiveTab}>
             <SelectTrigger className="w-[220px] border-gray-300 focus:border-primary/80 focus:ring-primary/80 flex items-center justify-between pr-2 py-5 rounded-lg">
               <div className="flex items-center gap-2">
                 <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
-                <SelectValue placeholder="Filter by status" />
+                <SelectValue placeholder={t("ord.filter")} />
               </div>
             </SelectTrigger>
 
             <SelectContent>
-              <SelectItem value="all">All Orders</SelectItem>
-              <SelectItem value="pending confirmation">
-                Pending Confirmation
-              </SelectItem>
-              <SelectItem value="awaiting payment">Awaiting Payment</SelectItem>
-              <SelectItem value="payment confirmed">
-                Payment Confirmed
-              </SelectItem>
-              <SelectItem value="processing">Processing</SelectItem>
-              <SelectItem value="shipped">Shipped</SelectItem>
+              <SelectItem value="all">{t("ord.all")}</SelectItem>
+              <SelectItem value="pending confirmation">{t("ord.st.pending")}</SelectItem>
+              <SelectItem value="awaiting payment">{t("ord.st.awaiting")}</SelectItem>
+              <SelectItem value="payment confirmed">{t("ord.st.paid")}</SelectItem>
+              <SelectItem value="processing">{t("ord.st.processing")}</SelectItem>
+              <SelectItem value="shipped">{t("ord.st.shipped")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -215,15 +211,15 @@ export default function MyOrdersPage() {
             <CardContent className="flex flex-col items-center justify-center py-12">
               <Package className="h-16 w-16 text-muted-foreground mb-4" />
               <p className="text-lg text-muted-foreground mb-2">
-                No orders found
+                {t("ord.none")}
               </p>
               <p className="text-sm text-muted-foreground mb-4">
                 {activeTab === "all"
-                  ? "You haven't placed any orders yet"
-                  : `No orders with status "${statusConfig[activeTab as keyof typeof statusConfig]?.label}"`}
+                  ? t("ord.noneAll")
+                  : t("ord.noneStatus", { s: t(statusConfig[activeTab as keyof typeof statusConfig].label) })}
               </p>
               <Link href="/catalog">
-                <Button>Start Shopping</Button>
+                <Button>{t("ord.shop")}</Button>
               </Link>
             </CardContent>
           </Card>
@@ -245,7 +241,7 @@ export default function MyOrdersPage() {
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs sm:text-sm text-muted-foreground truncate">
-                        Order Date: {formatDate(String(order.orderDate))}
+                        {t("ord.date")}: {formatDate(String(order.orderDate))}
                       </p>
                       <p className="font-semibold text-sm sm:text-lg truncate">
                         {order.invoiceNumber}
@@ -258,7 +254,7 @@ export default function MyOrdersPage() {
                     >
                       <StatusIcon className="h-3 w-3 sm:h-4 sm:w-4" />
                       <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
-                        {statusConfig[order.status].label}
+                        {t(statusConfig[order.status].label)}
                       </span>
                     </div>
                   </div>
@@ -296,7 +292,7 @@ export default function MyOrdersPage() {
                               </p>
                             </Link>
                             <p className="text-xs sm:text-sm text-muted-foreground">
-                              Qty: {item.quantity}
+                              {t("ord.qty")}: {item.quantity}
                             </p>
                           </div>
                         </div>
@@ -311,12 +307,12 @@ export default function MyOrdersPage() {
                         {isExpanded ? (
                           <>
                             <ChevronUp className="h-3 w-3 sm:h-4 sm:w-4" />
-                            Show Less
+                            {t("ord.less")}
                           </>
                         ) : (
                           <>
                             <ChevronDown className="h-3 w-3 sm:h-4 sm:w-4" />
-                            Show {order.orderDetails.length - 3} More Items
+                            {t("ord.more", { n: order.orderDetails.length - 3 })}
                           </>
                         )}
                       </button>
@@ -326,7 +322,7 @@ export default function MyOrdersPage() {
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                     <div className="flex-1">
                       <p className="text-xs sm:text-sm text-muted-foreground">
-                        Total Amount
+                        {t("ord.total")}
                       </p>
                       <p className="text-lg sm:text-xl font-bold">
                         {currencyFormat(
@@ -343,7 +339,7 @@ export default function MyOrdersPage() {
                         variant="outline"
                         className="gap-1.5 sm:gap-2 text-xs sm:text-sm h-8 sm:h-10 px-3 sm:px-4"
                       >
-                        View Details
+                        {t("ord.view")}
                         <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
                       </Button>
                     </Link>

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getPublicPet, RESERVED } from "@/lib/data/pets";
-import { getT } from "@/lib/i18n/server";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getPublicPet, oldSlugRedirect, RESERVED } from "@/lib/data/pets";
+import { getLang, getT } from "@/lib/i18n/server";
+import { tagLabel } from "@/lib/pets";
 import { FIRST_GROOM_PROMO } from "@/lib/data/services";
 import PetAvatar from "@/components/pets/pet-avatar";
 import RefBeacon from "@/components/pets/ref-beacon";
@@ -31,9 +32,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function PublicPetPage({ params }: Props) {
   const { petSlug } = await params;
-  const pet = await load(petSlug);
-  if (!pet) notFound();
-  const t = await getT();
+  const pet = await load(petSlug).catch(() => null);
+  if (!pet) {
+    // PLAN §6: a shared link whose pet got another slug in Buloo
+    const moved = RESERVED.has(petSlug) ? null : await oldSlugRedirect(petSlug.toLowerCase()).catch(() => null);
+    if (moved) permanentRedirect(`/${moved}`);
+    notFound();
+  }
+  const [t, lang] = await Promise.all([getT(), getLang()]);
   const line = [pet.breed, pet.size ? `size ${pet.size}` : ""].filter(Boolean).join(" · ");
   const tags = [...(pet.personality || []), ...(pet.loves || [])].slice(0, 4);
 
@@ -47,7 +53,7 @@ export default async function PublicPetPage({ params }: Props) {
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
           {tags.map((tag) => (
             <span key={tag} className="rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line)]">
-              {tag}
+              {tagLabel(tag, lang)}
             </span>
           ))}
         </div>

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CatalogView, { CatalogSkeleton } from "@/components/catalog/catalog-view";
 import { getShelfProducts, getTypeIndex } from "@/lib/data/storefront";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { findShelf } from "@/lib/etalase";
 
 // Rendered per request; the data itself is cached for 5 minutes
@@ -26,10 +27,10 @@ export default async function ThemePage({ params }: { params: Promise<{ slug: st
   return (
     <Suspense fallback={<CatalogSkeleton />}>
       <CatalogView
-        title={shelf.name}
+        titleKey={`shelf.${shelf.slug}` as MessageKey}
         products={products}
         typeIndex={await getTypeIndex()}
-        emptyHint="This theme returns with the next season."
+        emptyHint="cat.season"
       />
     </Suspense>
   );

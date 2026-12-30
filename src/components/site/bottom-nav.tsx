@@ -16,13 +16,13 @@ import { cn } from "@/lib/utils";
 /** Pages that have their own bottom bar (buy bar, checkout) or no navigation. */
 const HIDDEN = [/^\/product\//, /^\/cart/, /^\/buy-now/, /^\/order-success/, /^\/login/, /^\/register/, /^\/forgot-password/, /^\/reset-password/];
 
-type Gate = "pets" | "book" | "ranks" | null;
+type Gate = "pets" | "ranks" | null;
 
 /**
  * Floating bottom navbar on phones and tablets (review BO 19 Des, P0-2; design
  * `nav` in p1-stop-motion-demos.html). Desktop keeps the header menu.
  * - Indonesia: Home · Pets · Book (raised coral ＋) · Shop · Ranks.
- *   Logged out, Pets / Book / Ranks open the log-in sheet.
+ *   Book opens WhatsApp. Logged out, Pets / Ranks open the log-in sheet.
  * - International: Home · Shop · Wishlist · Cart · Account (no grooming abroad).
  * Hidden on product, cart and checkout pages: they have their own sticky bar.
  */
@@ -69,15 +69,12 @@ export default function BottomNav() {
   };
 
   const bookHref = waLink(t("home.id.bookWa"), BOOKING_WA);
-  const book = loggedIn ? (
-    // until the in-app booking (/book) exists, a logged-in pawrent books on WhatsApp
-    <a key="book" href={bookHref} target="_blank" rel="noopener" aria-label={t("nav.book")} className={BOOK}>
+  // until the in-app booking (/book) exists, everybody books on WhatsApp
+  const book = (
+    <a key="book" href={bookHref} target="_blank" rel="noopener" className={BOOK}>
       <Plus className="size-[26px]" strokeWidth={2.6} aria-hidden />
+      <span className="absolute top-full mt-1 whitespace-nowrap text-[10.5px] font-extrabold leading-tight text-coral-dark">{t("nav.book")}</span>
     </a>
-  ) : (
-    <button key="book" type="button" onClick={() => setGate("book")} aria-label={t("nav.book")} className={BOOK}>
-      <Plus className="size-[26px]" strokeWidth={2.6} aria-hidden />
-    </button>
   );
 
   const items =
@@ -98,11 +95,9 @@ export default function BottomNav() {
         ];
 
   const gateCopy =
-    gate === "pets"
-      ? { title: t("gate.pets.title"), body: t("gate.pets.body") }
-      : gate === "ranks"
-        ? { title: t("gate.ranks.title"), body: t("gate.ranks.body") }
-        : { title: t("svc.gate.groom.title"), body: t("svc.gate.body") };
+    gate === "ranks"
+      ? { title: t("gate.ranks.title"), body: t("gate.ranks.body") }
+      : { title: t("gate.pets.title"), body: t("gate.pets.body") };
 
   return (
     <>
@@ -115,19 +110,7 @@ export default function BottomNav() {
       >
         {items}
       </nav>
-      <LoginGate open={gate !== null} onClose={() => setGate(null)} title={gateCopy.title} body={gateCopy.body}>
-        {gate === "book" && (
-          <a
-            href={bookHref}
-            target="_blank"
-            rel="noopener"
-            onClick={() => setGate(null)}
-            className="mt-1 flex min-h-11 items-center justify-center text-sm font-bold text-coral-dark underline underline-offset-4"
-          >
-            {t("svc.gate.wa")}
-          </a>
-        )}
-      </LoginGate>
+      <LoginGate open={gate !== null} onClose={() => setGate(null)} title={gateCopy.title} body={gateCopy.body} />
     </>
   );
 }

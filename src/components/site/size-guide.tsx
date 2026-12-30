@@ -1,6 +1,7 @@
 "use client";
 
-import { SIZE_GUIDE_NECK_CM, SIZE_HOW_TO } from "@/lib/data/size-guide";
+import { useT } from "@/context/LanguageContext";
+import { SIZE_GUIDE_NECK_CM } from "@/lib/data/size-guide";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +19,7 @@ export default function SizeGuide({
   /** Tapping a row picks that size (product page sheet). */
   onPick?: (size: string) => void;
 }) {
+  const t = useT();
   const want = sizes?.map((s) => s.toUpperCase());
   const rows = SIZE_GUIDE_NECK_CM.filter((r) => !want?.length || want.includes(r.size));
   const list = rows.length ? rows : SIZE_GUIDE_NECK_CM;
@@ -28,8 +30,8 @@ export default function SizeGuide({
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-[#F5ECEA]">
-              <th scope="col" className="px-4 py-2 text-left text-xs font-semibold text-ink-3">Size</th>
-              <th scope="col" className="px-4 py-2 text-right text-xs font-semibold text-ink-3">Neck (cm)</th>
+              <th scope="col" className="px-4 py-2 text-left text-xs font-semibold text-ink-3">{t("cat.size")}</th>
+              <th scope="col" className="px-4 py-2 text-right text-xs font-semibold text-ink-3">{t("size.neck")}</th>
             </tr>
           </thead>
           <tbody>
@@ -50,7 +52,7 @@ export default function SizeGuide({
           </tbody>
         </table>
       </div>
-      <p className="mt-3 px-1 text-[13px] font-medium leading-[1.45] text-ink">📏 {SIZE_HOW_TO}</p>
+      <p className="mt-3 px-1 text-[13px] font-medium leading-[1.45] text-ink">📏 {t("size.how")}</p>
     </div>
   );
 }

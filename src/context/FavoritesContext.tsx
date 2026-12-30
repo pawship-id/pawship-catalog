@@ -14,6 +14,8 @@ interface FavoritesContextType {
   isFavorite: (productId: string) => boolean;
   refreshFavorites: () => Promise<void>;
   isGuest: boolean;
+  /** false until the list for the current visitor (guest or account) is loaded */
+  ready: boolean;
 }
 
 const GUEST_KEY = "guestFavorites";
@@ -36,6 +38,7 @@ const FavoritesContext = createContext<FavoritesContextType | undefined>(undefin
 
 export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [ready, setReady] = useState(false);
   const { data: session, status } = useSession();
   const merging = useRef(false);
   const userId = session?.user?.id;
@@ -57,6 +60,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
     if (!userId) {
       setFavorites(new Set(readGuest()));
+      setReady(true);
       return;
     }
 
@@ -86,10 +90,14 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
       setFavorites(ids);
     } catch (error) {
       console.error("Error fetching favorites:", error);
+    } finally {
+      setReady(true);
     }
   };
 
   useEffect(() => {
+    // a new visitor state (session check, log in, log out): not ready until loaded
+    setReady(false);
     fetchFavorites();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, status]);
@@ -138,7 +146,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <FavoritesContext.Provider
-      value={{ favorites, toggleFavorite, isFavorite, refreshFavorites, isGuest: !userId }}
+      value={{ favorites, toggleFavorite, isFavorite, refreshFavorites, isGuest: !userId, ready }}
     >
       {children}
     </FavoritesContext.Provider>

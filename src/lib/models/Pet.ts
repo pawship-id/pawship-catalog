@@ -3,9 +3,10 @@ import { PET_SIZES } from "@/lib/pets";
 
 /**
  * A pawrent's pet (LL-052 "Meet your pet", review BO 19 Des P0-1 pet page).
- * Profile data lives here, in Pawship, until Buloo is linked (O-12):
- * `bulooPetId` connects the two later. Grooms, stamps, membership and points
- * come from Buloo and are NOT stored here.
+ * The pet lives here AND in Buloo (LL-046, src/lib/buloo.ts): `bulooPetId`
+ * connects the two. Shared fields (name, sex, breed, birth date, weight,
+ * clothing size, allergies, vet) follow Buloo; the rest is website-only.
+ * Grooms, stamps, membership and points come from Buloo and are NOT stored here.
  *
  * Privacy (03-p1-pawrent-experience): health, food and address are private.
  * Only `name`, `photo`, `breed`, `species`, `sex`, `size`, `personality`,
@@ -14,6 +15,8 @@ import { PET_SIZES } from "@/lib/pets";
 
 export interface IPetVaccine {
   name: string;
+  /** date it was given (required by Buloo; missing on vaccines saved before 28 Dec 2026) */
+  given?: Date;
   /** next due date */
   due?: Date;
 }
@@ -23,6 +26,12 @@ export interface IPet extends Document {
   name: string;
   species: "dog" | "cat";
   bulooPetId?: string;
+  /** archived by staff in Buloo: hidden on the website */
+  bulooArchived?: boolean;
+  /** an edit did not reach Buloo yet (sent again when the pet is opened) */
+  bulooSyncPending?: boolean;
+  /** website-only fields (app profile, vaccines, meds, photo, slug, stats) copied to Buloo (migrate:to-buloo) */
+  bulooMigratedAt?: Date;
 
   /** public link pawship.id/<slug>, made on first share */
   slug?: string;
@@ -41,6 +50,7 @@ export interface IPet extends Document {
   /** Walk times "07:30" (Mochi's day on the homescreen) */
   walks: string[];
   allergies: string[];
+  severeAllergies?: string[];
   vaccines: IPetVaccine[];
   meds?: string;
   medsTime?: string;
@@ -58,6 +68,9 @@ const PetSchema = new Schema<IPet>(
     name: { type: String, required: true, trim: true, maxlength: 40 },
     species: { type: String, enum: ["dog", "cat"], required: true },
     bulooPetId: { type: String },
+    bulooArchived: { type: Boolean },
+    bulooSyncPending: { type: Boolean },
+    bulooMigratedAt: { type: Date },
 
     slug: { type: String, trim: true, lowercase: true },
     photo: { url: String, publicId: String },
@@ -79,7 +92,8 @@ const PetSchema = new Schema<IPet>(
     },
     walks: { type: [String], default: [] },
     allergies: { type: [String], default: [] },
-    vaccines: { type: [{ name: { type: String, trim: true, maxlength: 40 }, due: Date }], default: [] },
+    severeAllergies: { type: [String], default: undefined },
+    vaccines: { type: [{ name: { type: String, trim: true, maxlength: 120 }, given: Date, due: Date }], default: [] },
     meds: { type: String, trim: true, maxlength: 120 },
     medsTime: { type: String, trim: true, maxlength: 5 },
     vet: { type: String, trim: true, maxlength: 80 },
@@ -98,6 +112,8 @@ const PetSchema = new Schema<IPet>(
   { timestamps: true },
 );
 
+// one website pet per Buloo pet per owner (two syncs at once must not make a copy)
+PetSchema.index({ ownerId: 1, bulooPetId: 1 }, { unique: true, partialFilterExpression: { bulooPetId: { $type: "string" } } });
 PetSchema.index({ slug: 1 }, { unique: true, partialFilterExpression: { slug: { $type: "string" } } });
 
 const Pet = (mongoose.models.Pet as mongoose.Model<IPet>) || mongoose.model<IPet>("Pet", PetSchema, "pets");

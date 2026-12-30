@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useT } from "@/context/LanguageContext";
 import { Info } from "lucide-react";
 
 export default function Tooltip() {
+  const t = useT();
   const [open, setOpen] = useState<boolean>(false);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
 
@@ -32,9 +34,7 @@ export default function Tooltip() {
           open ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       >
-        Quantities can be mixed within models, colors, and sizes. For
-        basics/essentials products, quantity can only be mixed within colors and
-        sizes.
+        {t("pd.mix")}
       </div>
     </div>
   );

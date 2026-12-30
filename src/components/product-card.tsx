@@ -34,7 +34,11 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
   const showResellerLock = market === "INTL" && session?.user?.role !== "reseller";
   const { isFavorite, toggleFavorite } = useFavorites();
 
-  const images = (product.productMedia || []).filter((m) => m.type === "image");
+  // A photo whose file is gone (Cloudinary 404) makes room for the product's next
+  // photo; with none left the card says so instead of showing an empty box.
+  const [broken, setBroken] = useState<string[]>([]);
+  const drop = (url: string) => setBroken((b) => (b.includes(url) ? b : [...b, url]));
+  const images = (product.productMedia || []).filter((m) => m.type === "image" && !broken.includes(m.imageUrl));
   const cover = images[0]?.imageUrl;
   const name = titleCase(product.productName);
 
@@ -59,9 +63,12 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
     <div className={cn("group relative", className)}>
       <Link href={`/product/${product.slug}`} className="block text-ink no-underline outline-offset-4">
         <div className="relative aspect-square overflow-hidden rounded-2xl bg-sand">
+          {!cover && <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs font-semibold text-ink-3">{t("card.noPhoto")}</span>}
           {cover && (
             <Image
+              key={cover}
               src={cover}
+              onError={() => drop(cover)}
               alt={name}
               fill
               priority={priority}
@@ -72,7 +79,9 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
           )}
           {images[1] && (
             <Image
+              key={images[1].imageUrl}
               src={images[1].imageUrl}
+              onError={() => drop(images[1].imageUrl)}
               alt=""
               fill
               loading="lazy"
@@ -82,7 +91,7 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
           )}
           {isNewArrival(product.createdAt) && (
             <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-[3px] text-xs font-bold text-ink">
-              New
+              {t("card.new")}
             </span>
           )}
         </div>
@@ -95,9 +104,10 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
       </Link>
       <button
         type="button"
+        data-fab-avoid
         onClick={onHeart}
         aria-pressed={fav}
-        aria-label={fav ? `Remove ${name} from wishlist` : `Save ${name} to wishlist`}
+        aria-label={t(fav ? "card.unsave" : "card.save", { name })}
         className="absolute right-1 top-1 grid size-11 place-items-center"
       >
         <Heart

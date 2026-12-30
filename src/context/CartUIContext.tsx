@@ -131,11 +131,11 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
         eyebrow={
           added ? (
             <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#E2F5EA] px-2.5 py-1 text-[13px] font-bold text-[#1F7A4D]">
-              <Check className="size-3.5" strokeWidth={2.5} /> Added to cart
+              <Check className="size-3.5" strokeWidth={2.5} /> {t("co.added")}
             </div>
           ) : null
         }
-        title={<>Your cart · {count}</>}
+        title={<>{t("co.cart")} · {count}</>}
         footer={
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -144,14 +144,14 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
                 onClick={() => setOpen(false)}
                 className="inline-flex h-12 items-center justify-center rounded-full bg-sand px-5 text-[15px] font-bold text-ink"
               >
-                View cart
+                {t("co.view")}
               </Link>
               <Link
                 href="/cart"
                 onClick={() => setOpen(false)}
                 className="inline-flex h-12 items-center justify-center rounded-full bg-coral px-5 text-[15px] font-bold text-white"
               >
-                Checkout
+                {t("co.checkout")}
               </Link>
             </div>
             {/* design `pd` cart sheet: guests see the login nudge under Checkout (review BO P1-5) */}
@@ -186,7 +186,7 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
           </div>
         ) : (
           <p className="pb-4 pt-2 text-sm text-ink-2">
-            {count ? `${count} item${count > 1 ? "s" : ""} waiting in your bag.` : "Your cart is empty."}
+            {count ? t("co.waiting", { n: count }) : t("co.empty")}
           </p>
         )}
       </BottomSheet>

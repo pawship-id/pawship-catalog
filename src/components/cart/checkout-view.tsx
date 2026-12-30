@@ -366,26 +366,20 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     }
 
     if (hasOutOfStock) {
-      showErrorAlert(
-        undefined,
-        "there are items that are not available (out of stock)",
-      );
+      showErrorAlert(t("co.sorry"), t("co.oos"));
       return;
     }
 
     // Check MOQ for resellers
     if (moqWarnings.length > 0) {
-      showErrorAlert(
-        "MOQ Requirements Not Met",
-        "Please add more items to meet the minimum order quantity requirements shown below.",
-      );
+      showErrorAlert(t("co.moqTitle"), t("co.moqLead"));
       return;
     }
 
-    const result = await showConfirmAlert(
-      "You want to continue checkout? Make sure all data is correct.",
-      "Yes, Checkout Now",
-    );
+    const result = await showConfirmAlert(t("co.confirm"), t("co.confirmYes"), {
+      title: t("co.sure"),
+      cancel: t("co.cancel"),
+    });
 
     if (!result.isConfirmed) return;
 
@@ -408,14 +402,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
       router.push(`/order-success/${data?._id}`);
     } catch (error) {
       console.error(error);
-      showConfirmAlert(
-        "An error occurred during checkout. Please try again later.",
-        "Ok",
-      );
+      showErrorAlert(t("co.errTitle"), t("co.err"));
     }
   };
 
-  // const shipping = totalAmount > 50 ? 0 : 9.99;
+    // The fee is not known here: the team works it out and sends it on WhatsApp
+  // (stored on the order later by an admin). 0 = not in the total yet, so the
+  // page must say that instead of showing "Rp 0" (tes staging BO 29 Des 2026).
   const shipping = 0;
 
   // Total promotion benefit (product + shipping) in the cart currency
@@ -478,7 +471,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
       if (!entry.stackable) return [entry];
       return [...withoutSame.filter((p) => p.stackable), entry];
     });
-    showSuccessAlert("Applied", `${promo.code} applied`);
+    showSuccessAlert(t("co.promoOk"), t("co.promoOkBody", { code: promo.code }));
   };
 
   const handleRemovePromotion = (code: string) => {
@@ -519,7 +512,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
       setAppliedPromotions(applied);
       if (dropped.length > 0) {
         showErrorAlert(
-          "Promotion removed",
+          t("co.promoDropped"),
           dropped.map((d) => `${d.code}: ${d.reason}`),
         );
       }
@@ -675,7 +668,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
           })
         : null;
       const products: ProductData[] = res?.ok ? (await res.json()).data || [] : [];
-      if (res && !res.ok) throw new Error("Failed to load your cart. Please try again.");
+      if (res && !res.ok) throw new Error(t("co.loadErr"));
       const byId = new Map(products.map((p) => [p._id, p]));
       const cartItemsWithoutDiscount = await Promise.all(
         cartItem.map(async (el) => {
@@ -852,23 +845,23 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
       <main className="container mx-auto px-4 py-10">
         <div className="mb-6">
           <h1 className="font-display text-2xl font-extrabold text-ink lg:text-[32px]">
-            Your cart
+            {t("co.cart")}
           </h1>
         </div>
 
         <div className="text-center py-16 bg-white rounded-lg border border-gray-200">
           <ShoppingBag className="h-16 w-16 text-gray-300 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-gray-600 mb-2">
-            Your Cart is empty
+            {t("co.empty")}
           </h2>
           <p className="text-gray-500 mb-6">
-            Looks like you haven't added any items to your cart yet.
+            {t("co.emptyLead")}
           </p>
           <button
             onClick={() => router.push("/catalog")}
             className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary/90 transition-colors font-medium"
           >
-            Browse Products
+            {t("co.browse")}
           </button>
         </div>
       </main>
@@ -879,7 +872,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
     <div className="bg-secondary min-h-screen">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <h1 className="mb-4 font-display text-2xl font-extrabold text-ink lg:text-[32px]">
-          {isBuyNow ? "Checkout" : "Your cart"}
+          {t(isBuyNow ? "co.checkout" : "co.cart")}
         </h1>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
           {/* Cart Items */}
@@ -897,13 +890,12 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           </span>
                         </div>
                         <h3 className="text-base md:text-lg font-semibold text-amber-900 mb-2">
-                          Minimum Order Quantity (MOQ) Not Met
+                          {t("co.moqTitle")}
                         </h3>
                       </div>
 
                       <p className="text-sm text-amber-800 mb-4 md:mb-5">
-                        The following products require minimum order quantities.
-                        Please add more items to proceed with checkout.
+                        {t("co.moqLead")}
                       </p>
 
                       {/* List Item */}
@@ -920,13 +912,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                                 </h4>
                                 <div className="text-sm text-gray-600">
                                   <span className="font-medium">
-                                    Current quantity in cart:
+                                    {t("co.moqNow")}
                                   </span>{" "}
                                   {warning.currentQty} pcs
                                 </div>
                                 <div className="text-sm text-gray-600">
                                   <span className="font-medium">
-                                    Minimum required (MOQ):
+                                    {t("co.moqMin")}
                                   </span>{" "}
                                   {warning.moq} pcs
                                 </div>
@@ -935,13 +927,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                               <div className="ml-2 flex-shrink-0">
                                 <div className="bg-amber-100 border border-amber-300 rounded-lg px-3 py-3 text-center">
                                   <div className="text-xs text-amber-700 font-medium leading-none mb-1">
-                                    Add More
+                                    {t("co.moqAdd")}
                                   </div>
                                   <div className="text-xl font-bold text-amber-900 leading-none">
                                     +{warning.needed}
                                   </div>
                                   <div className="text-xs text-amber-700 leading-none mt-1">
-                                    pcs needed
+                                    {t("co.moqMore")}
                                   </div>
                                 </div>
                               </div>
@@ -961,7 +953,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                 <div className="flex items-center space-x-3 mb-2">
                   <ShoppingBag className="w-6 h-6 text-primary" />
                   <h2 className="text-xl font-semibold text-gray-800">
-                    {isBuyNow ? "Your Order" : "Cart Items"}
+                    {t(isBuyNow ? "co.order" : "co.items")}
                   </h2>
                 </div>
 
@@ -971,10 +963,11 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                       {/* Desktop Cart Item - Full size for >= 750px */}
                       <div className="hidden min-[750px]:flex items-start space-x-4">
                         <Link href={`/product/${item.slug}`} className="block">
-                          <div className="relative w-30 h-30 overflow-hidden rounded-lg">
+                          <div className="relative w-30 h-30 overflow-hidden rounded-lg bg-sand">
                             <Image
                               src={item.image?.imageUrl}
-                              alt={item.name || "Product image"}
+                              alt={item.productName || item.name || ""}
+                              onError={(e) => (e.currentTarget.style.visibility = "hidden")}
                               fill
                               className="object-cover"
                               sizes="120px"
@@ -992,7 +985,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                             </Link>
                           </h3>
                           <div className="flex items-center space-x-4 text-sm text-gray-600 mb-2">
-                            Variant: {item.variantName}
+                            {t("co.variant", { v: item.variantName })}
                           </div>
 
                           {item.quantity > item.stock &&
@@ -1052,8 +1045,8 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                                       value > item.stock
                                     ) {
                                       showWarningAlert(
-                                        "Quantity exceeds available stock",
-                                        `Maximum available stock is ${item.stock} pcs`,
+                                        t("co.stockTitle"),
+                                        t("co.stockMax", { n: item.stock }),
                                       );
                                       updateQuantity(
                                         item.variantId,
@@ -1093,7 +1086,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           </div>
                           <div className="flex justify-between items-center mt-3 pt-2 border-t border-gray-100">
                             <span className="text-sm font-semibold text-gray-700">
-                              Subtotal
+                              {t("co.subtotal")}
                             </span>
                             <span className="text-lg font-bold text-primary">
                               {format(item.subTotal)}
@@ -1105,10 +1098,11 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                       {/* Compact Desktop Cart Item - For >= 490px && < 750px */}
                       <div className="hidden min-[490px]:max-[750px]:flex items-start space-x-3">
                         <Link href={`/product/${item.slug}`} className="block">
-                          <div className="relative w-25 h-25 overflow-hidden rounded-lg">
+                          <div className="relative w-25 h-25 overflow-hidden rounded-lg bg-sand">
                             <Image
                               src={item.image?.imageUrl}
-                              alt={item.name || "Product image"}
+                              alt={item.productName || item.name || ""}
+                              onError={(e) => (e.currentTarget.style.visibility = "hidden")}
                               fill
                               className="object-cover"
                               sizes="100px"
@@ -1126,7 +1120,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                             </Link>
                           </h3>
                           <div className="flex items-center space-x-3 text-xs text-gray-600 mb-2">
-                            Variant: {item.variantName}
+                            {t("co.variant", { v: item.variantName })}
                           </div>
 
                           {item.quantity > item.stock &&
@@ -1186,8 +1180,8 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                                       value > item.stock
                                     ) {
                                       showWarningAlert(
-                                        "Quantity exceeds available stock",
-                                        `Maximum available stock is ${item.stock} pcs`,
+                                        t("co.stockTitle"),
+                                        t("co.stockMax", { n: item.stock }),
                                       );
                                       updateQuantity(
                                         item.variantId,
@@ -1228,7 +1222,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
 
                           <div className="flex justify-between items-center mt-3 pt-2 border-t border-gray-100">
                             <span className="text-sm font-semibold text-gray-700">
-                              Subtotal
+                              {t("co.subtotal")}
                             </span>
                             <span className="text-base font-bold text-primary">
                               {format(item.subTotal)}
@@ -1245,10 +1239,11 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                             href={`/product/${item.slug}`}
                             className="flex-shrink-0"
                           >
-                            <div className="relative w-25 h-25 overflow-hidden rounded-lg">
+                            <div className="relative w-25 h-25 overflow-hidden rounded-lg bg-sand">
                               <Image
                                 src={item.image?.imageUrl}
-                                alt={item.name || "Product image"}
+                                alt={item.productName || item.name || ""}
+                              onError={(e) => (e.currentTarget.style.visibility = "hidden")}
                                 fill
                                 className="object-cover"
                                 sizes="100px"
@@ -1270,7 +1265,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
 
                             {/* Variant Name with overflow hidden and smaller text */}
                             <div className="text-xs text-gray-600 truncate">
-                              Variant: {item.variantName}
+                              {t("co.variant", { v: item.variantName })}
                             </div>
 
                             {/* Stock Status */}
@@ -1306,7 +1301,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
 
                             <div className="flex items-center space-x-2">
                               <span className="text-xs font-semibold text-gray-700">
-                                Subtotal:
+                                {t("co.subtotal")}:
                               </span>
                               <span className="text-sm font-bold text-primary">
                                 {format(item.subTotal)}
@@ -1341,8 +1336,8 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                                       value > item.stock
                                     ) {
                                       showWarningAlert(
-                                        "Quantity exceeds available stock",
-                                        `Maximum available stock is ${item.stock} pcs`,
+                                        t("co.stockTitle"),
+                                        t("co.stockMax", { n: item.stock }),
                                       );
                                       updateQuantity(
                                         item.variantId,
@@ -1398,7 +1393,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                     <Truck className="w-6 h-6 text-primary" />
                   )}
                   <h2 className="text-xl font-semibold text-gray-800">
-                    Delivery Method
+                    {t("co.method")}
                   </h2>
                 </div>
 
@@ -1414,12 +1409,10 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                       htmlFor="pickup-toggle"
                       className="block text-sm font-medium text-gray-800 cursor-pointer"
                     >
-                      Pick up
+                      {t("co.pickup")}
                     </label>
                     <p className="mt-1 text-sm text-gray-500">
-                      {formData.isPickup
-                        ? "You will collect the order yourself, so no delivery address is needed. We'll arrange the pickup schedule via WhatsApp."
-                        : "Turn this on if you prefer to collect the order yourself instead of having it delivered."}
+                      {t(formData.isPickup ? "co.pickupOn" : "co.pickupOff")}
                     </p>
                   </div>
 
@@ -1429,7 +1422,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                         formData.isPickup ? "text-primary" : "text-gray-400"
                       }`}
                     >
-                      {formData.isPickup ? "ON" : "OFF"}
+                      {t(formData.isPickup ? "co.on" : "co.off")}
                     </span>
                     <Switch
                       id="pickup-toggle"
@@ -1450,9 +1443,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                 <div className="flex items-center space-x-3 mb-6">
                   <MapPin className="w-6 h-6 text-primary" />
                   <h2 className="text-xl font-semibold text-gray-800">
-                    {formData.isPickup
-                      ? "Contact & Pickup Info"
-                      : "Shipping Address"}
+                    {t(formData.isPickup ? "co.contact" : "co.address")}
                   </h2>
                 </div>
 
@@ -1461,7 +1452,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                     <div>
                       <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-2">
                         <User className="w-4 h-4" />
-                        <span>Full Name</span>
+                        <span>{t("co.name")}</span>
                       </label>
                       <input
                         type="text"
@@ -1470,7 +1461,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           handleAddressChange("fullName", e.target.value)
                         }
                         className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors"
-                        placeholder="Enter your full name"
+                        placeholder={t("co.namePh")}
                       />
                     </div>
                   </div>
@@ -1478,7 +1469,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                   <div>
                     <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-2">
                       <Mail className="w-4 h-4" />
-                      <span>Email Address</span>
+                      <span>{t("co.email")}</span>
                     </label>
                     <input
                       type="email"
@@ -1487,14 +1478,14 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                         handleAddressChange("email", e.target.value)
                       }
                       className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors"
-                      placeholder="Enter your email"
+                      placeholder={t("co.emailPh")}
                     />
                   </div>
 
                   <div>
                     <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 mb-2">
                       <Phone className="w-4 h-4" />
-                      <span>Phone Number</span>
+                      <span>{t("co.phone")}</span>
                     </label>
                     <input
                       type="tel"
@@ -1503,13 +1494,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                         handleAddressChange("phone", e.target.value)
                       }
                       className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors"
-                      placeholder="Enter your phone number"
+                      placeholder={t("co.phonePh")}
                     />
                   </div>
 
                   <div>
                     <label className="flex items-center text-sm font-medium text-gray-700 mb-2">
-                      <span>Country</span>
+                      <span>{t("co.country")}</span>
                     </label>
                     <Select
                       value={formData.shippingAddress.country}
@@ -1518,7 +1509,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                       }
                     >
                       <SelectTrigger className="w-full p-3 py-6 h-auto border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80">
-                        <SelectValue placeholder="Select your country" />
+                        <SelectValue placeholder={t("co.countryPh")} />
                       </SelectTrigger>
                       <SelectContent>
                         {countries.map((c) => (
@@ -1537,7 +1528,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                     <>
                       <div>
                         <label className="text-sm font-medium text-gray-700 mb-2 block">
-                          City
+                          {t("co.city")}
                         </label>
                         <input
                           type="text"
@@ -1546,13 +1537,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                             handleAddressChange("city", e.target.value)
                           }
                           className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors"
-                          placeholder="Enter your city"
+                          placeholder={t("co.cityPh")}
                         />
                       </div>
 
                       <div>
                         <label className="text-sm font-medium text-gray-700 mb-2 block">
-                          District
+                          {t("co.district")}
                         </label>
                         <input
                           type="text"
@@ -1561,13 +1552,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                             handleAddressChange("district", e.target.value)
                           }
                           className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors"
-                          placeholder="Enter district"
+                          placeholder={t("co.districtPh")}
                         />
                       </div>
 
                       <div>
                         <label className="text-sm font-medium text-gray-700 mb-2 block">
-                          Zip Code
+                          {t("co.zip")}
                         </label>
                         <input
                           type="text"
@@ -1576,13 +1567,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                             handleAddressChange("zipCode", e.target.value)
                           }
                           className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors"
-                          placeholder="Enter zip code"
+                          placeholder={t("co.zipPh")}
                         />
                       </div>
 
                       <div className="sm:col-span-2">
                         <label className="text-sm font-medium text-gray-700 mb-2 block">
-                          Street Address
+                          {t("co.street")}
                         </label>
                         <textarea
                           value={formData.shippingAddress.address}
@@ -1591,7 +1582,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           }
                           rows={3}
                           className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/80 focus:border-primary/80 transition-colors resize-none"
-                          placeholder="Enter your complete address"
+                          placeholder={t("co.streetPh")}
                         />
                       </div>
                     </>
@@ -1606,33 +1597,33 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
             <div className="bg-white rounded-xl lg:rounded-2xl shadow-sm border border-primary/30 lg:sticky lg:top-30">
               <div className="p-4 sm:p-6">
                 <h2 className="text-xl font-semibold text-gray-800 mb-6">
-                  Order Summary
+                  {t("co.summary")}
                 </h2>
 
                 <div className="space-y-4 mb-6">
                   <div className="flex justify-between text-gray-600">
-                    <span>Subtotal</span>
+                    <span>{t("co.subtotal")}</span>
                     <span>{format(totalAmount)}</span>
                   </div>
 
-                  <div className="flex justify-between text-gray-600">
-                    <span>Shipping</span>
-                    <span>
-                      {formData.isPickup ? "Pickup — no fee" : format(shipping)}
+                  <div className="flex justify-between gap-3 text-gray-600">
+                    <span>{t("co.shipping")}</span>
+                    <span className="text-right">
+                      {t(formData.isPickup ? "co.shipPickup" : "co.shipLater")}
                     </span>
                   </div>
 
                   {/* Promotion */}
                   <div className="border-t border-gray-200 pt-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-gray-600">Promotion</span>
+                      <span className="text-gray-600">{t("co.promo")}</span>
                       <button
                         type="button"
                         onClick={() => {
                           if (formData.orderDetails.length === 0) {
                             showErrorAlert(
-                              "No items",
-                              "Add products before applying a promotion",
+                              t("co.promoNoItemsTitle"),
+                              t("co.promoNoItems"),
                             );
                             return;
                           }
@@ -1640,13 +1631,13 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                         }}
                         className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline cursor-pointer"
                       >
-                        <Ticket className="h-4 w-4" /> Apply Promotion
+                        <Ticket className="h-4 w-4" /> {t("co.promoApply")}
                       </button>
                     </div>
 
                     {appliedPromotions.length === 0 ? (
                       <p className="text-sm text-gray-400">
-                        No promotion applied
+                        {t("co.promoNone")}
                       </p>
                     ) : (
                       <div className="space-y-2">
@@ -1662,7 +1653,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                                   // The customer never typed anything, so the
                                   // internal code would only confuse them.
                                   <span className="text-xs text-green-700 font-medium">
-                                    Otomatis
+                                    {t("co.promoAuto")}
                                   </span>
                                 ) : (
                                   <span className="font-mono text-xs text-gray-500">
@@ -1677,7 +1668,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                               )}
                               {ap.freeGift && (
                                 <p className="text-xs text-green-700">
-                                  Free gift: {ap.freeGift.variantName || "item"}{" "}
+                                  {t("co.promoGift")} {ap.freeGift.variantName || t("co.promoItem")}{" "}
                                   × {ap.freeGift.quantity}
                                 </p>
                               )}
@@ -1688,7 +1679,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                                 type="button"
                                 onClick={() => handleRemovePromotion(ap.code)}
                                 className="p-1 text-red-500 hover:text-red-700 shrink-0 cursor-pointer"
-                                title="Remove promotion"
+                                title={t("co.promoRemove")}
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -1701,7 +1692,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                     {promotionDiscount > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-600">
-                          Promotion discount
+                          {t("co.promoDisc")}
                         </span>
                         <span className="font-semibold text-green-700">
                           - {format(promotionDiscount)}
@@ -1712,9 +1703,12 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
 
                   <div className="border-t border-gray-200 pt-4">
                     <div className="flex justify-between text-lg font-semibold text-gray-800">
-                      <span>Total</span>
+                      <span>{t(formData.isPickup ? "co.total" : "co.totalNoShip")}</span>
                       {format(total)}
                     </div>
+                    {!formData.isPickup && (
+                      <p className="mt-1.5 text-[13px] text-gray-500">{t("co.shipNote")}</p>
+                    )}
                   </div>
                 </div>
 
@@ -1735,12 +1729,12 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                     onClick={handleCheckout}
                   >
                     {moqWarnings.length > 0
-                      ? "MOQ Requirements Not Met"
+                      ? t("co.btnMoq")
                       : !isAddressValid()
                         ? formData.isPickup
-                          ? "Complete Contact Info to Continue"
-                          : "Complete Address to Continue"
-                        : "Confirm Order via Whatsapp"}
+                          ? t("co.btnContact")
+                          : t("co.btnAddress")
+                        : t("co.btnOrder")}
                   </button>
                   {status === "unauthenticated" && (
                     <Link
@@ -1751,11 +1745,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                     </Link>
                   )}
                   {isAddressValid() && moqWarnings.length === 0 && (
-                    <small>
-                      <span className="text-red-500">* note:</span> you will be
-                      directed to Whatsapp for secure and faster order
-                      confirmation
-                    </small>
+                    <small className="block text-gray-500">{t("co.note")}</small>
                   )}
                 </div>
               </div>
@@ -1778,7 +1768,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
       <BottomSheet
         open={signInOpen}
         onClose={() => setSignInOpen(false)}
-        title="Sign in to save your order"
+        title={t("co.signTitle")}
         desktop="modal"
         labelledBy="checkout-signin-title"
         footer={
@@ -1791,22 +1781,22 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
             </Link>
             <a
               href={waLink(
-                `Hi Pawship, I'd like to order:\n${formData.orderDetails
+                `${t("co.waHi")}\n${formData.orderDetails
                   .map((i: any) => `- ${i.productName}${i.variantName ? ` (${i.variantName})` : ""} x${i.quantity}`)
-                  .join("\n")}\n\nTotal: ${format(total)}`,
+                  .join("\n")}\n\n${t(formData.isPickup ? "co.total" : "co.totalNoShip")}: ${format(total)}`,
               )}
               target="_blank"
               rel="noopener"
               className="inline-flex h-12 items-center justify-center rounded-full bg-[#25D366] text-[15px] font-bold text-white"
             >
-              Order via WhatsApp
+              {t("co.waOrder")}
             </a>
           </div>
         }
       >
         {/* LL-062: guest checkout on WhatsApp, or log in (paw points come later, O-13) */}
         <p className="pb-2 text-sm text-ink-2">
-          Your cart is kept. Sign in so you can track this order, or send it to us on WhatsApp and we&apos;ll confirm it there.
+          {t("co.signLead")}
         </p>
         <div className="grid gap-1 pb-2 text-center text-xs text-ink-3">
           <span>{t("cart.guest")}</span>

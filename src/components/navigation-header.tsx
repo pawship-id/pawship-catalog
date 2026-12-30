@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import type { MessageKey } from "@/lib/i18n/messages";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
   ChevronDown,
-  ChevronRight,
   Heart,
   Home,
   LogOut,
@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import SearchBar from "@/components/search-bar";
-import BottomSheet from "@/components/site/bottom-sheet";
+import SiteMenu from "@/components/site/site-menu";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { LanguageSheet, RegionSheet } from "@/components/site/region-sheets";
@@ -34,7 +34,6 @@ import { useFavorites } from "@/context/FavoritesContext";
 import { useCartUI } from "@/context/CartUIContext";
 import { showConfirmAlert } from "@/lib/helpers/sweetalert2";
 import {
-  INFO_LINKS,
   PICK_SHELVES,
   RESELLER_LINKS,
   THEME_SHELVES,
@@ -117,7 +116,7 @@ export default function NavigationHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [regionOpen, setRegionOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { market } = useCurrency();
   const [panel, setPanel] = useState<PanelKey>(null);
   const [pop, setPop] = useState(false);
@@ -133,6 +132,13 @@ export default function NavigationHeader() {
     };
     window.addEventListener("cartBadgePop", onPop);
     return () => window.removeEventListener("cartBadgePop", onPop);
+  }, []);
+
+  // the Shop page search pill opens the same search
+  useEffect(() => {
+    const onOpen = () => setSearchOpen(true);
+    window.addEventListener("pawship:open-search", onOpen);
+    return () => window.removeEventListener("pawship:open-search", onOpen);
   }, []);
 
   // close menus on navigation
@@ -166,7 +172,7 @@ export default function NavigationHeader() {
   }, []);
 
   const handleSignOut = async () => {
-    const result = await showConfirmAlert("You will be logged out of your account", "Yes, logout!");
+    const result = await showConfirmAlert(t("menu.logoutConfirm"), t("menu.logoutYes"), { title: t("co.sure"), cancel: t("co.cancel") });
     if (result.isConfirmed) {
       localStorage.removeItem("variantRows");
       localStorage.removeItem("cartItem");
@@ -197,33 +203,33 @@ export default function NavigationHeader() {
           <div className="min-w-[240px] rounded-3xl bg-white p-3 shadow-[0_16px_40px_rgba(60,30,25,.14)]">
             {key === "shop" && (
               <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 p-1">
-                <p className="col-span-2 px-3 pb-1 pt-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">Shop by type</p>
+                <p className="col-span-2 px-3 pb-1 pt-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{t("menu.byType")}</p>
                 {TYPE_SHELVES.map((s) => (
                   <Link key={s.slug} href={shelfHref(s)} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                    {s.name}
+                    {t(`shelf.${s.slug}` as MessageKey)}
                   </Link>
                 ))}
-                <p className="col-span-2 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">Shop by pick</p>
+                <p className="col-span-2 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{t("menu.byPick")}</p>
                 {PICK_SHELVES.map((s) => (
                   <Link key={s.slug} href={shelfHref(s)} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                    {s.name}
+                    {t(`shelf.${s.slug}` as MessageKey)}
                   </Link>
                 ))}
                 <Link href="/catalog" className="col-span-2 mt-2 rounded-xl px-3 py-2.5 text-sm font-bold text-coral-dark hover:bg-cream">
-                  All products →
+                  {t("menu.allProducts")} →
                 </Link>
               </div>
             )}
             {key === "themes" &&
               THEME_SHELVES.slice(0, 4).map((s) => (
                 <Link key={s.slug} href={shelfHref(s)} className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                  {s.name}
+                  {t(`shelf.${s.slug}` as MessageKey)}
                 </Link>
               ))}
             {key === "reseller" &&
               RESELLER_LINKS.map((s) => (
                 <Link key={s.href} href={s.href} className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-coral">
-                  {s.name}
+                  {t(`foot.${s.href}` as MessageKey)}
                 </Link>
               ))}
           </div>
@@ -236,9 +242,9 @@ export default function NavigationHeader() {
     <header className="sticky top-0 z-50 w-full bg-cream/90 backdrop-blur-[10px]">
       {/* Desktop one-line bar, retail number (UI-011). Removed on phone/tablet. */}
       <div className="hidden h-9 items-center justify-center bg-ink text-[13px] text-white lg:flex">
-        Questions about sizes or orders?
-        <a href={waLink("Hi Pawship, I'd like to ask about your products", WA_RETAIL)} target="_blank" rel="noopener" className="ml-1.5 font-semibold underline underline-offset-2">
-          Chat on WhatsApp
+        {t("hdr.ask")}
+        <a href={waLink(t("hdr.waMsg"), WA_RETAIL)} target="_blank" rel="noopener" className="ml-1.5 font-semibold underline underline-offset-2">
+          {t("hdr.askCta")}
         </a>
       </div>
 
@@ -249,11 +255,11 @@ export default function NavigationHeader() {
 
         {/* Desktop nav */}
         <nav ref={navRef} aria-label="Main" className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-5">
-          {panelTrigger("shop", "Shop")}
-          {panelTrigger("themes", "Themes")}
-          <Link href="/shop/new" className={cn(navLink, isActive("/shop/new") && "text-coral-dark")}>New</Link>
-          <Link href="/shop/best-sellers" className={cn(navLink, isActive("/shop/best-sellers") && "text-coral-dark")}>Best Sellers</Link>
-          <Link href="/shop/sale" className={cn(navLink, isActive("/shop/sale") && "text-coral-dark")}>Sale</Link>
+          {panelTrigger("shop", t("hdr.shop"))}
+          {panelTrigger("themes", t("hdr.themes"))}
+          <Link href="/shop/new" className={cn(navLink, isActive("/shop/new") && "text-coral-dark")}>{t("shelf.new")}</Link>
+          <Link href="/shop/best-sellers" className={cn(navLink, isActive("/shop/best-sellers") && "text-coral-dark")}>{t("shelf.best-sellers")}</Link>
+          <Link href="/shop/sale" className={cn(navLink, isActive("/shop/sale") && "text-coral-dark")}>{t("shelf.sale")}</Link>
           {panelTrigger("reseller", "Reseller")}
         </nav>
 
@@ -264,12 +270,12 @@ export default function NavigationHeader() {
             onClick={() => setSearchOpen(true)}
             className="hidden h-11 w-[220px] min-w-[150px] shrink items-center gap-2 rounded-full bg-white px-4 text-sm text-ink-3 xl:flex"
           >
-            <Search className="size-[18px]" strokeWidth={STROKE} /> Search outfits
+            <Search className="size-[18px]" strokeWidth={STROKE} /> {t("catalog.search")}
           </button>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="Search"
+            aria-label={t("nav.search")}
             className="relative hidden size-11 place-items-center rounded-full md:grid xl:hidden"
           >
             <Search className={ICON} strokeWidth={STROKE} />
@@ -285,12 +291,12 @@ export default function NavigationHeader() {
             </Link>
           )}
 
-          <Link href="/wishlist" aria-label="Wishlist" className="relative hidden size-11 place-items-center rounded-full md:grid">
+          <Link href="/wishlist" aria-label={t("nav.wishlist")} className="relative hidden size-11 place-items-center rounded-full md:grid">
             <Heart className={ICON} strokeWidth={STROKE} />
             <CountBadge value={favorites.size} />
           </Link>
 
-          <Link href="/cart" aria-label={`Cart, ${count} items`} data-cart-icon className="relative grid size-11 place-items-center rounded-full">
+          <Link href="/cart" aria-label={t("hdr.cart", { n: count })} data-cart-icon className="relative grid size-11 place-items-center rounded-full">
             <ShoppingBag className={ICON} strokeWidth={STROKE} />
             <CountBadge value={count} pop={pop} />
           </Link>
@@ -315,18 +321,18 @@ export default function NavigationHeader() {
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
-                    <Link href="/my-orders"><ReceiptText className="size-4" /> My orders</Link>
+                    <Link href="/my-orders"><ReceiptText className="size-4" /> {t("menu.orders")}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/profile"><User className="size-4" /> Profile</Link>
+                    <Link href="/profile"><User className="size-4" /> {t("menu.profile")}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={handleSignOut}>
-                    <LogOut className="size-4" /> Log out
+                    <LogOut className="size-4" /> {t("menu.logout")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link href="/login" aria-label="Sign in" className="grid size-11 place-items-center rounded-full">
+              <Link href="/login" aria-label={t("nav.login")} className="grid size-11 place-items-center rounded-full">
                 <User className={ICON} strokeWidth={STROKE} />
               </Link>
             )}
@@ -344,89 +350,12 @@ export default function NavigationHeader() {
         </div>
       </div>
 
-      {/* Phone / tablet menu sheet: SHOP BY TYPE first, then picks, themes, info */}
-      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" desktop="left" labelledBy="menu-title">
-        <button
-          type="button"
-          onClick={() => { setMenuOpen(false); setSearchOpen(true); }}
-          className="mb-4 flex h-12 w-full items-center gap-2 rounded-full bg-cream px-4 text-sm text-ink-3 md:hidden"
-        >
-          <Search className="size-[18px]" strokeWidth={STROKE} /> {t("nav.search")}
-        </button>
-        <MenuGroup title="Shop by type">
-          {TYPE_SHELVES.map((s) => (
-            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
-          ))}
-          <MenuLink href="/catalog">All products</MenuLink>
-        </MenuGroup>
-        <MenuGroup title="Shop by pick">
-          {PICK_SHELVES.map((s) => (
-            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
-          ))}
-        </MenuGroup>
-        <MenuGroup title="Shop by theme">
-          {THEME_SHELVES.slice(0, 4).map((s) => (
-            <MenuLink key={s.slug} href={shelfHref(s)}>{s.name}</MenuLink>
-          ))}
-        </MenuGroup>
-        <MenuGroup title="Info">
-          {INFO_LINKS.map((l) => (
-            <MenuLink key={l.href} href={l.href}>{l.name}</MenuLink>
-          ))}
-          {RESELLER_LINKS.map((l) => (
-            <MenuLink key={l.href} href={l.href}>Reseller · {l.name}</MenuLink>
-          ))}
-        </MenuGroup>
-        <MenuGroup title="Account">
-          {isAuthed ? (
-            <>
-              {session.user.role === "admin" && <MenuLink href="/dashboard">CMS Admin</MenuLink>}
-              {market === "ID" && <MenuLink href="/pets">{t("pets.title")}</MenuLink>}
-              <MenuLink href="/my-orders">My orders</MenuLink>
-              <MenuLink href="/profile">Profile</MenuLink>
-              <button type="button" onClick={handleSignOut} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
-                Log out <LogOut className="size-[18px]" strokeWidth={STROKE} />
-              </button>
-            </>
-          ) : (
-            <MenuLink href="/login">{t("nav.login")}</MenuLink>
-          )}
-          <MenuLink href="/wishlist">{t("nav.wishlist")}</MenuLink>
-          <button type="button" onClick={() => { setMenuOpen(false); setRegionOpen(true); }} className="flex h-12 w-full items-center justify-between border-b border-line text-left text-[15px] font-semibold text-ink">
-            {t("region.pill")} <RegionPillLabel />
-          </button>
-          <button type="button" onClick={() => { setMenuOpen(false); setLangOpen(true); }} className="flex h-12 w-full items-center justify-between text-left text-[15px] font-semibold text-ink">
-            {t("lang.title")} <span className="text-sm font-bold text-ink-3">{lang === "id" ? "Bahasa Indonesia" : "English"}</span>
-          </button>
-        </MenuGroup>
-      </BottomSheet>
+      {/* Phone / tablet menu (Pawship menu baru): Indonesia 6 items, International keeps the clothing categories */}
+      <SiteMenu open={menuOpen} onClose={() => setMenuOpen(false)} onSearch={() => { setMenuOpen(false); setSearchOpen(true); }} />
 
       {searchOpen && <SearchBar setIsSearchOpen={setSearchOpen} />}
       <RegionSheet open={regionOpen} onClose={() => setRegionOpen(false)} />
       <LanguageSheet open={langOpen} onClose={() => setLangOpen(false)} />
     </header>
-  );
-}
-
-function RegionPillLabel() {
-  const { currency, market } = useCurrency();
-  return <span className="text-sm font-bold text-ink-3">{market === "ID" ? "Indonesia" : "International"} · {CURRENCY_LABEL[currency]}</span>;
-}
-
-function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <p className="mb-1 text-xs font-bold uppercase tracking-[.08em] text-coral-dark">{title}</p>
-      {children}
-    </div>
-  );
-}
-
-function MenuLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="flex h-12 items-center justify-between border-b border-line text-[15px] font-semibold text-ink">
-      {children}
-      <ChevronRight className="size-[18px] text-ink-3" strokeWidth={2} />
-    </Link>
   );
 }

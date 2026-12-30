@@ -4,7 +4,10 @@ import User from "@/lib/models/User";
 import { OtpCode } from "@/lib/models/AuthCode";
 import Pet from "@/lib/models/Pet";
 import { REF_COOKIE } from "@/lib/referral";
-import { linkBulooCustomer } from "@/lib/buloo";
+import { connectBuloo, retryLinkLater, type ConnectResult } from "@/lib/buloo";
+import { normalizePhone } from "@/lib/phone";
+import { dataSource } from "@/lib/buloo-rules";
+import PetShareStat from "@/lib/models/PetShareStat";
 import {
   LOGIN_TOKEN_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -18,6 +21,9 @@ import {
   rateLimit,
   safeEqual,
 } from "@/lib/auth-otp";
+
+/** the response is quick; the link to Buloo may go on after it (retryLinkLater) */
+export const maxDuration = 60;
 
 /**
  * LL-042: check the 6-digit code. On success returns a one-time `loginToken`
@@ -69,7 +75,17 @@ export async function POST(req: NextRequest) {
       isNew = true;
       // arrived through a shared pet link: credit the sharer (voucher + points are issued in Buloo later)
       const ref = req.cookies.get(REF_COOKIE)?.value;
-      if (ref && /^[a-z0-9-]{1,30}$/.test(ref)) {
+      if (ref && /^[a-z0-9-]{1,30}$/.test(ref) && dataSource() === "buloo") {
+        // the pet lives in Buloo; who shared it is known from pet_share_stats (by slug)
+        const stat = await PetShareStat.findOne({ slug: ref }).select("bulooPetId ownerUserId").lean();
+        if (stat && String(stat.ownerUserId || "") !== String(user._id)) {
+          await User.updateOne(
+            { _id: user._id },
+            { $set: { referredBy: { bulooPetId: stat.bulooPetId, userId: stat.ownerUserId, at: new Date() } } },
+          );
+          await PetShareStat.updateOne({ _id: stat._id }, { $inc: { signups: 1 } });
+        }
+      } else if (ref && /^[a-z0-9-]{1,30}$/.test(ref)) {
         const pet = await Pet.findOne({ slug: ref }).select("_id ownerId").lean();
         if (pet && String(pet.ownerId) !== String(user._id)) {
           await User.updateOne({ _id: user._id }, { $set: { referredBy: { petId: pet._id, userId: pet.ownerId, at: new Date() } } });
@@ -79,19 +95,26 @@ export async function POST(req: NextRequest) {
     } else {
       if (!user) return json({ success: false, code: "expired" }, 400);
       const set: Record<string, unknown> = { emailVerifiedAt: user.emailVerifiedAt || new Date() };
-      // tidy an old-format number now that we know it is this account's
-      if (user.phoneNumber !== otp.phone) set.phoneNumber = otp.phone;
+      // tidy an old-format number. A DIFFERENT number (older account found by its email) is never
+      // stored: only the email was proven, and the number decides which Buloo customer is linked.
+      const saved = normalizePhone(user.phoneNumber || "");
+      if (saved === otp.phone && user.phoneNumber !== otp.phone) set.phoneNumber = otp.phone;
       await User.updateOne({ _id: user._id }, { $set: set });
     }
 
-    // LL-046 / K1 (a): the email code is proven; link Buloo only if Buloo has this same email
-    if (!user.bulooCustomerId) {
-      const buloo = await linkBulooCustomer({
-        phone: otp.phone || user.phoneNumber,
+    // LL-046 / K1 (a): the email code is proven → find-or-create the Buloo customer.
+    // Never blocks the login: a slow/broken Buloo returns "pending" and is tried again later.
+    let buloo: ConnectResult | null = null;
+    if (!user.bulooCustomerId && user.role === "retail") {
+      buloo = await connectBuloo({
+        userId: String(user._id),
+        name: user.fullName,
+        phone: isNew ? otp.phone : normalizePhone(user.phoneNumber || "") || "",
         verifiedEmail: email,
         phoneVerified: !!user.phoneVerifiedAt,
+        context: "login",
       });
-      if (buloo) await User.updateOne({ _id: user._id }, { $set: { bulooCustomerId: buloo.customerId } });
+      if (buloo.status === "pending") retryLinkLater(String(user._id));
     }
 
     const loginToken = randomToken();
@@ -107,6 +130,7 @@ export async function POST(req: NextRequest) {
       isNew,
       firstName: String(user.fullName || "").split(" ")[0],
       phoneVerified: !!user.phoneVerifiedAt,
+      bulooStatus: user.bulooCustomerId ? "linked" : (buloo?.status ?? "pending"),
     });
   } catch (err) {
     console.error("otp/verify", err);

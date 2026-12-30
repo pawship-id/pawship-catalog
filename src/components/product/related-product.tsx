@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import ProductCard, { SkeletonCard } from "../product-card";
 import { SectionHeader } from "../home/sections";
 import { ProductData } from "@/lib/types/product";
+import { useT } from "@/context/LanguageContext";
 import { getAll } from "@/lib/apiService";
 import { useCurrency } from "@/context/CurrencyContext";
 import { visibleProducts } from "@/lib/helpers/product-filter";
@@ -14,6 +15,7 @@ import { shelfForCategory, shelfHref } from "@/lib/etalase";
  */
 export default function RelatedProduct({ selectedProduct }: { selectedProduct: ProductData }) {
   const [products, setProducts] = useState<ProductData[] | null>(null);
+  const t = useT();
   const { userCountry, currency } = useCurrency();
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export default function RelatedProduct({ selectedProduct }: { selectedProduct: P
 
   return (
     <section className="mt-10">
-      <SectionHeader title="You may also like" href={shelf ? shelfHref(shelf) : "/catalog"} />
+      <SectionHeader title={t("pd.related")} href={shelf ? shelfHref(shelf) : "/catalog"} />
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-5">
         {products
           ? products.map((p, i) => <ProductCard key={p._id} product={p} className={i >= 4 ? "hidden lg:block" : undefined} />)

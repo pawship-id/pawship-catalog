@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import PageTitle from "@/components/site/page-title";
-import { ChevronRight, Clock, MapPin, Phone, Star, Store } from "lucide-react";
+import { ChevronRight, Clock, MapPin, Phone, Star } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 import Image from "next/image";
+import { STORE_BRANCHES } from "@/lib/data/stores";
+import { getT } from "@/lib/i18n/server";
 
 export const metadata: Metadata = { title: "Stores" };
 
-export default function StorePage() {
+export default async function StorePage() {
+  const t = await getT();
   return (
     <div className="bg-gradient-to-br from-gray-50 via-white to-gray-50">
       {/* Hero Section */}
-      <PageTitle title="Stores" />
+      <PageTitle title={t("st.title")} />
 
       <section className="py-20">
         <div className="container mx-auto px-4">
@@ -53,85 +56,37 @@ export default function StorePage() {
 
             {/* Store Information */}
             <div className="space-y-8">
-              <div className="text-left">
-                <h2 className="text-3xl lg:text-4xl font-bold text-foreground mb-4">
-                  Our flagship store
-                </h2>
+              <h2 className="text-2xl font-bold text-foreground lg:text-3xl">{t("st.lead")}</h2>
+
+              {/* both branches, same data as the menu (lib/data/stores.ts) */}
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {STORE_BRANCHES.map((b) => (
+                  <section key={b.key} aria-label={b.name} className="rounded-3xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--color-line)]">
+                    <h3 className="font-display text-lg font-extrabold text-ink">{b.name}</h3>
+                    <p className="mt-3 flex gap-2.5 text-sm text-ink-2">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-coral" strokeWidth={2} aria-label={t("st.address")} />
+                      {b.address}
+                    </p>
+                    <p className="mt-2 flex gap-2.5 text-sm text-ink-2">
+                      <Clock className="mt-0.5 size-4 shrink-0 text-coral" strokeWidth={2} aria-label={t("st.hours")} />
+                      {t("menu.everyDay")} {b.hours}
+                    </p>
+                    <a
+                      href={b.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-coral-dark"
+                    >
+                      {t("menu.directions")} ↗
+                    </a>
+                  </section>
+                ))}
               </div>
 
-              {/* Store Information */}
-              <div className="space-y-6">
-                <h3 className="text-2xl font-bold text-foreground mb-6">
-                  Store Information
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex items-start space-x-4">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <Store className="size-5 text-white" strokeWidth={1.8} aria-hidden />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-1">
-                        Store Name
-                      </h4>
-                      <p className="text-muted-foreground">
-                        Pawship Store Surabaya
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-4">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <MapPin className="size-5 text-white" strokeWidth={1.8} aria-hidden />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-1">
-                        Address
-                      </h4>
-                      <a
-                        href="https://share.google/Wa56QxA2hVQbZNQft"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline inline-flex items-center gap-1"
-                      >
-                        View on Google Maps
-                        <span className="text-xs">↗</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-4">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <Clock className="size-5 text-white" strokeWidth={1.8} aria-hidden />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-1">
-                        Opening Hours
-                      </h4>
-                      <p className="text-muted-foreground">
-                        Monday - Sunday 09.00-21.00
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-4">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
-                      <Phone className="size-5 text-white" strokeWidth={1.8} aria-hidden />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-1">
-                        Contact
-                      </h4>
-                      <a
-                        href="tel:+6281231351150"
-                        className="text-primary hover:underline"
-                      >
-                        +62 812 3135 1150
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <a href="tel:+6281231351150" className="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-ink">
+                <Phone className="size-4 text-coral" strokeWidth={2} aria-hidden />
+                {t("st.contact")}: +62 812 3135 1150
+              </a>
 
               {/* Google review: links to /google-review (branch picker) */}
               <Link
@@ -142,11 +97,11 @@ export default function StorePage() {
                   <Star className="size-6 fill-white text-ink" strokeWidth={1.8} aria-hidden />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-lg font-extrabold leading-tight">Visited our store?</p>
-                  <p className="text-sm text-ink-2">Leave us a Google review, it only takes a minute.</p>
+                  <p className="font-display text-lg font-extrabold leading-tight">{t("st.review")}</p>
+                  <p className="text-sm text-ink-2">{t("st.reviewSub")}</p>
                 </div>
                 <span className="grid size-11 shrink-0 place-items-center rounded-full bg-coral text-white group-hover:bg-coral-dark sm:inline-flex sm:w-auto sm:gap-1.5 sm:px-4 sm:text-sm sm:font-bold">
-                  <span className="hidden sm:inline">Write a review</span>
+                  <span className="hidden sm:inline">{t("st.reviewCta")}</span>
                   <ChevronRight className="size-5 sm:size-4" strokeWidth={2.2} aria-hidden />
                 </span>
               </Link>
@@ -154,7 +109,7 @@ export default function StorePage() {
               {/* Map */}
               <div className="space-y-4">
                 <h3 className="text-2xl font-bold text-foreground">
-                  Find Us Here
+                  Pawship Timur
                 </h3>
                 <div className="rounded-xl overflow-hidden shadow-md">
                   <iframe
