@@ -104,6 +104,7 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
       </Link>
       <button
         type="button"
+        data-fab-avoid
         onClick={onHeart}
         aria-pressed={fav}
         aria-label={t(fav ? "card.unsave" : "card.save", { name })}

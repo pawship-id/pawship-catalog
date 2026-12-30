@@ -17,6 +17,9 @@ export type ServiceItem = {
   name?: string;
   nameKey?: MessageKey;
   subKey: MessageKey;
+  /** phone landing: own name / line under it (prices sit in the line) */
+  phoneNameKey?: MessageKey;
+  phoneSubKey?: MessageKey;
   /** "from" price in IDR; omitted = no price shown */
   fromIdr?: number;
   /** price label used as-is (e.g. a tier name) */
@@ -28,12 +31,19 @@ export const SERVICE_CITIES = [
     city: "Surabaya",
     branches: ["Timur", "Barat"],
     services: [
-      { key: "groom", icon: "✂️", iconBg: "bg-blush", name: "Grooming", subKey: "home.svc.groom.sub", fromIdr: 89000 },
-      { key: "member", icon: "💳", iconBg: "bg-[#FFE3A6]", name: "Membership", subKey: "home.svc.member.sub", priceLabel: "LITE Rp 1,2 jt" },
+      { key: "groom", icon: "✂️", iconBg: "bg-blush", name: "Grooming", subKey: "home.svc.groom.sub", phoneNameKey: "home.svc.groom.phone", phoneSubKey: "home.svc.groom.phoneSub", fromIdr: 89000 },
+      { key: "member", icon: "💳", iconBg: "bg-[#FFE3A6]", name: "Membership", subKey: "home.svc.member.sub", phoneSubKey: "home.svc.member.phoneSub", priceLabel: "LITE Rp 1,2 jt" },
       { key: "hotel", icon: "🏨", iconBg: "bg-[#CFE3FF]", nameKey: "home.svc.hotel", subKey: "home.svc.hotel.sub" },
       { key: "pickup", icon: "🚐", iconBg: "bg-[#BFE6D3]", nameKey: "home.svc.pickup", subKey: "home.svc.pickup.sub" },
     ] satisfies ServiceItem[],
   },
+];
+
+/** Membership plans, 6 months, small / medium dog (landing mockup, Dec 2026). */
+export const MEMBERSHIP_PLANS: { name: string; icon: string; iconBg: string; price: string; perksKey: MessageKey; popular?: boolean }[] = [
+  { name: "VOYAGER", icon: "👑", iconBg: "bg-[#E9DDFB]", price: "Rp 2,85 jt", perksKey: "home.mem.voy" },
+  { name: "EXPLORER", icon: "⭐", iconBg: "bg-blush", price: "Rp 2,0 jt", perksKey: "home.mem.exp", popular: true },
+  { name: "LITE", icon: "🐾", iconBg: "bg-[#FFE3A6]", price: "Rp 1,2 jt", perksKey: "home.mem.lite" },
 ];
 
 /**
@@ -43,7 +53,7 @@ export const SERVICE_CITIES = [
 export const BOOKING_WA = WA_RETAIL;
 
 /**
- * "New here? Rp 25.000 off" banner on the Indonesia landing (logged-out visitors).
+ * "New customers save Rp 25.000" line in the Indonesia hero (logged-out visitors).
  * Shown by default; set NEXT_PUBLIC_FIRST_GROOM_PROMO=0 to hide it.
  * O-5 (open): the voucher itself is issued in Buloo, not here.
  */

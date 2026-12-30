@@ -8,7 +8,8 @@ import { useT } from "@/context/LanguageContext";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 /**
- * Review BO 19 Des (P1-1): "Book a groom" and the four Services tiles.
+ * Review BO 19 Des (P1-1): Services tiles that need an account (hotel, pick-up).
+ * Grooming on the landing opens WhatsApp directly, without this gate.
  * Logged out → the log-in sheet (with a WhatsApp fallback so nobody is
  * blocked from booking). Logged in → WhatsApp, until the in-app booking
  * (/book, Fase 4) exists; then only `waHref` changes to the booking page.
@@ -33,14 +34,14 @@ export default function ServiceAction({
 
   if (status === "authenticated" && appHref) {
     return (
-      <Link href={appHref} className={className}>
+      <Link href={appHref} data-fab-avoid className={className}>
         {children}
       </Link>
     );
   }
   if (status === "authenticated") {
     return (
-      <a href={waHref} target="_blank" rel="noopener" className={className}>
+      <a href={waHref} target="_blank" rel="noopener" data-fab-avoid className={className}>
         {children}
       </a>
     );
@@ -48,7 +49,7 @@ export default function ServiceAction({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
+      <button type="button" data-fab-avoid onClick={() => setOpen(true)} className={className}>
         {children}
       </button>
       <LoginGate open={open} onClose={() => setOpen(false)} title={t(gateTitle)} body={t("svc.gate.body")}>

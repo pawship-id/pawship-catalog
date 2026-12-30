@@ -2,7 +2,17 @@ import { Suspense } from "react";
 import { getServerSession } from "next-auth";
 import Hero from "@/components/home/hero";
 import { FreshPicks, ReviewStrip, ShopByType } from "@/components/home/sections";
-import { HeroID, JoinCard, PromoBanner, ResellerBanner, ResellerProgramCard, Services } from "@/components/home/landing";
+import {
+  BookingEndCard,
+  HeroID,
+  JoinCard,
+  ResellerBanner,
+  ResellerEndCard,
+  ResellerHero,
+  ResellerProgramCard,
+  Services,
+} from "@/components/home/landing";
+import GoogleReviews from "@/components/home/google-reviews";
 import PawrentHome from "@/components/home/pawrent-home";
 import { HomeSkeleton } from "@/components/site/skeletons";
 import { getHomeData } from "@/lib/data/storefront";
@@ -18,10 +28,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * Home, one page with two variants by market (LL-010, LL-030):
- * - Indonesia: hero "Book a groom" → new-customer banner → services →
- *   shop by type → new drop → "Been to Pawship before?".
- * - International: hero → reseller banner → shop by type (prices in HK$…) →
- *   fresh picks → reviews → reseller program. No services (LL-013).
+ * - Indonesia: hero "Book a groom" (WhatsApp) → Google reviews (phone) →
+ *   services → shop by type → new drop → booking card (phone) / log-in card.
+ * - International, phone: hero "Ask for reseller prices" → why Pawship → retail
+ *   banner → fresh picks → shop by type → closing card. Tablet / desktop and
+ *   approved resellers keep the retail-first layout. No services (LL-013).
  */
 export default async function Home() {
   const region = await getRegion();
@@ -40,9 +51,11 @@ export default async function Home() {
             <PawrentHome userId={session.user.id} name={session.user.fullName || session.user.name} region={region} />
           </Suspense>
         ) : (
-          <HeroID image={data.heroImages[0]} />
+          <>
+            <HeroID />
+            <GoogleReviews />
+          </>
         )}
-        <PromoBanner loggedIn={loggedIn} />
         {/* the dashboard has its own booking, "Shop for <pet>" and "New drop · fits <pet>",
             so the landing sections (services, shop by type, new drop) are for visitors only */}
         {!session?.user?.id && (
@@ -50,6 +63,7 @@ export default async function Home() {
             <Services />
             <ShopByType tiles={data.tiles} title={t("home.shop")} />
             <FreshPicks picks={data.picks} total={data.total} title={`${t("home.newDrop")} ✨`} />
+            <BookingEndCard />
           </>
         )}
         <JoinCard loggedIn={loggedIn} />
@@ -58,7 +72,7 @@ export default async function Home() {
     );
   }
 
-  return (
+  const classic = (
     <>
       <Hero
         images={data.heroImages}
@@ -72,10 +86,39 @@ export default async function Home() {
         }}
       />
       <ResellerBanner isReseller={isReseller} />
-      <ShopByType tiles={data.tiles} title={t("home.shop")} aside={t("home.intl.pricesIn", { currency: CURRENCY_LABEL[region.currency] })} />
-      <FreshPicks picks={data.picks} total={data.total} />
-      <ReviewStrip />
-      <ResellerProgramCard image={resellerImage} />
+    </>
+  );
+  const currency = CURRENCY_LABEL[region.currency];
+  const shopByType = <ShopByType tiles={data.tiles} title={t("home.shop")} aside={t("home.intl.pricesIn", { currency })} />;
+  const freshPicks = <FreshPicks picks={data.picks} total={data.total} />;
+
+  // an approved reseller has no use for "Ask for reseller prices"
+  if (isReseller) {
+    return (
+      <>
+        {classic}
+        {shopByType}
+        {freshPicks}
+        <ReviewStrip />
+        <ResellerProgramCard image={resellerImage} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ResellerHero currency={currency} />
+      <div className="hidden md:block">{classic}</div>
+      {/* phone: new products first; tablet / desktop: types first, as before */}
+      <div className="flex flex-col">
+        <div className="md:order-2">{freshPicks}</div>
+        <div className="md:order-1">{shopByType}</div>
+      </div>
+      <div className="hidden md:block">
+        <ReviewStrip />
+        <ResellerProgramCard image={resellerImage} />
+      </div>
+      <ResellerEndCard />
     </>
   );
 }
