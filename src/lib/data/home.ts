@@ -8,16 +8,16 @@ import { getAllProducts } from "@/lib/data/storefront";
 import { enrichProduct } from "@/lib/helpers/product";
 import { visibleProducts } from "@/lib/helpers/product-filter";
 import type { ProductData } from "@/lib/types/product";
-import Pet from "@/lib/models/Pet";
 import { bulooEnabled } from "@/lib/buloo";
 import { getMemberships } from "@/lib/buloo-data";
+import { bulooPetIds } from "@/lib/data/bookings";
 import { myCustomerId } from "@/lib/data/pets";
 import { cardsFromBuloo, type RewardsByPet } from "@/lib/rewards";
 
 /**
  * Data for the logged-in home (design `home`, review BO P0-1) that lives in
- * Pawship, plus the membership cards read from Buloo. Grooming bookings and
- * points come from Buloo later.
+ * Pawship, plus the membership cards and bookings read from Buloo. Points come
+ * from Buloo later.
  */
 
 export type NextStay = {
@@ -94,14 +94,7 @@ export async function getRewards(userId: string, petIds: string[]): Promise<Rewa
   try {
     const { customerId } = await myCustomerId(userId);
     if (!customerId) return out;
-    // website pet id → Buloo pet id (the same id in buloo mode)
-    const ids: [string, string][] =
-      dataSource() === "buloo"
-        ? petIds.map((id) => [id, id])
-        : (await Pet.find({ _id: { $in: petIds }, ownerId: userId, bulooPetId: { $type: "string" } }).select("bulooPetId").lean()).map((p) => [
-            String(p._id),
-            p.bulooPetId as string,
-          ]);
+    const ids = await bulooPetIds(userId, petIds);
     await Promise.all(
       ids.map(async ([id, bulooPetId]) => {
         try {

@@ -25,6 +25,7 @@ import {
   PET_PATCH_FIELDS,
     appProfileFromWeb,
   applyPetPatch,
+  findFurType,
   bulooPhotoUrl,
   hasAppProfile,
   petCreateBody,
@@ -52,6 +53,7 @@ const PARTS: [RegExp, string][] = [
   [/birthDate/, "birthday"],
   [/clothingSize/, "sizes"],
   [/breed/, "breed"],
+  [/furType/, "furType"],
   [/food|walks/, "food"],
   [/personality|loves|careful/, "personality"],
 ];
@@ -177,15 +179,25 @@ export async function bulooUpdatePet(userId: string, petId: string, input: any):
       const noDate = vaccinesWithoutDate(next.vaccines, current.medical?.vaccinations || []);
       if (noDate.length) return fail(422, "vaccine_needs_date", { vaccines: noDate });
     }
-    let latest = current;
+    let body: Record<string, unknown> = {};
     if (petFields.length) {
-      const opts = petFields.includes("breed") ? await getPetOptions() : null;
-      const body = petPatchBody(next as WebPet, petFields, opts, current.medical ?? EMPTY_MEDICAL);
+      const opts = petFields.includes("breed") || petFields.includes("furType") ? await getPetOptions() : null;
+      // the shop has no such option: say so, never "Saved" for something that was dropped
+      if (opts && petFields.includes("furType") && next.furType && !findFurType(opts, next.furType)) return fail(422, "validation_failed", { parts: ["furType"] });
+      body = petPatchBody(next as WebPet, petFields, opts, current.medical ?? EMPTY_MEDICAL);
       mergeDescription(body, current.description);
-      if (Object.keys(body).length) latest = await patchBulooPet(c.customerId, petId, body);
     }
-    if (appFields.length) latest = await putBulooAppProfile(c.customerId, petId, appProfileFromWeb(next));
-    if (latest !== current) bustPets(c.customerId, current.shareSlug);
+    // Buloo stores the two parts apart, so both are sent at once (each call takes 1–2 s)
+    const [patched, profiled] = await Promise.allSettled([
+      Object.keys(body).length ? patchBulooPet(c.customerId, petId, body) : null,
+      appFields.length ? putBulooAppProfile(c.customerId, petId, appProfileFromWeb(next)) : null,
+    ]);
+    // one part may be saved while the other failed: the cached pet is old either way
+    if (Object.keys(body).length || appFields.length) bustPets(c.customerId, current.shareSlug);
+    if (patched.status === "rejected") throw patched.reason;
+    if (profiled.status === "rejected") throw profiled.reason;
+    // each answer may miss the other part: take the app profile from its own answer
+    const latest = patched.value && profiled.value ? { ...patched.value, appProfile: profiled.value.appProfile } : (patched.value ?? profiled.value ?? current);
     return ok({ data: petViewFromBuloo(latest, await shareOf(latest)) });
   } catch (e) {
     return fromBulooError(e);

@@ -7,6 +7,7 @@ import BulooLinkCard from "@/components/pets/buloo-link-card";
 import dbConnect from "@/lib/mongodb";
 import { syncMyPets } from "@/lib/buloo";
 import { getFitsShelf, getLastOrderItem, getRewards, getUpcomingStays } from "@/lib/data/home";
+import { getNextBookings } from "@/lib/data/bookings";
 import { getT } from "@/lib/i18n/server";
 import type { ProductData } from "@/lib/types/product";
 
@@ -41,6 +42,7 @@ export default async function PawrentHome({
   ]);
   // not awaited: the card streams in, so a slow Buloo does not hold the page (never rejects)
   const rewards = getRewards(userId, pets.map((p) => p._id));
+  const bookings = getNextBookings(userId, pets.map((p) => p._id)); // streamed the same way
   const first = (name || "").trim().split(/\s+/)[0];
 
   // one "fits" shelf per size the pets wear
@@ -66,7 +68,7 @@ export default async function PawrentHome({
         </p>
       )}
 
-      <PetDashboard pets={pets} stays={stays} last={last} shelves={shelves} rewards={rewards} />
+      <PetDashboard pets={pets} stays={stays} bookings={bookings} last={last} shelves={shelves} rewards={rewards} />
 
       {/* New at Pawship */}
       <SecHead title={t("home.newAt")} />

@@ -14,6 +14,12 @@ export const BULOO_RULES = {
   appProfileStaffOnly: true,
   /** XXS is not a Buloo clothing size: not offered in the pet size choices until BO decides. */
   offerXXS: false,
+  /**
+   * Coat type → the Buloo option to use, first one found wins. Pawship has each option twice
+   * ("Long Hair" and "Bulu panjang", seen on staging 31 Dec 2026) and grooming prices hang on
+   * one of them; BO picks the English ones. Change the order here when the shop keeps the other.
+   */
+  furTypeNames: { short: ["Short Hair", "Bulu pendek"], long: ["Long Hair", "Bulu panjang"] },
 } as const;
 
 /**

@@ -12,14 +12,16 @@ import { BOOKING_WA } from "@/lib/data/services";
 import { titleCase, waLink } from "@/lib/helpers/storefront";
 import { ageText, daysToBirthday, daysUntil, tagLabel, type PetView } from "@/lib/pets";
 import type { LastItem, NextStay } from "@/lib/data/home";
+import type { NextBooking, NextBookings } from "@/lib/data/bookings";
 import type { ProductData } from "@/lib/types/product";
 import { STAMPS_FOR_GIFT, type MemberCard, type PetRewards, type RewardsByPet } from "@/lib/rewards";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 
 /**
  * The pet part of the logged-in home (design `home`). One chosen pet drives
  * every block below the pets row, as in the design (tap Mochi / Bento):
- *   "<pet>'s day" → Next up (that pet's next stay) → Shop for <pet> (fits its size).
+ *   "<pet>'s day" → Next up (that pet's next booking or stay) → Shop for <pet> (fits its size).
  * The day lists walks, meals and meds by time from the profile; anything
  * earlier than now (Surabaya time) is ticked ✓.
  */
@@ -47,12 +49,15 @@ const fmt = (iso: string, lang: Lang, o: Intl.DateTimeFormatOptions) =>
 export default function PetDashboard({
   pets,
   stays,
+  bookings,
   last,
   shelves,
   rewards,
 }: {
   pets: PetView[];
   stays: NextStay[];
+  /** grooming (and other) bookings from Buloo; streamed, never rejects */
+  bookings: Promise<NextBookings>;
   last: LastItem | null;
   /** membership cards per pet from Buloo; streamed, never rejects */
   rewards: Promise<RewardsByPet>;
@@ -98,7 +103,11 @@ export default function PetDashboard({
               <DayCard key={pet._id} pet={pet} now={now} t={t} lang={lang} />
             </div>
             <div className="lg:flex lg:flex-col">
-              <NextUp stay={stay} pet={pet} t={t} lang={lang} />
+              <NextUp title={t("home.next.title")}>
+                <Suspense fallback={<div aria-hidden className="h-[92px] animate-pulse rounded-3xl bg-line/70 motion-reduce:animate-none" />}>
+                  <NextUpBody stay={stay} bookings={bookings} pet={pet} t={t} lang={lang} />
+                </Suspense>
+              </NextUp>
             </div>
           </div>
 
@@ -236,52 +245,93 @@ function DayCard({ pet, now, t, lang }: { pet: PetView; now: string | null; t: T
   );
 }
 
-/** "Next up" for the chosen pet: its next hotel stay (grooming bookings join when Buloo is linked), or a nudge to book. */
-function NextUp({ stay, pet, t, lang }: { stay: NextStay | null; pet: PetView; t: Tr; lang: Lang }) {
+/** "Next up" block: one card with the title inside on desktop, level with "<pet>'s day" next to it. */
+function NextUp({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    // desktop: one card with the title inside, level with "<pet>'s day" next to it
     <div className="lg:mt-3 lg:flex-1 lg:rounded-3xl lg:border lg:border-line lg:bg-white lg:p-4">
-      <h2 className="mb-2.5 mt-5 font-display text-lg font-extrabold text-ink lg:mb-3 lg:mt-0">{t("home.next.title")}</h2>
-      {stay ? (
-        <Link href="/hotel" className="flex items-center gap-3.5 rounded-3xl border border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0">
-          <span className="w-[58px] shrink-0 rounded-2xl bg-coral py-2 text-center text-white">
-            <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(stay.checkIn, lang, { weekday: "short" }).replace(".", "")}</small>
-            <b className="block font-display text-[26px] leading-none">{fmt(stay.checkIn, lang, { day: "numeric" })}</b>
-            <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(stay.checkIn, lang, { month: "short" }).replace(".", "")}</small>
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="line-clamp-2 block text-[15px] leading-snug text-ink">{t("home.next.hotel", { pets: stay.petNames.join(" & ") })}</b>
-            <span className="block text-xs text-ink-3">{t("home.next.nights", { n: stay.nights })}</span>
-            <span className="block text-xs text-ink-3">#{stay.ref}</span>
-          </span>
-          <span
-            className={
-              stay.status === "confirmed"
-                ? "shrink-0 rounded-full bg-[#BFE6D3] px-2.5 py-1 text-[11.5px] font-bold text-[#2F7A57]"
-                : "shrink-0 rounded-full bg-[#FFE3A6] px-2.5 py-1 text-[11.5px] font-bold text-[#7a5200]"
-            }
-          >
-            {stay.status === "confirmed" ? t("home.next.confirmed") : t("home.next.requested")}
-          </span>
-        </Link>
-      ) : (
-        <div className="flex items-center gap-3.5 rounded-3xl border border-dashed border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0">
-          <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl bg-blush text-2xl" aria-hidden>
-            ✂️
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="block text-sm text-ink">{t("home.next.none")}</b>
-            <span className="block text-xs text-ink-3">{t("home.next.noneSub", { name: pet.name })}</span>
-          </span>
-          <ServiceAction
-            waHref={waLink(t("home.next.waGroom", { name: pet.name }), BOOKING_WA)}
-            gateTitle="svc.gate.groom.title"
-            className="shrink-0 rounded-full bg-coral px-3.5 py-2 text-xs font-extrabold text-white"
-          >
-            {t("home.next.book")}
-          </ServiceAction>
-        </div>
-      )}
+      <h2 className="mb-2.5 mt-5 font-display text-lg font-extrabold text-ink lg:mb-3 lg:mt-0">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+const NEXT_CARD = "flex items-center gap-3.5 rounded-3xl border border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0";
+const BOOKING_STATUS: Record<string, MessageKey> = {
+  requested: "home.next.requested",
+  confirmed: "home.next.confirmed",
+  pickup: "home.next.pickup",
+  arrived: "home.next.arrived",
+  in_progress: "home.next.inProgress",
+};
+
+function DateBox({ iso, lang }: { iso: string; lang: Lang }) {
+  return (
+    <span className="w-[58px] shrink-0 rounded-2xl bg-coral py-2 text-center text-white">
+      <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(iso, lang, { weekday: "short" }).replace(".", "")}</small>
+      <b className="block font-display text-[26px] leading-none">{fmt(iso, lang, { day: "numeric" })}</b>
+      <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(iso, lang, { month: "short" }).replace(".", "")}</small>
+    </span>
+  );
+}
+
+function StatusPill({ waiting, children }: { waiting: boolean; children: React.ReactNode }) {
+  return (
+    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold", waiting ? "bg-[#FFE3A6] text-[#7a5200]" : "bg-[#BFE6D3] text-[#2F7A57]")}>{children}</span>
+  );
+}
+
+function BookingCard({ b, t, lang }: { b: NextBooking; t: Tr; lang: Lang }) {
+  const status = BOOKING_STATUS[b.status];
+  const time = fmt(b.scheduledAt, lang, { hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className={NEXT_CARD}>
+      <DateBox iso={b.scheduledAt} lang={lang} />
+      <span className="min-w-0 flex-1">
+        <b className="line-clamp-2 block text-[15px] leading-snug text-ink">{b.service || t("home.next.groom")}</b>
+        <span className="block text-xs text-ink-3">{[time, b.branch].filter(Boolean).join(" · ")}</span>
+        {b.number && <span className="block text-xs text-ink-3">#{b.number}</span>}
+      </span>
+      {status && <StatusPill waiting={b.status === "requested"}>{t(status)}</StatusPill>}
+    </div>
+  );
+}
+
+/** The chosen pet's next booking (Buloo) or hotel stay (website), whichever comes first; else a nudge to book. */
+function NextUpBody({ stay, bookings, pet, t, lang }: { stay: NextStay | null; bookings: Promise<NextBookings>; pet: PetView; t: Tr; lang: Lang }) {
+  const all = use(bookings);
+  const booking = all === "unavailable" ? undefined : all.find((b) => b.petId === pet._id);
+  if (booking && (!stay || booking.scheduledAt <= stay.checkIn)) return <BookingCard b={booking} t={t} lang={lang} />;
+  if (stay) {
+    return (
+      <Link href="/hotel" className={NEXT_CARD}>
+        <DateBox iso={stay.checkIn} lang={lang} />
+        <span className="min-w-0 flex-1">
+          <b className="line-clamp-2 block text-[15px] leading-snug text-ink">{t("home.next.hotel", { pets: stay.petNames.join(" & ") })}</b>
+          <span className="block text-xs text-ink-3">{t("home.next.nights", { n: stay.nights })}</span>
+          <span className="block text-xs text-ink-3">#{stay.ref}</span>
+        </span>
+        <StatusPill waiting={stay.status !== "confirmed"}>{stay.status === "confirmed" ? t("home.next.confirmed") : t("home.next.requested")}</StatusPill>
+      </Link>
+    );
+  }
+  // Buloo could not be read: never "nothing booked", there may be a booking
+  if (all === "unavailable") return <p role="status" className={cn(NEXT_CARD, "text-[13px] text-ink-3")}>{t("home.next.err")}</p>;
+  return (
+    <div className={cn(NEXT_CARD, "border-dashed")}>
+      <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl bg-blush text-2xl" aria-hidden>
+        ✂️
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="block text-sm text-ink">{t("home.next.none")}</b>
+        <span className="block text-xs text-ink-3">{t("home.next.noneSub", { name: pet.name })}</span>
+      </span>
+      <ServiceAction
+        waHref={waLink(t("home.next.waGroom", { name: pet.name }), BOOKING_WA)}
+        gateTitle="svc.gate.groom.title"
+        className="shrink-0 rounded-full bg-coral px-3.5 py-2 text-xs font-extrabold text-white"
+      >
+        {t("home.next.book")}
+      </ServiceAction>
     </div>
   );
 }

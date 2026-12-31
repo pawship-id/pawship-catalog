@@ -7,6 +7,10 @@ import { BULOO_RULES } from "@/lib/buloo-rules";
 export const PET_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3L", "4L", "5L", "6L", "7L"] as const;
 export type PetSize = (typeof PET_SIZES)[number];
 
+/** Coat type: together with the size it decides the grooming price in Buloo. */
+export const FUR_TYPES = ["short", "long"] as const;
+export type FurType = (typeof FUR_TYPES)[number];
+
 /** Sizes offered in the pet form. XXS is not a Buloo size (BULOO_RULES.offerXXS); a pet that has it keeps it. */
 export const petSizeChoices = (current?: string) =>
   PET_SIZES.filter((s) => s !== "XXS" || BULOO_RULES.offerXXS || current === "XXS");
@@ -48,6 +52,7 @@ export type PetView = {
   birthDate?: string;
   weightKg?: number;
   size?: PetSize;
+  furType?: FurType;
   personality: string[];
   loves: string[];
   careful: string[];
@@ -273,6 +278,7 @@ export const sanitizePetPatch = (body: any) => {
   }
   if (body.weightKg !== undefined) put("weightKg", num(body.weightKg, 0.1, 150));
   if (body.size !== undefined) put("size", PET_SIZES.includes(body.size) ? body.size : null);
+  if (body.furType !== undefined) put("furType", FUR_TYPES.includes(body.furType) ? body.furType : null);
   for (const k of ["personality", "loves", "careful"] as const) if (body[k] !== undefined) set[k] = list(body[k], 8, 30) ?? [];
   if (body.note !== undefined) put("note", str(body.note, 300) ?? null);
 

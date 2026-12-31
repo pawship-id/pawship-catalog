@@ -67,6 +67,11 @@ export type RewardsByPet = Record<string, PetRewards>;
 
 export const STAMPS_FOR_GIFT = 10;
 
+/** Paw points do not exist yet: promise them nowhere until this is true (BO 30 Dec 2026). */
+export const PAW_POINTS_LIVE: boolean = false;
+/** "Log in to earn paw points": for guests shopping in Indonesia only; points are not for International or resellers. */
+export const showEarnPoints = (market: string, loginStatus: string) => PAW_POINTS_LIVE && market === "ID" && loginStatus === "unauthenticated";
+
 const TIER_ICON: Record<string, string> = { LITE: "🐾", TRAVELLER: "✈️", EXPLORER: "👑", VOYAGER: "🧭", VIP: "💎" };
 const EXPIRING_SOON_DAYS = 14; // same window as Buloo
 const DAY_MS = 86_400_000;

@@ -32,6 +32,7 @@ import {
   toWebSpecies,
   type BulooAddressDetail,
   type BulooAppProfile,
+  type BulooBooking,
     type BulooCustomer,
   type BulooGrooms,
 
@@ -425,6 +426,12 @@ export async function getBulooGrooms(customerId: string, petId: string, timeoutM
   return data;
 }
 
+/** The customer's bookings that are still ahead or running, for all pets. Uncached: src/lib/buloo-data.ts caches it. */
+export async function getBulooUpcomingBookings(customerId: string, timeoutMs?: number) {
+  const { data } = await bulooFetch<{ items: BulooBooking[] }>(`/customers/${customerId}/bookings?upcoming=true&limit=100`, { timeoutMs });
+  return data.items || [];
+}
+
 /** Membership cards + benefits of one pet (its own cards and the owner's). Uncached: src/lib/buloo-data.ts caches it. */
 export async function getBulooMemberships(customerId: string, petId: string, timeoutMs?: number) {
   const { data } = await bulooFetch<BulooMemberships>(`/customers/${customerId}/pets/${petId}/memberships`, { timeoutMs });
@@ -545,7 +552,7 @@ export async function updateBulooPet(customerId: string, pet: any, changed: stri
   if (!pet.bulooPetId) return pushPetToBuloo(customerId, pet); // not in Buloo yet (an earlier send failed)
   const shared = changed.filter((k) => (SHARED_PET_FIELDS as readonly string[]).includes(k));
   if (!shared.length) return pet.bulooPetId;
-  const opts = shared.includes("breed") ? await getPetOptions() : null;
+  const opts = shared.includes("breed") || shared.includes("furType") ? await getPetOptions() : null;
   // medical replaces the whole file: start from Buloo's current one
   const medical = shared.includes("allergies") || shared.includes("severeAllergies") || shared.includes("vet") ? (await getBulooPet(customerId, pet.bulooPetId)).medical ?? null : null;
   const body = petPatchBody(pet as WebPet, shared, opts, medical);

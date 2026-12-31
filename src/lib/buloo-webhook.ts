@@ -77,6 +77,7 @@ const tag = {
   pets: (customerId: string) => `buloo:pets:${customerId}`,
   pet: (id: string) => `buloo:pet:${id}`,
   grooms: (petId: string) => `buloo:grooms:${petId}`,
+  bookings: (customerId: string) => `buloo:bookings:${customerId}`,
   memberships: (customerId: string) => `buloo:memberships:${customerId}`,
   slug: (s: string) => `buloo:slug:${s}`,
 };
@@ -150,7 +151,11 @@ async function processEvent(event: BulooWebhookEvent, deps: WebhookDeps) {
       for (const s of await deps.slugsOfPet(pet.id)) deps.revalidate(tag.slug(s));
       return;
     }
+    case "booking.rescheduled":
+      if (d.booking?.customerId) return deps.revalidate(tag.bookings(d.booking.customerId));
+      return deps.log(`${event.type} ${event.id} received without a customer`);
     case "booking.status_changed":
+      if (d.booking?.customerId) deps.revalidate(tag.bookings(d.booking.customerId));
       // a booking holds, uses or releases membership quota
       if (d.booking?.customerId) deps.revalidate(tag.memberships(d.booking.customerId));
       // a finished groom joins the pet's history

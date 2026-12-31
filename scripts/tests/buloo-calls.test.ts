@@ -27,15 +27,21 @@ const { default: User } = await import("../../src/lib/models/User.ts");
 (User as any).findById = () => ({ select: () => ({ lean: async () => ({ bulooCustomerId: CUSTOMER, role: "retail" }) }) });
 const { bulooUpdatePet } = await import("../../src/lib/buloo-pets.ts");
 const { getPets } = await import("../../src/lib/buloo-data.ts");
+const { getNextBookings } = await import("../../src/lib/data/bookings.ts");
 
 let pet: any;
+let bookings: any[] = [];
+let bookingsDown = false;
+let putDown = false;
 let calls: { what: string; body: any }[];
 globalThis.fetch = (async (url: any, init: any = {}) => {
   const method = init.method || "GET";
   const path = String(url).replace("https://buloo.invalid/api", "").replace(CUSTOMER, "C").replace(PET, "P");
   const body = init.body ? JSON.parse(init.body) : undefined;
   calls.push({ what: `${method} ${path}`, body });
-  if (path === "/pet-options") return Response.json({ data: { species: [{ id: "s1", name: "Kucing" }], breeds: [], sizes: [], furTypes: [] } });
+  if (path === "/pet-options") return Response.json({ data: { species: [{ id: "s1", name: "Kucing" }], breeds: [], sizes: [], furTypes: [{ id: "f1", name: "Bulu panjang" }, { id: "f2", name: "Long Hair" }] } });
+  if (path.includes("/bookings")) return bookingsDown ? Response.json({ code: "x" }, { status: 500 }) : Response.json({ data: { items: bookings } });
+  if (method === "PUT" && putDown) return Response.json({ code: "x" }, { status: 500 });
   if (method === "PATCH") Object.assign(pet, body);
   if (method === "PUT") pet.appProfile = body;
   return Response.json({ data: path.includes("include=pets") ? { id: CUSTOMER, name: "Test", pets: [pet] } : pet });
@@ -44,6 +50,8 @@ const done = () => calls.map((c) => c.what);
 
 beforeEach(() => {
   entries.clear();
+  bookings = [];
+  bookingsDown = putDown = false;
   calls = [];
   pet = {
     id: PET, customerId: CUSTOMER, name: "Cici", isActive: true, species: { id: "s1", name: "Kucing" }, breed: null, sex: "female",
@@ -82,4 +90,42 @@ test("allergy edit reads the latest medical file, so what staff added is kept", 
 test("nothing cached: the pet is read once, not twice", async () => {
   await bulooUpdatePet(USER, PET, { allergies: [{ name: "Ayam", severity: "mild" }] });
   assert.deepEqual(done(), ["GET /customers/C?include=pets", "PATCH /customers/C/pets/P"]);
+});
+
+test("food + allergies: pet and app profile are both sent, and the answer has both", async () => {
+  await getPets(CUSTOMER);
+  calls = [];
+  const r = await bulooUpdatePet(USER, PET, { weightKg: "5", note: "Takut petir" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(done().sort(), ["PATCH /customers/C/pets/P", "PUT /customers/C/pets/P/app-profile"]);
+  assert.equal((r.body.data as any).weightKg, 5);
+  assert.equal((r.body.data as any).note, "Takut petir");
+});
+
+test("one of the two writes fails: the save is not reported as done", async () => {
+  await getPets(CUSTOMER);
+  putDown = true;
+  const r = await bulooUpdatePet(USER, PET, { weightKg: "5", note: "x" });
+  assert.equal(r.status, 502);
+});
+
+test("coat type: sent as the preferred Buloo option; one the shop does not have is refused", async () => {
+  await getPets(CUSTOMER);
+  calls = [];
+  assert.equal((await bulooUpdatePet(USER, PET, { furType: "long" })).status, 200);
+  assert.deepEqual(calls.find((c) => c.what.startsWith("PATCH"))!.body, { furType: "f2" });
+  const r = await bulooUpdatePet(USER, PET, { furType: "short" });
+  assert.equal(r.status, 422);
+  assert.deepEqual(r.body.parts, ["furType"]);
+});
+
+test("next up: this pawrent's pets only, soonest first; Buloo down is not 'nothing booked'", async () => {
+  const b = (id: string, petId: string, scheduledAt: string) => ({ id, number: id, status: "confirmed", scheduledAt, pet: { id: petId, name: "Cici" }, branch: { id: "b", name: "Pawship Timur" }, service: { name: "Full Groom" } });
+  bookings = [b("late", PET, "2027-01-05T03:00:00.000Z"), b("soon", PET, "2026-12-31T03:00:00.000Z"), b("other", "x", "2026-12-30T03:00:00.000Z")];
+  const r = await getNextBookings(USER, [PET]);
+  assert.deepEqual((r as any[]).map((x) => x.id), ["soon", "late"]);
+  assert.deepEqual((r as any[])[0], { id: "soon", number: "soon", petId: PET, scheduledAt: "2026-12-31T03:00:00.000Z", service: "Full Groom", branch: "Pawship Timur", status: "confirmed" });
+  entries.clear();
+  bookingsDown = true;
+  assert.equal(await getNextBookings(USER, [PET]), "unavailable");
 });

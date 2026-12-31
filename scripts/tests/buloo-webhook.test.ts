@@ -172,3 +172,11 @@ test("webhook: membership.changed and booking.status_changed → the customer's 
   await send(deps, { id: "evt_m2", type: "booking.status_changed", data: { booking: { id: "b1", petId: "p1", customerId: "c2" } } });
   assert.ok(calls.revalidated.includes("buloo:memberships:c2"));
 });
+
+test("webhook: a booking that changes status or date → the customer's bookings are read again", async () => {
+  const { deps, calls } = fakeDeps();
+  await send(deps, { id: "evt_b1", type: "booking.status_changed", data: { booking: { id: "b1", petId: "p1", customerId: "c1" } } });
+  await send(deps, { id: "evt_b2", type: "booking.rescheduled", data: { booking: { id: "b1", petId: "p1", customerId: "c2" } } });
+  assert.ok(calls.revalidated.includes("buloo:bookings:c1"));
+  assert.ok(calls.revalidated.includes("buloo:bookings:c2"));
+});
