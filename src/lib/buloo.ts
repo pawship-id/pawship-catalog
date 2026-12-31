@@ -17,6 +17,7 @@ import User from "@/lib/models/User";
 import Pet from "@/lib/models/Pet";
 import { rateLimit } from "@/lib/auth-otp";
 import { dataSource } from "@/lib/buloo-rules";
+import type { BulooMemberships } from "@/lib/rewards";
 import {
   SHARED_PET_FIELDS,
   addressLine,
@@ -421,6 +422,12 @@ export async function getBulooPet(customerId: string, petId: string, timeoutMs?:
 /** Finished grooming visits. Uncached: src/lib/buloo-data.ts caches it. */
 export async function getBulooGrooms(customerId: string, petId: string, timeoutMs?: number) {
   const { data } = await bulooFetch<BulooGrooms>(`/customers/${customerId}/pets/${petId}/grooms`, { timeoutMs });
+  return data;
+}
+
+/** Membership cards + benefits of one pet (its own cards and the owner's). Uncached: src/lib/buloo-data.ts caches it. */
+export async function getBulooMemberships(customerId: string, petId: string, timeoutMs?: number) {
+  const { data } = await bulooFetch<BulooMemberships>(`/customers/${customerId}/pets/${petId}/memberships`, { timeoutMs });
   return data;
 }
 

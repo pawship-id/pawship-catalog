@@ -8,11 +8,16 @@ import { getAllProducts } from "@/lib/data/storefront";
 import { enrichProduct } from "@/lib/helpers/product";
 import { visibleProducts } from "@/lib/helpers/product-filter";
 import type { ProductData } from "@/lib/types/product";
-import type { RewardsByPet } from "@/lib/rewards";
+import Pet from "@/lib/models/Pet";
+import { bulooEnabled } from "@/lib/buloo";
+import { getMemberships } from "@/lib/buloo-data";
+import { myCustomerId } from "@/lib/data/pets";
+import { cardsFromBuloo, type RewardsByPet } from "@/lib/rewards";
 
 /**
  * Data for the logged-in home (design `home`, review BO P0-1) that lives in
- * Pawship. Grooming bookings, membership and points come from Buloo later.
+ * Pawship, plus the membership cards read from Buloo. Grooming bookings and
+ * points come from Buloo later.
  */
 
 export type NextStay = {
@@ -79,10 +84,38 @@ export async function getFitsShelf(size: string, region: { country: string; curr
 }
 
 /**
- * Membership, quota, stamps and streak per pet (Rewards card). They live in
- * Buloo; until it is linked (O-12, see lib/buloo.ts) this returns null and the
- * card shows "coming soon" rather than invented numbers.
+ * Membership cards + benefits per pet, read from Buloo (Rewards card). Never
+ * throws: a pet that cannot be read is "unavailable", a pet that is not in
+ * Buloo is left out.
  */
-export async function getRewards(_userId: string): Promise<RewardsByPet> {
-  return null;
+export async function getRewards(userId: string, petIds: string[]): Promise<RewardsByPet> {
+  const out: RewardsByPet = {};
+  if (!bulooEnabled() || !petIds.length) return out;
+  try {
+    const { customerId } = await myCustomerId(userId);
+    if (!customerId) return out;
+    // website pet id → Buloo pet id (the same id in buloo mode)
+    const ids: [string, string][] =
+      dataSource() === "buloo"
+        ? petIds.map((id) => [id, id])
+        : (await Pet.find({ _id: { $in: petIds }, ownerId: userId, bulooPetId: { $type: "string" } }).select("bulooPetId").lean()).map((p) => [
+            String(p._id),
+            p.bulooPetId as string,
+          ]);
+    await Promise.all(
+      ids.map(async ([id, bulooPetId]) => {
+        try {
+          out[id] = { cards: cardsFromBuloo(await getMemberships(customerId, bulooPetId)) };
+        } catch (e: any) {
+          if (e?.status === 404) return; // not this customer's pet in Buloo (any more)
+          console.warn("[buloo] memberships:", e?.message || e);
+          out[id] = "unavailable";
+        }
+      }),
+    );
+  } catch (e: any) {
+    console.warn("[buloo] rewards:", e?.message || e);
+    for (const id of petIds) out[id] ??= "unavailable";
+  }
+  return out;
 }
