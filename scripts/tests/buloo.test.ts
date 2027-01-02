@@ -15,7 +15,9 @@ import {
   vaccinesWithoutDate,
   webAddressFromBuloo,
   decideLookup,
+  findFurType,
   gapFields,
+  toWebFur,
   petCreateBody,
   petPatchBody,
   planPetLinks,
@@ -374,4 +376,14 @@ test("allergies: the owner's level reaches Buloo, staff notes stay, no level →
   assert.deepEqual(petPatchErrors({ allergies: [{ name: "Ayam", severity: "" }] }), { allergies: "allergyLevel" });
   assert.deepEqual(petPatchErrors({ allergies: [] }), {});
   assert.deepEqual(sanitizePetPatch({ allergies: ["Ayam"] }).set, { allergies: ["Ayam"] }); // older open pages
+});
+
+test("coat type: the preferred of two same options, else the other; staff's choice reads back", () => {
+  const both = { ...OPTS, furTypes: [{ id: "id-long", name: "Bulu panjang" }, { id: "en-long", name: "Long Hair" }] };
+  assert.equal(findFurType(both, "long")?.id, "en-long");
+  assert.equal(findFurType({ ...OPTS, furTypes: both.furTypes.slice(0, 1) }, "long")?.id, "id-long");
+  assert.equal(findFurType(both, "short"), undefined);
+  assert.equal(toWebFur("Bulu panjang"), "long");
+  assert.equal(petCreateBody({ name: "A", species: "dog", furType: "long" }, both).furType, "en-long");
+  assert.equal(petViewFromBuloo(remote({ furType: { id: "x", name: "Short Hair" } }))!.furType, "short");
 });

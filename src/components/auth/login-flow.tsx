@@ -12,7 +12,8 @@ import { FIRST_GROOM_PROMO } from "@/lib/data/services";
 import { WA_VERIFICATION } from "@/lib/auth-config";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
-import { parseWeight } from "@/lib/pets";
+import FurField from "@/components/pets/fur-field";
+import { parseWeight, type FurType } from "@/lib/pets";
 
 /**
  * Log in / sign up (LL-044, LL-050 … LL-053), one page, one step at a time:
@@ -404,6 +405,7 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"dog" | "cat" | null>(null);
   const [weight, setWeight] = useState("");
+  const [fur, setFur] = useState<FurType | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const kg = parseWeight(weight);
@@ -413,7 +415,7 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
     e.preventDefault();
     if (!name.trim() || !species || (weight.trim() && kg === null)) return;
     setBusy(true);
-    const res = await post("/api/public/pets", { name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}) });
+    const res = await post("/api/public/pets", { name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}), ...(fur ? { furType: fur } : {}) });
     setBusy(false);
     if (!res.success) {
       // LL-046 (BULOO_DATA_SOURCE=buloo): the pet goes straight to Buloo; say why it did not
@@ -450,6 +452,9 @@ function PetStep({ onSaved }: { onSaved: (name: string | null) => void }) {
       ) : (
         <p id="pw-hint" className="mb-4 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
       )}
+      <div className="mb-4">
+        <FurField value={fur} onChange={setFur} labelClass={LABEL} />
+      </div>
       <ErrorLine text={error} />
       <button className={BTN} disabled={busy || !name.trim() || !species || (!!weight.trim() && kg === null)}>{busy ? t("common.saving") : t("common.save")}</button>
       <button type="button" onClick={() => onSaved(null)} className="mt-1 block min-h-12 w-full text-center text-[13.5px] font-extrabold text-coral-dark">

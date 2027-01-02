@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Check } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { showEarnPoints } from "@/lib/rewards";
+import { useCurrency } from "@/context/CurrencyContext";
 import { useT } from "@/context/LanguageContext";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { readLines } from "@/lib/helpers/cart-storage";
@@ -87,6 +89,7 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState<AddedItem | null>(null);
   const { status } = useSession();
+  const { market } = useCurrency();
   const t = useT();
 
   const refresh = useCallback(() => setCount(readLines("cart").length), []);
@@ -157,7 +160,7 @@ export function CartUIProvider({ children }: { children: ReactNode }) {
             {/* design `pd` cart sheet: guests see the login nudge under Checkout (review BO P1-5) */}
             <div className="mt-2.5 grid gap-0.5 text-center text-xs text-ink-3">
               <span>{t("cart.guest")}</span>
-              {status === "unauthenticated" && (
+              {showEarnPoints(market, status) && (
                 <Link href="/login?callbackUrl=/cart" onClick={() => setOpen(false)} className="text-[12.5px] font-extrabold text-coral-dark">
                   {t("cart.earnPoints")}
                 </Link>

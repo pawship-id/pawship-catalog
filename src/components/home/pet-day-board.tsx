@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight } from "lucide-react";
@@ -12,14 +12,16 @@ import { BOOKING_WA } from "@/lib/data/services";
 import { titleCase, waLink } from "@/lib/helpers/storefront";
 import { ageText, daysToBirthday, daysUntil, tagLabel, type PetView } from "@/lib/pets";
 import type { LastItem, NextStay } from "@/lib/data/home";
+import type { NextBooking, NextBookings } from "@/lib/data/bookings";
 import type { ProductData } from "@/lib/types/product";
-import { STAMPS_FOR_GIFT, TIER_LABEL, type PetRewards, type RewardsByPet } from "@/lib/rewards";
+import { STAMPS_FOR_GIFT, type MemberCard, type PetRewards, type RewardsByPet } from "@/lib/rewards";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 
 /**
  * The pet part of the logged-in home (design `home`). One chosen pet drives
  * every block below the pets row, as in the design (tap Mochi / Bento):
- *   "<pet>'s day" → Next up (that pet's next stay) → Shop for <pet> (fits its size).
+ *   "<pet>'s day" → Next up (that pet's next booking or stay) → Shop for <pet> (fits its size).
  * The day lists walks, meals and meds by time from the profile; anything
  * earlier than now (Surabaya time) is ticked ✓.
  */
@@ -47,15 +49,18 @@ const fmt = (iso: string, lang: Lang, o: Intl.DateTimeFormatOptions) =>
 export default function PetDashboard({
   pets,
   stays,
+  bookings,
   last,
   shelves,
   rewards,
 }: {
   pets: PetView[];
   stays: NextStay[];
+  /** grooming (and other) bookings from Buloo; streamed, never rejects */
+  bookings: Promise<NextBookings>;
   last: LastItem | null;
-  /** membership/stamps/streak per pet from Buloo; null until it is linked */
-  rewards: RewardsByPet;
+  /** membership cards per pet from Buloo; streamed, never rejects */
+  rewards: Promise<RewardsByPet>;
   /** products that fit, per pet size ("S" → […]) */
   shelves: Record<string, ProductData[]>;
 }) {
@@ -98,13 +103,19 @@ export default function PetDashboard({
               <DayCard key={pet._id} pet={pet} now={now} t={t} lang={lang} />
             </div>
             <div className="lg:flex lg:flex-col">
-              <NextUp stay={stay} pet={pet} t={t} lang={lang} />
+              <NextUp title={t("home.next.title")}>
+                <Suspense fallback={<div aria-hidden className="h-[92px] animate-pulse rounded-3xl bg-line/70 motion-reduce:animate-none" />}>
+                  <NextUpBody stay={stay} bookings={bookings} pet={pet} t={t} lang={lang} />
+                </Suspense>
+              </NextUp>
             </div>
           </div>
 
           {/* Rewards: the chosen pet's card */}
           <SecHead title={t("home.rw.title")} />
-          <RewardsCard pet={pet} data={rewards ? rewards[pet._id] || { quotas: [], stamps: 0, streakMonths: 0 } : null} t={t} lang={lang} />
+          <Suspense fallback={<RewardsSkeleton />}>
+            <RewardsCard pet={pet} rewards={rewards} t={t} lang={lang} />
+          </Suspense>
 
           {/* Shop for <pet> */}
           <SecHead title={t("home.shopFor", { name: pet.name })} href={pet.size ? `/catalog?size=${encodeURIComponent(pet.size)}` : "/catalog"} link={t("common.seeAll")} />
@@ -234,52 +245,93 @@ function DayCard({ pet, now, t, lang }: { pet: PetView; now: string | null; t: T
   );
 }
 
-/** "Next up" for the chosen pet: its next hotel stay (grooming bookings join when Buloo is linked), or a nudge to book. */
-function NextUp({ stay, pet, t, lang }: { stay: NextStay | null; pet: PetView; t: Tr; lang: Lang }) {
+/** "Next up" block: one card with the title inside on desktop, level with "<pet>'s day" next to it. */
+function NextUp({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    // desktop: one card with the title inside, level with "<pet>'s day" next to it
     <div className="lg:mt-3 lg:flex-1 lg:rounded-3xl lg:border lg:border-line lg:bg-white lg:p-4">
-      <h2 className="mb-2.5 mt-5 font-display text-lg font-extrabold text-ink lg:mb-3 lg:mt-0">{t("home.next.title")}</h2>
-      {stay ? (
-        <Link href="/hotel" className="flex items-center gap-3.5 rounded-3xl border border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0">
-          <span className="w-[58px] shrink-0 rounded-2xl bg-coral py-2 text-center text-white">
-            <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(stay.checkIn, lang, { weekday: "short" }).replace(".", "")}</small>
-            <b className="block font-display text-[26px] leading-none">{fmt(stay.checkIn, lang, { day: "numeric" })}</b>
-            <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(stay.checkIn, lang, { month: "short" }).replace(".", "")}</small>
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="line-clamp-2 block text-[15px] leading-snug text-ink">{t("home.next.hotel", { pets: stay.petNames.join(" & ") })}</b>
-            <span className="block text-xs text-ink-3">{t("home.next.nights", { n: stay.nights })}</span>
-            <span className="block text-xs text-ink-3">#{stay.ref}</span>
-          </span>
-          <span
-            className={
-              stay.status === "confirmed"
-                ? "shrink-0 rounded-full bg-[#BFE6D3] px-2.5 py-1 text-[11.5px] font-bold text-[#2F7A57]"
-                : "shrink-0 rounded-full bg-[#FFE3A6] px-2.5 py-1 text-[11.5px] font-bold text-[#7a5200]"
-            }
-          >
-            {stay.status === "confirmed" ? t("home.next.confirmed") : t("home.next.requested")}
-          </span>
-        </Link>
-      ) : (
-        <div className="flex items-center gap-3.5 rounded-3xl border border-dashed border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0">
-          <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl bg-blush text-2xl" aria-hidden>
-            ✂️
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="block text-sm text-ink">{t("home.next.none")}</b>
-            <span className="block text-xs text-ink-3">{t("home.next.noneSub", { name: pet.name })}</span>
-          </span>
-          <ServiceAction
-            waHref={waLink(t("home.next.waGroom", { name: pet.name }), BOOKING_WA)}
-            gateTitle="svc.gate.groom.title"
-            className="shrink-0 rounded-full bg-coral px-3.5 py-2 text-xs font-extrabold text-white"
-          >
-            {t("home.next.book")}
-          </ServiceAction>
-        </div>
-      )}
+      <h2 className="mb-2.5 mt-5 font-display text-lg font-extrabold text-ink lg:mb-3 lg:mt-0">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+const NEXT_CARD = "flex items-center gap-3.5 rounded-3xl border border-line bg-white p-4 lg:rounded-none lg:border-0 lg:p-0";
+const BOOKING_STATUS: Record<string, MessageKey> = {
+  requested: "home.next.requested",
+  confirmed: "home.next.confirmed",
+  pickup: "home.next.pickup",
+  arrived: "home.next.arrived",
+  in_progress: "home.next.inProgress",
+};
+
+function DateBox({ iso, lang }: { iso: string; lang: Lang }) {
+  return (
+    <span className="w-[58px] shrink-0 rounded-2xl bg-coral py-2 text-center text-white">
+      <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(iso, lang, { weekday: "short" }).replace(".", "")}</small>
+      <b className="block font-display text-[26px] leading-none">{fmt(iso, lang, { day: "numeric" })}</b>
+      <small className="block text-[10px] font-extrabold uppercase tracking-[.08em] opacity-85">{fmt(iso, lang, { month: "short" }).replace(".", "")}</small>
+    </span>
+  );
+}
+
+function StatusPill({ waiting, children }: { waiting: boolean; children: React.ReactNode }) {
+  return (
+    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold", waiting ? "bg-[#FFE3A6] text-[#7a5200]" : "bg-[#BFE6D3] text-[#2F7A57]")}>{children}</span>
+  );
+}
+
+function BookingCard({ b, t, lang }: { b: NextBooking; t: Tr; lang: Lang }) {
+  const status = BOOKING_STATUS[b.status];
+  const time = fmt(b.scheduledAt, lang, { hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className={NEXT_CARD}>
+      <DateBox iso={b.scheduledAt} lang={lang} />
+      <span className="min-w-0 flex-1">
+        <b className="line-clamp-2 block text-[15px] leading-snug text-ink">{b.service || t("home.next.groom")}</b>
+        <span className="block text-xs text-ink-3">{[time, b.branch].filter(Boolean).join(" · ")}</span>
+        {b.number && <span className="block text-xs text-ink-3">#{b.number}</span>}
+      </span>
+      {status && <StatusPill waiting={b.status === "requested"}>{t(status)}</StatusPill>}
+    </div>
+  );
+}
+
+/** The chosen pet's next booking (Buloo) or hotel stay (website), whichever comes first; else a nudge to book. */
+function NextUpBody({ stay, bookings, pet, t, lang }: { stay: NextStay | null; bookings: Promise<NextBookings>; pet: PetView; t: Tr; lang: Lang }) {
+  const all = use(bookings);
+  const booking = all === "unavailable" ? undefined : all.find((b) => b.petId === pet._id);
+  if (booking && (!stay || booking.scheduledAt <= stay.checkIn)) return <BookingCard b={booking} t={t} lang={lang} />;
+  if (stay) {
+    return (
+      <Link href="/hotel" className={NEXT_CARD}>
+        <DateBox iso={stay.checkIn} lang={lang} />
+        <span className="min-w-0 flex-1">
+          <b className="line-clamp-2 block text-[15px] leading-snug text-ink">{t("home.next.hotel", { pets: stay.petNames.join(" & ") })}</b>
+          <span className="block text-xs text-ink-3">{t("home.next.nights", { n: stay.nights })}</span>
+          <span className="block text-xs text-ink-3">#{stay.ref}</span>
+        </span>
+        <StatusPill waiting={stay.status !== "confirmed"}>{stay.status === "confirmed" ? t("home.next.confirmed") : t("home.next.requested")}</StatusPill>
+      </Link>
+    );
+  }
+  // Buloo could not be read: never "nothing booked", there may be a booking
+  if (all === "unavailable") return <p role="status" className={cn(NEXT_CARD, "text-[13px] text-ink-3")}>{t("home.next.err")}</p>;
+  return (
+    <div className={cn(NEXT_CARD, "border-dashed")}>
+      <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl bg-blush text-2xl" aria-hidden>
+        ✂️
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="block text-sm text-ink">{t("home.next.none")}</b>
+        <span className="block text-xs text-ink-3">{t("home.next.noneSub", { name: pet.name })}</span>
+      </span>
+      <ServiceAction
+        waHref={waLink(t("home.next.waGroom", { name: pet.name }), BOOKING_WA)}
+        gateTitle="svc.gate.groom.title"
+        className="shrink-0 rounded-full bg-coral px-3.5 py-2 text-xs font-extrabold text-white"
+      >
+        {t("home.next.book")}
+      </ServiceAction>
     </div>
   );
 }
@@ -313,51 +365,84 @@ const Paw = ({ on }: { on: boolean }) => (
   </svg>
 );
 
-/**
- * Rewards card for the chosen pet (design `memCard`): membership quotas,
- * stamps x/10 and groom streak. `data` null = Buloo not linked yet → the same
- * card in a "coming soon" state, never invented numbers.
- */
-function RewardsCard({ pet, data, t, lang }: { pet: PetView; data: PetRewards | null; t: Tr; lang: Lang }) {
-  const head = (right: React.ReactNode, badge?: React.ReactNode) => (
+const PILL = "shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold";
+
+/** While the membership is read from Buloo. */
+function RewardsSkeleton() {
+  return (
+    <div className="rounded-3xl border border-line bg-white p-4" aria-hidden>
+      <div className="flex animate-pulse items-center gap-3">
+        <span className="size-[46px] rounded-full bg-line" />
+        <span className="h-5 w-40 rounded-full bg-line" />
+      </div>
+      <div className="mt-3.5 h-[76px] animate-pulse rounded-2xl bg-cream" />
+    </div>
+  );
+}
+
+/** Stamps are not in Buloo yet: an empty card marked "soon", never invented numbers. */
+function StampsSoon({ t }: { t: Tr }) {
+  return (
+    <div className="mt-3 border-t border-dashed border-line pt-3">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <span className="text-[11.5px] font-bold text-ink-3">{t("home.rw.stampCard")}</span>
+        <span className={cn(PILL, "bg-[#CFE3FF] text-[#1d4f91]")}>{t("home.rw.soon")}</span>
+      </div>
+      <div className="flex gap-1">
+        {Array.from({ length: STAMPS_FOR_GIFT }, (_, i) => (
+          <Paw key={i} on={false} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Rewards of the chosen pet: its membership cards and benefits from Buloo (read only). */
+function RewardsCard({ pet, rewards, t, lang }: { pet: PetView; rewards: Promise<RewardsByPet>; t: Tr; lang: Lang }) {
+  const data = use(rewards)[pet._id] as PetRewards | undefined;
+  const head = (right?: React.ReactNode) => (
     <div className="flex items-center gap-3">
       <PetAvatar pet={pet} size={46} className="ring-2 ring-[#F8DCD9]" />
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        {badge}
-        <b className="font-display text-lg font-extrabold leading-tight text-ink">{t("home.rw.grooms", { name: pet.name })}</b>
-      </div>
+      <b className="min-w-0 flex-1 font-display text-lg font-extrabold leading-tight text-ink">{t("home.rw.grooms", { name: pet.name })}</b>
       {right}
     </div>
   );
+  const askButton = (label: string, message: string) => (
+    <a
+      href={waLink(message, BOOKING_WA)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-line bg-white text-[13px] font-bold text-ink"
+    >
+      {label}
+    </a>
+  );
 
-  // not linked yet
+  // this pet (or the account) is not linked to Buloo yet
   if (!data) {
     return (
       <div className="rounded-3xl border border-line bg-white p-4">
-        {head(<span className="shrink-0 rounded-full bg-[#CFE3FF] px-2.5 py-1 text-[11.5px] font-bold text-[#1d4f91]">{t("home.rw.soon")}</span>)}
-        <p className="mt-3 text-[13px] leading-snug text-ink-3">{t("home.rw.soonBody")}</p>
-        <div className="mt-3 border-t border-dashed border-line pt-3">
-          <span className="mb-1.5 block text-[11.5px] font-bold text-ink-3">{t("home.rw.stampCard")}</span>
-          <div className="flex gap-1">
-            {Array.from({ length: STAMPS_FOR_GIFT }, (_, i) => (
-              <Paw key={i} on={false} />
-            ))}
-          </div>
-          <a
-            href={waLink(t("home.rw.waAsk", { name: pet.name }), BOOKING_WA)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-line bg-white text-[13px] font-bold text-ink"
-          >
-            {t("home.rw.ask")}
-          </a>
-        </div>
+        {head(<span className={cn(PILL, "bg-cream text-ink-3")}>{t("home.rw.notLinked")}</span>)}
+        <p className="mt-3 text-[13px] leading-snug text-ink-3">{t("home.rw.notLinkedBody")}</p>
+        <StampsSoon t={t} />
+        {askButton(t("home.rw.ask"), t("home.rw.waAsk", { name: pet.name }))}
+      </div>
+    );
+  }
+
+  if (data === "unavailable") {
+    return (
+      <div className="rounded-3xl border border-line bg-white p-4">
+        {head()}
+        <p role="status" className="mt-3 text-[13px] leading-snug text-ink-3">
+          {t("home.rw.unavailable")}
+        </p>
       </div>
     );
   }
 
   // linked, but this pet has no membership card
-  if (!data.tier) {
+  if (!data.cards.length) {
     return (
       <div className="flex items-center gap-3 rounded-3xl border border-line bg-white p-4">
         <PetAvatar pet={pet} size={44} />
@@ -377,44 +462,93 @@ function RewardsCard({ pet, data, t, lang }: { pet: PetView; data: PetRewards | 
     );
   }
 
-  const tier = TIER_LABEL[data.tier];
+  const renew = data.cards.find((c) => c.status === "expired" || c.endsInDays !== undefined);
   return (
     <div className="rounded-3xl border border-line bg-white p-4">
-      {head(
-        data.until ? <span className="shrink-0 text-xs font-medium text-ink-3">{t("home.rw.until", { date: fmt(data.until, lang, { day: "numeric", month: "short" }) })}</span> : null,
-        <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-ink px-2.5 text-[10px] font-extrabold tracking-[.1em] text-white">
-          <span aria-hidden>{tier.icon}</span>
-          {tier.name}
-        </span>,
+      {head()}
+      {data.cards.map((c, i) => (
+        <MembershipCard key={c.id} card={c} first={i === 0} t={t} lang={lang} />
+      ))}
+      <StampsSoon t={t} />
+      {renew && askButton(t("home.rw.renew"), t("home.rw.waRenew", { plan: renew.name, name: pet.name }))}
+    </div>
+  );
+}
+
+/** One card: tier, validity, then benefits (counters first, then member discounts and perks). */
+function MembershipCard({ card, first, t, lang }: { card: MemberCard; first: boolean; t: Tr; lang: Lang }) {
+  const date = (iso: string) => fmt(iso, lang, { day: "numeric", month: "short", year: "numeric" });
+  const [text, tone] = ((): [string | null, string] => {
+    const grey = "bg-cream text-ink-3";
+    const butter = "bg-[#FFE3A6] text-[#7a5200]";
+    switch (card.status) {
+      case "scheduled":
+        return [card.start ? t("home.rw.starts", { date: date(card.start) }) : null, grey];
+      case "paused":
+        return [card.pausedUntil ? t("home.rw.pausedUntil", { date: date(card.pausedUntil) }) : t("home.rw.paused"), butter];
+      case "awaiting_payment":
+        return [t("home.rw.awaitingPayment"), butter];
+      case "expired":
+        return [card.until ? t("home.rw.ended", { date: date(card.until) }) : null, grey];
+      default:
+        return [card.until ? t("home.rw.until", { date: date(card.until) }) : null, card.endsInDays !== undefined ? butter : grey];
+    }
+  })();
+  // an ended card has nothing left to use: no "1 of 2 left" on it
+  const benefits = card.status === "expired" ? [] : card.benefits;
+  const counted = benefits.filter((b) => b.quota);
+  const open = benefits.filter((b) => !b.quota);
+  const usable = card.status === "active";
+  return (
+    <section className={cn("mt-3.5", !first && "border-t border-dashed border-line pt-3.5")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-ink px-2.5 text-[11px] font-extrabold tracking-[.1em] text-white">
+          <span aria-hidden>{card.icon}</span>
+          {card.name}
+        </span>
+        {text && <span className={cn(PILL, tone)}>{text}</span>}
+      </div>
+      {(card.number || card.shared) && (
+        <p className="mt-1.5 text-xs text-ink-3">{[card.number, card.shared && t("home.rw.shared")].filter(Boolean).join(" · ")}</p>
       )}
-      {data.quotas.length > 0 && (
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-          {data.quotas.map((q) => (
-            <div key={q.name} className="rounded-2xl bg-cream px-3 py-2.5">
-              <span className="block text-[11.5px] font-bold text-ink-3">{q.name}</span>
-              <div className="my-1.5 flex gap-1">
-                {Array.from({ length: q.total }, (_, i) => (
-                  <i key={i} className={cn("h-1.5 flex-1 rounded-full", i < q.left ? "bg-coral" : "bg-line")} />
-                ))}
-              </div>
-              <b className="font-display text-[15px] font-extrabold text-ink">{t("home.rw.left", { left: q.left, total: q.total })}</b>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-dashed border-line pt-3">
-        <div className="min-w-0">
-          <span className="mb-1.5 block text-[11.5px] font-bold text-ink-3">{t("home.rw.stamps", { n: Math.min(data.stamps, STAMPS_FOR_GIFT) })}</span>
-          <div className="flex gap-[3px]">
-            {Array.from({ length: STAMPS_FOR_GIFT }, (_, i) => (
-              <Paw key={i} on={i < data.stamps} />
+      <div className={cn(!usable && "opacity-60")}>
+        {counted.length > 0 && (
+          <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {counted.map((b) => {
+              const q = b.quota!;
+              return (
+                <li key={b.id} className="rounded-2xl bg-cream px-3 py-2.5">
+                  <span className="block text-[12.5px] font-bold text-ink-2">{b.label}</span>
+                  <span className="my-2 block h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+                    <i className="block h-full rounded-full bg-coral" style={{ width: `${Math.min(100, (q.left / q.total) * 100)}%` }} />
+                  </span>
+                  <b className="block font-display text-[15px] font-extrabold text-ink">{t("home.rw.left", { left: q.left, total: q.total })}</b>
+                  {q.reserved > 0 && <span className="block text-xs text-ink-3">{t("home.rw.reserved", { n: q.reserved })}</span>}
+                  {/* no refill after the card has ended */}
+                  {usable && q.resetsAt && (!card.until || q.resetsAt < card.until) && (
+                    <span className="block text-xs text-ink-3">{t("home.rw.resets", { date: date(q.resetsAt) })}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {open.length > 0 && (
+          <ul className="mt-3 grid gap-1.5">
+            {open.map((b) => (
+              <li key={b.id} className="flex gap-2 text-[13px] leading-snug text-ink">
+                <span className="font-bold text-[#2F7A57]" aria-hidden>
+                  ✓
+                </span>
+                <span className="min-w-0">
+                  {b.label}
+                  {b.summary && b.summary !== b.label && <span className="block text-xs text-ink-3">{b.summary}</span>}
+                </span>
+              </li>
             ))}
-          </div>
-        </div>
-        {data.streakMonths > 0 && (
-          <span className="shrink-0 rounded-full bg-[#FFE3A6] px-2.5 py-1 text-[11.5px] font-bold text-[#7a5200]">{t("home.rw.streak", { n: data.streakMonths })}</span>
+          </ul>
         )}
       </div>
-    </div>
+    </section>
   );
 }

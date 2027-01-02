@@ -8,6 +8,7 @@ import BottomSheet from "@/components/site/bottom-sheet";
 import PetAvatar from "./pet-avatar";
 import PhotoCrop from "./photo-crop";
 import AllergiesField, { allergyPatch, allergyRows } from "./allergies-field";
+import FurField from "./fur-field";
 import TimesField from "./times-field";
 import WeightReminder from "./weight-reminder";
 import { prepareUploadPhoto } from "@/lib/image-upload";
@@ -94,7 +95,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
 
   const flash = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(""), 2200);
+    // long explanations (why a pet cannot be removed) need time to read
+    window.setTimeout(() => setToast((now) => (now === msg ? "" : now)), Math.max(2200, msg.length * 60));
   };
 
   const save: Save = async (patch) => {
@@ -164,6 +166,10 @@ export default function PetProfile({ initial }: { initial: PetView }) {
     switch (body?.code) {
       case "pet_has_open_booking":
         return t("pets.openBooking", { name: pet.name, bookings: (body.bookings || []).map((b: any) => b.number).filter(Boolean).join(", ") || "-" });
+      case "pet_has_active_membership": {
+        const cards = (body.memberships || []).map((m: any) => (m.until ? `${m.name} ${t("home.rw.until", { date: fmtDate(m.until) })}` : m.name)).join(", ");
+        return t("pets.activeMembership", { name: pet.name, cards: cards || "Membership" });
+      }
       case "vaccine_needs_date":
         return t("pets.vaccineNeedsDate", { list: (body.vaccines || []).join(", ") });
       case "invalid_fields":
@@ -203,7 +209,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const tags = [...(pet.personality || []), ...(pet.loves || []), ...(pet.careful || [])];
+  const tags = [...(pet.personality || []), ...(pet.loves || [])];
+  const careful = pet.careful || [];
 
   return (
     <div className="mx-auto w-full max-w-[640px] px-4 pb-10 pt-3">
@@ -265,6 +272,17 @@ export default function PetProfile({ initial }: { initial: PetView }) {
           {t("pets.addTraits", { name: pet.name })}
         </button>
       </div>
+      {/* a warning, not something the pet likes: own line, own label, own colour */}
+      {careful.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <span className="text-[13px] font-bold text-[#7a5200]">⚠️ {t("pets.like.careful")}</span>
+          {careful.map((tag) => (
+            <span key={tag} className="rounded-full bg-[#FFE3A6] px-3 py-1.5 text-[13px] font-semibold text-[#7a5200]">
+              {tagLabel(tag, lang)}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* profile meter */}
       <div className="mt-4 rounded-2xl bg-white p-3.5">
@@ -308,6 +326,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
               [t("pets.birthday"), fmtDate(pet.birthDate)],
               [t("pets.weight"), pet.weightKg ? decimalText(pet.weightKg, lang) : ""],
               [t("pets.size"), pet.size],
+              [t("pets.fur"), pet.furType && t(`pets.fur.${pet.furType}`)],
               [t("pets.since"), fmtMonth(since)],
             ]}
             empty={t("pets.notSet")}
@@ -332,7 +351,9 @@ export default function PetProfile({ initial }: { initial: PetView }) {
             rows={[
               ...(pet.vaccines || []).map((v) => {
                 const n = daysUntil(v.due);
-                return [v.name, v.due ? `${t("pets.due", { d: fmtDate(v.due) })}${n !== null && n < 0 ? " ⚠️" : ""}` : v.given ? t("pets.given", { d: fmtDate(v.given) }) : ""] as [string, string];
+                const given = v.given && t("pets.given", { d: fmtDate(v.given) });
+                const due = v.due && `${t("pets.due", { d: fmtDate(v.due) })}${n !== null && n < 0 ? " ⚠️" : ""}`;
+                return [v.name, [given, due].filter(Boolean).join("\n")] as [string, string];
               }),
               [t("pets.allergies"), allergyRows(pet).map((a) => (a.severity === "severe" ? `${a.name} (${t("pets.allergy.severe").toLowerCase()}) ⚠️` : a.name)).join(", ")],
               [t("pets.meds"), [pet.meds, pet.meds && pet.medsTime].filter(Boolean).join(" · ")],
@@ -396,7 +417,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
         role="status"
         aria-live="polite"
         className={cn(
-          "pointer-events-none fixed inset-x-0 bottom-28 z-50 mx-auto w-max rounded-full bg-ink px-4 py-2 text-sm font-bold text-white transition-opacity lg:bottom-10",
+          "pointer-events-none fixed inset-x-0 bottom-28 z-50 mx-auto w-max max-w-[min(calc(100%-2rem),480px)] rounded-[20px] bg-ink px-4 py-2 text-center text-sm font-bold text-white transition-opacity lg:bottom-10",
           toast ? "opacity-100" : "opacity-0",
         )}
       >
@@ -423,7 +444,7 @@ function Rows({
         {rows.map(([label, value], i) => (
           <div key={`${label}-${i}`}>
             <dt className="text-xs font-semibold text-ink-3">{label}</dt>
-            <dd className={cn("text-[15px] font-bold", value ? "text-ink" : "text-ink-3/70")}>{value || empty}</dd>
+            <dd className={cn("whitespace-pre-line text-[15px] font-bold", value ? "text-ink" : "text-ink-3/70")}>{value || empty}</dd>
           </div>
         ))}
       </dl>
@@ -463,6 +484,7 @@ function EditSheet({
     birthDate: pet.birthDate ? pet.birthDate.slice(0, 10) : "",
     weightKg: pet.weightKg ? decimalText(pet.weightKg, lang) : "",
     size: pet.size || "",
+    furType: pet.furType || ("" as const),
     note: pet.note || "",
     foodMain: pet.food?.main || "",
     foodPortion: pet.food?.portion || "",
@@ -484,7 +506,7 @@ function EditSheet({
   const submit = async () => {
     const patch: Record<string, unknown> =
       tab === "about"
-        ? { name: f.name, breed: f.breed, sex: f.sex, birthDate: f.birthDate, weightKg: f.weightKg, size: f.size, note: f.note }
+        ? { name: f.name, breed: f.breed, sex: f.sex, birthDate: f.birthDate, weightKg: f.weightKg, size: f.size, furType: f.furType, note: f.note }
         : tab === "food"
           ? { food: { main: f.foodMain, portion: f.foodPortion, times: filled(f.foodTimes), treats: f.foodTreats }, walks: filled(f.walks), allergies: allergyPatch(f.allergies) }
           : tab === "health"
@@ -584,6 +606,7 @@ function EditSheet({
               </div>
             </div>
             {sizePicker}
+            <FurField value={f.furType} onChange={(v) => set("furType", v)} labelClass={LABEL} />
             <label className={LABEL} htmlFor="pe-note">{t("pets.note")}</label>
             <textarea id="pe-note" rows={2} maxLength={300} className={cn(INPUT, "h-auto py-3")} value={f.note} onChange={(e) => set("note", e.target.value)} />
           </>
@@ -739,7 +762,7 @@ function TagsSheet({ pet, onClose, onSave }: { pet: PetView; onClose: () => void
                       type="button"
                       aria-pressed={on}
                       onClick={() => toggle(k, tag)}
-                      className={cn("min-h-9 rounded-full px-3 text-[13px] font-semibold", on ? "bg-coral text-white" : "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-line)]")}
+                      className={cn("min-h-9 rounded-full px-3 text-[13px] font-semibold", on ? (k === "careful" ? "bg-[#FFE3A6] text-[#7a5200] shadow-[inset_0_0_0_1.5px_#7a5200]" : "bg-coral text-white") : "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-line)]")}
                     >
                       {tagLabel(tag, lang)}
                     </button>

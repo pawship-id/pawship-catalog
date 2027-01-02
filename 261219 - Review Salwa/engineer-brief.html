@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawship app engineer brief</title>
+<meta name="claude:search" content="An engineer brief comparing a built pet-care customer app with its approved design. It shows a map of every designed screen marked built, partly built or missing, then a prioritised fix list and a tickable acceptance checklist. Coral and white, like a product spec or QA review.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1312);--ink:light-dark(#2a1d1b,#f6ebe8);--mute:light-dark(#6d5d5a,#b9a7a3);
+--coral:#D9655F;--coralInk:light-dark(#b8443e,#f08e88);--blush:light-dark(#fbe9e6,#2c1d1b);--line:light-dark(#efdcd8,#3a2a27);
+--ok:light-dark(#1f7a4d,#6fd3a0);--okBg:light-dark(#e3f4ea,#16291f);--part:light-dark(#8a5a00,#f2c35b);--partBg:light-dark(#fdf1d6,#2c2412);--miss:light-dark(#b3261e,#ff8d86);--missBg:light-dark(#fde3e1,#331a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--coral);color:#fff}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 14px;font-weight:800;max-width:22ch}
+h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px;font-weight:800}
+h3{font-size:18px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;max-width:62ch}
+.meta{font-size:14px;opacity:.9}
+header a{color:#fff}
+a{color:var(--coralInk)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px;padding:8px 12px;border-radius:99px;background:var(--blush)}
+.scroll{overflow-x:auto}
+@media(max-width:900px){nav.scroll{position:static}}
+.do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin-top:22px}
+.do div{background:rgba(255,255,255,.16);border-radius:14px;padding:14px 16px}
+.do b{display:block;font-size:24px;line-height:1.1}
+/* screen map */
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;margin-top:18px}
+@media(max-width:700px){.map{grid-template-columns:minmax(0,1fr)}}
+.grp{border-radius:18px;padding:16px;background:var(--blush)}
+.grp h3{margin:0 0 4px}
+.grp .pct{font-size:14px;color:var(--mute);margin-bottom:12px}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;display:flex;margin-bottom:14px}
+.bar i{display:block;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:12px;padding:8px 11px;font-size:14px;font-weight:600;line-height:1.25}
+.chip small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.ok{background:var(--okBg);color:var(--ok)}.part{background:var(--partBg);color:var(--part)}.miss{background:var(--missBg);color:var(--miss)}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:12px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+/* fixes */
+.fix{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px}
+.tag{font-weight:800;font-size:14px;border-radius:8px;padding:4px 0;text-align:center;height:max-content}
+.p0{background:var(--miss);color:var(--bg)}.p1{background:var(--part);color:var(--bg)}.p2{background:var(--mute);color:var(--bg)}
+.fix h3{margin:0 0 6px}
+.fix ul{margin:6px 0 0;padding-left:20px}.fix li{margin:3px 0;max-width:70ch}
+code{background:var(--blush);padding:1px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+.tbl{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mute)}
+td:first-child{font-weight:700;white-space:nowrap}
+.keep{columns:2 280px;gap:28px;padding-left:20px}.keep li{margin:4px 0;break-inside:avoid}
+/* checklist */
+.check label{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--coral);flex:none;margin-top:1px}
+.check input:checked+span{text-decoration:line-through;color:var(--mute)}
+.prog{font-weight:700;color:var(--coralInk)}
+button{font:inherit;font-weight:700;border:0;border-radius:99px;padding:10px 18px;min-height:44px;background:var(--coral);color:#fff;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--coralInk);outline-offset:2px}
+.alt{background:var(--blush)}
+ol li{margin:6px 0;max-width:70ch}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}.fix{grid-template-columns:minmax(0,1fr)}.tag{width:64px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<p class="meta">Pawship customer app · review of the <code style="background:rgba(255,255,255,.2);color:#fff">development</code> build · 19 Dec 2026</p>
+<h1>The shop is close to the design. The pet app is not built yet.</h1>
+<p class="lead">The approved zip is a <b>pet-first</b> app: after login a pawrent sees their pets, membership, next groom and rewards, and books in the app. On the current build every one of those pages returns 404, there is no bottom navbar, and "Book a groom" opens WhatsApp.</p>
+<div class="do">
+<div><b>Build the logged-in app</b>Home, Pets, Booking, Hotel, Rewards, Leaderboard, Share card</div>
+<div><b>Add the bottom navbar</b>Home · Pets · Book ＋ · Shop · Ranks</div>
+<div><b>Fix product data</b>Rp 0 prices, broken photos, missing size picker</div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#map">Screen map</a><a href="#source">Source of truth</a><a href="#fixes">Fixes</a><a href="#keep">Keep</a><a href="#checklist">Checklist</a><a href="#questions">Questions</a>
+</nav>
+
+<section class="band" id="map">
+<div class="wrap">
+<h2>Every designed screen, and where it stands</h2>
+<p>Tested on <a href="https://pawship-catalog-git-development-pawships-projects.vercel.app/">the Vercel preview</a> at phone size (375 px), in English and Bahasa Indonesia, from Indonesia and International (Singapore). Screen ids are the names used inside the zip's HTML demos.</p>
+<div class="map" id="mapGrid"></div>
+<div class="key"><span style="--c:var(--ok)">Matches the design</span><span style="--c:var(--part)">Built, with gaps</span><span style="--c:var(--miss)">Missing</span><span style="--c:var(--line)">Not tested (needs an email code)</span></div>
+</div>
+</section>
+
+<section class="band" id="source" style="background:var(--blush)">
+<div class="wrap">
+<h2>The zip is the source of truth</h2>
+<p>Open the two HTML demos in a browser and press play. Every scene shows the exact screen, wording and order of taps. Build the screens as shown; if something can't be built, ask before changing it.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>File in pawship-customer-app.zip</th><th>What it defines</th></tr></thead>
+<tbody>
+<tr><td>assets/landing-login-clothes-stop-motion.html</td><td>Before login: landing (Indonesia and International), location and language, login, sign-up, clothes catalog → product → cart</td></tr>
+<tr><td>assets/p1-stop-motion-demos.html</td><td>After login: home, pet page, booking, groom day, hotel, rewards, share card, shop for the pet</td></tr>
+<tr><td>Loyalty and Membership Scheme/</td><td>Points ledger, tiers, leaderboard. The PDF wins if anything disagrees</td></tr>
+<tr><td>references/03-p1-pawrent-experience.md</td><td>The rules behind each screen (pet card = grooms, owner tier = perks)</td></tr>
+<tr><td>references/loading-report.md</td><td>Speed fixes: product pages must not sit on a skeleton</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="fixes">
+<div class="wrap">
+<h2>Fixes, most important first</h2>
+<p>P0 is what the app is for. P1 must be fixed before customers see it. P2 is polish.</p>
+<div id="fixList"></div>
+</div>
+</section>
+
+<section class="band" id="keep" style="background:var(--okBg)">
+<div class="wrap">
+<h2>Already matches the design: keep it</h2>
+<ul class="keep">
+<li>Indonesia landing: hero "Everything for your pet, in one place", Rp 25.000 banner, Services list, New drop, "Been to Pawship before?" card</li>
+<li>International landing: "Handmade in Indonesia", reseller banner, locked reseller price, Reseller program block</li>
+<li>Location sheet: auto-detected country, Indonesia / International, HK$ · S$ · US$</li>
+<li>Language switch EN ⇄ ID translates the landing fully</li>
+<li>Login step 1: WhatsApp number, tidy-up hint, "no details until verified"; a new number goes to "Let's create your account"</li>
+<li>Catalog: count, Filter, Sort, type chips, wishlist, "from" price</li>
+<li>Product page: Type and Size chips with Size guide (on products with variants), texture and opening, Description · Shipping · Custom size · Reseller, You may also like, sticky price and Add to cart</li>
+<li>Add-to-cart sheet: "No account needed · pay or confirm on WhatsApp"</li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="checklist">
+<div class="wrap">
+<h2>Acceptance checklist</h2>
+<p>Test on a phone, 375 px wide, in English and Bahasa Indonesia. Ticks are saved in this browser only. <span class="prog" id="prog"></span></p>
+<div class="check" id="checks"></div>
+<p style="margin-top:14px"><button id="copy" type="button">Copy checklist</button> <button id="reset" type="button" class="alt" style="color:var(--ink)">Clear ticks</button> <span id="copied" class="prog" role="status"></span></p>
+</div>
+</section>
+
+<section class="band" id="questions" style="background:var(--blush)">
+<div class="wrap">
+<h2>Questions for the engineer</h2>
+<ol>
+<li>Was the logged-in part (Pets, Book, Rewards, Hotel) left out on purpose, or not started yet? Please share a date for it.</li>
+<li>Can the app read Buloo pets, membership quotas and free groomer slots through an API today? If not, what is missing?</li>
+<li>Are the email code and WhatsApp verify steps (<code>lg3</code>, <code>lg4</code>) built? Please share a test number we can log in with.</li>
+</ol>
+<footer><p style="margin-top:24px">Not tested: anything after the email code, because no code was sent during the review. Desktop layout was not reviewed.</p></footer>
+</div>
+</section>
+
+<script>
+{
+const S=[
+ {g:"Before login",items:[
+  ["Indonesia landing","lhome","part","Shop categories, tiles not tappable"],
+  ["International landing","lintl","ok",""],
+  ["Location and language","sheets","part","Page doesn't refresh on switch"],
+  ["Reseller product","pdet","ok",""],
+  ["Login: number","lg1","ok",""],
+  ["Sign-up: name + email","lg2b","ok",""],
+  ["Email code","lg3","na",""],
+  ["Verify WhatsApp","lg4","na",""],
+  ["Welcome back","lgok","na",""],
+  ["Meet your pet","lg5 · lgnew","na",""],
+  ["Catalog","cat","part","Rp 0, broken photos, 94 of 129"],
+  ["Product page","pd","part","Sizes missing on some items"],
+  ["Cart","cart","part","No paw-points nudge, slow"],
+  ["Bottom navbar","nav","miss",""]]},
+ {g:"After login (the pet app)",items:[
+  ["Logged-in home","home","miss",""],
+  ["Pet page","pet","miss",""],
+  ["Share card","card · ig","miss",""],
+  ["Referral page","pawship.id/<pet>","miss",""],
+  ["Book: service","svc","miss",""],
+  ["Book: when and where","when","miss",""],
+  ["Booked","done","miss",""],
+  ["Groom day live","live","miss",""],
+  ["Before / after","after","miss",""],
+  ["Hotel request","hotel · hotelok","miss",""],
+  ["Rewards","rewards","miss",""],
+  ["Leaderboard","lb","miss",""],
+  ["Shop for my pet","shop","miss",""],
+  ["Snacks, allergy-safe","snacks","miss",""]]}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const col={ok:"var(--ok)",part:"var(--part)",miss:"var(--miss)",na:"var(--line)"};
+document.getElementById("mapGrid").innerHTML=S.map(g=>{
+ const n=g.items.length,c=k=>g.items.filter(i=>i[2]===k).length;
+ const ok=c("ok"),pa=c("part"),mi=c("miss"),na=c("na");
+ return `<div class="grp"><h3>${esc(g.g)}</h3><div class="pct">${ok} match · ${pa} with gaps · ${mi} missing${na?` · ${na} not tested`:""}</div>
+ <div class="bar">${["ok","part","miss","na"].map(k=>`<i style="width:${c(k)/n*100}%;background:${col[k]}"></i>`).join("")}</div>
+ <div class="chips">${g.items.map(i=>`<div class="chip ${i[2]==="na"?"":i[2]}" style="${i[2]==="na"?"background:var(--line);color:var(--mute)":""}">${esc(i[0])}<small>${esc(i[1])}${i[3]?" · "+esc(i[3]):""}</small></div>`).join("")}</div></div>`}).join("");
+
+const F=[
+ ["P0","Build the logged-in app",`<p>These routes return 404: <code>/pets</code> <code>/book</code> <code>/rewards</code> <code>/ranks</code> <code>/hotel</code> <code>/membership</code> <code>/me</code> <code>/&lt;pet&gt;</code>. Build each from <code>p1-stop-motion-demos.html</code>:</p>
+ <div class="tbl"><table class="stack"><thead><tr><th>Screen</th><th>Must show</th></tr></thead><tbody>
+ <tr><td>Home <code>home</code></td><td>Hi Sarah + tier badge + paw points · Add to home screen, Turn on reminders · My pets row · Pet's day (meals, walk, meds, vaccine due) · Next up (groom, pick-up, Requested / Confirmed) · Rewards card (quota left, stamps, streak) · Shop for Mochi · Hotel tile</td></tr>
+ <tr><td>Pet page <code>pet</code></td><td>Photo, name, breed, age, weight, size · personality tags · profile % · tabs About / Food / Health / Sizes · Share</td></tr>
+ <tr><td>Share <code>card</code> <code>ig</code></td><td>9:16 Instagram Story card · Instagram / WhatsApp / Save · referral link <code>pawship.id/&lt;pet&gt;</code>: friend gets Rp 25.000 off the first groom, sharer +100 pts. Never medical or address info</td></tr>
+ <tr><td>Booking <code>svc</code> <code>when</code> <code>done</code></td><td>Pet → service priced for that pet's size and coat, "Free · 2 left" for members → store or home → real free times → pick-up with zone price → "waiting for the shop to confirm"</td></tr>
+ <tr><td>Groom day <code>live</code> <code>after</code></td><td>Picked up → arrived → bath → styling → ready · before/after photo and groomer note · stamp + points · Book again</td></tr>
+ <tr><td>Hotel <code>hotel</code></td><td>Pick pets and dates, care plan from the pet profile, price confirmed by the team → "we'll WhatsApp you within 1 hour"</td></tr>
+ <tr><td>Rewards <code>rewards</code></td><td>Tier, points and their Rupiah value, next-tier nudge, stamp card per pet, groom streak, pet cards with quotas, "No membership yet"</td></tr>
+ <tr><td>Leaderboard <code>lb</code></td><td>Top Dogs / Most active / Top Pawrents, store battle, prizes, privacy note (see the Leaderboard prototype in the zip)</td></tr>
+ <tr><td>Shop for pet <code>shop</code> <code>snacks</code></td><td>"Shopping for Mochi / Bento", usuals and reorder, "fits Mochi" size tick, allergy filter ("Hides beef")</td></tr>
+ </tbody></table></div>`],
+ ["P0","Add the floating bottom navbar",`<ul><li>Indonesia: <b>Home · Pets · Book (raised coral ＋) · Shop · Ranks</b>. Before login, Pets, Book and Ranks open the log-in sheet.</li><li>International: <b>Home · Shop · Wishlist · Cart · Account</b>. No grooming, hotel or ranks abroad.</li><li>Inside catalog → product → cart, hide the navbar and show the sticky price + Add to cart bar.</li><li>The hamburger menu can stay on desktop; on a phone the navbar is the way around.</li></ul>`],
+ ["P0","Finish login after the email code",`<p>Not tested here (no code was sent). It must follow <code>lg3 → lg4 → lgok</code> or <code>lg5 → lgnew</code>:</p><ul><li>Registered number → "Welcome back, Sarah! We found Mochi and Bento" with the membership card → logged-in home. Pets come from Buloo by WhatsApp number. A returning customer never sees an empty "no pets" screen.</li><li>New number → verify WhatsApp or "Later, let me shop first" → "Meet your pet" (name, dog or cat) → "Kopi's profile is ready" + Rp 25.000 voucher.</li></ul>`],
+ ["P0","Fix product data",`<ul><li><b>Rp 0 / $0.00</b>: Pilot Bip, Singapore Airlines Bip, Yoship Bip. Hide a product without a price, or show "Price on request".</li><li><b>Broken photos</b>: Moana &amp; Maui (catalog and product page); category tiles Basics and Sets are empty.</li><li><b>Counts disagree</b>: home says "See all 99", catalog says 94, pawship.id has 129. Show every live product, with one count.</li><li><b>Check</b> Argentina Bip "from Rp 23.900"; the other bibs start at Rp 169.000.</li></ul>`],
+ ["P1","Make booking and services work from the home page",`<ul><li>"Book a groom" opens WhatsApp. It must open the booking flow, or the log-in sheet when logged out.</li><li>The Grooming, Membership, Pet hotel and Pick-up tiles can't be tapped. Each should open its page, booking or the log-in sheet.</li></ul>`],
+ ["P1","Use the Indonesia shop categories",`<p>The Indonesia landing shows <b>Clothes · Food · Snacks · Care · Accessories · Toys</b> (design <code>lhome</code>). The clothing types (Shirts &amp; Dresses, Bibs &amp; Collars…) belong on the International landing and inside the catalog.</p>`],
+ ["P1","Refresh the page when the location changes",`<p>After choosing Indonesia and Save, the page kept the International content and "Prices in S$" until a reload. Re-render straight away; the "Prices in …" label follows the currency.</p>`],
+ ["P1","Always ask for the size",`<ul><li>Cathay Pacific Bip shows "from Rp 199.000" in the catalog but has no size chips on its page, and the cart then says "Variant: XS", a size the customer never picked. Every product with variants shows size chips; Add to cart stays off until one is picked.</li><li>Show stock or pre-order only after a size is picked ("Pick a size to see stock"), as in <code>pd</code>.</li><li>Typo: "ships in 7 - 10 Days weeks" → "ships in 7–10 days".</li></ul>`],
+ ["P1","Cart",`<ul><li>Add "Log in to earn paw points" under Checkout for guests.</li><li>Country shows "Select your country" while the visitor is set to Indonesia: pre-fill it from the location.</li></ul>`],
+ ["P1","Speed",`<p>Product pages and the cart show a blank page or "Loading…" for 5 to 8 seconds. Follow <code>references/loading-report.md</code>: cache product data and don't block the page on the full catalog. Target: content in under 2 seconds on 4G.</p>`],
+ ["P2","Polish",`<ul><li>Location pill shows "Rp"; the design shows "ID · Rp" or "HK$" with the country icon.</li><li>A dark round button floats on the right edge over content on every page. If it is the Vercel preview toolbar, ignore it; if it is ours, remove or move it.</li><li>For logged-in pawrents, pre-pick the size from the pet ("Size S fits Mochi"): the reason to log in.</li></ul>`]
+];
+document.getElementById("fixList").innerHTML=F.map(f=>`<div class="fix"><div class="tag ${f[0].toLowerCase()}">${f[0]}</div><div><h3>${f[1]}</h3>${f[2]}</div></div>`).join("");
+
+const C=[
+ "Indonesia shows the navbar Home · Pets · Book ＋ · Shop · Ranks; International shows Home · Shop · Wishlist · Cart · Account",
+ "Before login, Pets, Book and Ranks open the log-in sheet",
+ "A registered test number logs in to \"Welcome back … We found <pets>\", then a home with the pets row, Next up, quotas, stamps, streak and points",
+ "Pet page has About / Food / Health / Sizes; Share makes a 9:16 card with pawship.id/<pet>",
+ "Booking works end to end: price for this pet's size, \"Free · x left\" for members, real free times, pick-up price, ends on \"waiting for the shop to confirm\"",
+ "Hotel request ends on \"Request sent, we'll WhatsApp you\"",
+ "Rewards and Leaderboard open with real numbers from the loyalty ledger",
+ "No product shows Rp 0, no photo is broken, one product count everywhere",
+ "Every product with sizes shows size chips; Add to cart stays off until a size is picked; the cart shows that size",
+ "Switching location updates the page and the currency label at once",
+ "The guest cart shows \"Log in to earn paw points\"",
+ "Product page and cart show content in under 2 seconds on 4G",
+ "Every screen has English and Bahasa Indonesia text"
+];
+const K="pawship-brief-checks";
+let st={};try{st=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const box=document.getElementById("checks"),prog=document.getElementById("prog");
+const draw=()=>{box.innerHTML=C.map((t,i)=>`<label for="c${i}"><input type="checkbox" id="c${i}" ${st["c"+i]?"checked":""}><span>${esc(t)}</span></label>`).join("");upd()};
+const upd=()=>{prog.textContent=`${Object.values(st).filter(Boolean).length} of ${C.length} done.`};
+box.addEventListener("change",e=>{st[e.target.id]=e.target.checked;try{localStorage.setItem(K,JSON.stringify(st))}catch(x){}upd()});
+document.getElementById("reset").addEventListener("click",()=>{st={};try{localStorage.removeItem(K)}catch(x){}draw()});
+document.getElementById("copy").addEventListener("click",async()=>{const out=document.getElementById("copied");try{await navigator.clipboard.writeText(C.map((t,i)=>`- [${st["c"+i]?"x":" "}] ${t}`).join("\n"));out.textContent="Copied."}catch(e){out.textContent="Copy was blocked; select the list instead."}});
+draw();
+addEventListener("claude:export",e=>e.detail.setRows("#checks",C.map((t,i)=>({Check:t,Done:st["c"+i]?"yes":"no"}))));
+}
+</script>
+</body>
+</html>

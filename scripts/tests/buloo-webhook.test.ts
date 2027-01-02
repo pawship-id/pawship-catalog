@@ -164,3 +164,19 @@ test("webhook: booking.status_changed → that pet's grooming history is read ag
   assert.equal(r.status, 200);
   assert.ok(calls.revalidated.includes("buloo:grooms:p1"));
 });
+
+test("webhook: membership.changed and booking.status_changed → the customer's memberships are read again", async () => {
+  const { deps, calls } = fakeDeps();
+  await send(deps, { id: "evt_m1", type: "membership.changed", data: { change: "issued", membership: { id: "m1", customerId: "c1", petId: "p1" } } });
+  assert.deepEqual(calls.revalidated, ["buloo:memberships:c1"]);
+  await send(deps, { id: "evt_m2", type: "booking.status_changed", data: { booking: { id: "b1", petId: "p1", customerId: "c2" } } });
+  assert.ok(calls.revalidated.includes("buloo:memberships:c2"));
+});
+
+test("webhook: a booking that changes status or date → the customer's bookings are read again", async () => {
+  const { deps, calls } = fakeDeps();
+  await send(deps, { id: "evt_b1", type: "booking.status_changed", data: { booking: { id: "b1", petId: "p1", customerId: "c1" } } });
+  await send(deps, { id: "evt_b2", type: "booking.rescheduled", data: { booking: { id: "b1", petId: "p1", customerId: "c2" } } });
+  assert.ok(calls.revalidated.includes("buloo:bookings:c1"));
+  assert.ok(calls.revalidated.includes("buloo:bookings:c2"));
+});

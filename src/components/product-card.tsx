@@ -28,10 +28,12 @@ interface ProductCardProps {
 export default function ProductCard({ product, onFavoriteToggle, priority, className }: ProductCardProps) {
   const [busy, setBusy] = useState(false);
   const { currency, format, market } = useCurrency();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const t = useT();
-  // LL-031: International guests / retail see that reseller prices exist
-  const showResellerLock = market === "INTL" && session?.user?.role !== "reseller";
+  // LL-031: International guests / retail see that reseller prices exist. Someone who is
+  // logged in is told how to get them, never to log in again (BO 30 Dec 2026).
+  const showResellerLock = market === "INTL" && status === "unauthenticated";
+  const showResellerApply = market === "INTL" && status === "authenticated" && session?.user?.role === "retail";
   const { isFavorite, toggleFavorite } = useFavorites();
 
   // A photo whose file is gone (Cloudinary 404) makes room for the product's next
@@ -102,6 +104,11 @@ export default function ProductCard({ product, onFavoriteToggle, priority, class
         </div>
         {showResellerLock && <div className="mt-0.5 text-xs font-extrabold text-[#1d4f91]">🔒 {t("card.resellerLock")}</div>}
       </Link>
+      {showResellerApply && (
+        <Link href="/reseller" className="mt-0.5 block text-xs font-extrabold text-[#1d4f91] underline-offset-2 hover:underline">
+          {t("card.resellerApply")} ›
+        </Link>
+      )}
       <button
         type="button"
         data-fab-avoid

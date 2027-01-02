@@ -7,6 +7,7 @@ import BulooLinkCard from "@/components/pets/buloo-link-card";
 import dbConnect from "@/lib/mongodb";
 import { syncMyPets } from "@/lib/buloo";
 import { getFitsShelf, getLastOrderItem, getRewards, getUpcomingStays } from "@/lib/data/home";
+import { getNextBookings } from "@/lib/data/bookings";
 import { getT } from "@/lib/i18n/server";
 import type { ProductData } from "@/lib/types/product";
 
@@ -18,8 +19,8 @@ const WRAP = "mx-auto max-w-[1200px] px-4 lg:px-8";
  *   Hi + setup (Add to home screen, Turn on reminders) → My pets row →
  *   "<pet>'s day" → Next up → Shop for <pet> → New at Pawship (hotel).
  * The pet chosen in the row drives the day, Next up and Shop for blocks.
- * Tier badge, paw points, membership quotas, stamps, streak and grooming
- * bookings come from Buloo; they slot in here once it is linked.
+ * Membership cards and benefits are read from Buloo (Rewards). Paw points,
+ * stamps, streak and grooming bookings slot in here later.
  */
 export default async function PawrentHome({
   userId,
@@ -33,13 +34,15 @@ export default async function PawrentHome({
   // LL-046: link if still unlinked + salon pets (rate-limited inside), before the pets are read
   await dbConnect();
   await syncMyPets(userId);
-  const [{ pets, linked, unavailable, needsShop }, t, stays, last, rewards] = await Promise.all([
+  const [{ pets, linked, unavailable, needsShop }, t, stays, last] = await Promise.all([
     loadMyPets(userId), // never throws: Buloo down + nothing cached → the home shows no pet row
     getT(),
     getUpcomingStays(userId),
     getLastOrderItem(userId),
-    getRewards(userId),
   ]);
+  // not awaited: the card streams in, so a slow Buloo does not hold the page (never rejects)
+  const rewards = getRewards(userId, pets.map((p) => p._id));
+  const bookings = getNextBookings(userId, pets.map((p) => p._id)); // streamed the same way
   const first = (name || "").trim().split(/\s+/)[0];
 
   // one "fits" shelf per size the pets wear
@@ -65,7 +68,7 @@ export default async function PawrentHome({
         </p>
       )}
 
-      <PetDashboard pets={pets} stays={stays} last={last} shelves={shelves} rewards={rewards} />
+      <PetDashboard pets={pets} stays={stays} bookings={bookings} last={last} shelves={shelves} rewards={rewards} />
 
       {/* New at Pawship */}
       <SecHead title={t("home.newAt")} />

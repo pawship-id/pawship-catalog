@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import BottomSheet from "@/components/site/bottom-sheet";
 import { useT } from "@/context/LanguageContext";
 import { cn } from "@/lib/utils";
-import { parseWeight } from "@/lib/pets";
+import { parseWeight, type FurType } from "@/lib/pets";
+import FurField from "./fur-field";
 
 /** "＋ Add a pet": name + dog / cat (+ weight, optional), then straight to the new pet's page. */
 export default function AddPetSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -14,6 +15,7 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"dog" | "cat">("dog");
   const [weight, setWeight] = useState("");
+  const [fur, setFur] = useState<FurType | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,13 +32,14 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
       const res = await fetch("/api/public/pets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}) }),
+        body: JSON.stringify({ name: name.trim(), species, ...(kg !== null ? { weightKg: kg } : {}), ...(fur ? { furType: fur } : {}) }),
       });
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error(body?.code);
       onClose();
       setName("");
       setWeight("");
+      setFur("");
       router.push(`/pets/${body.data._id}`);
       router.refresh();
     } catch (e: any) {
@@ -114,6 +117,9 @@ export default function AddPetSheet({ open, onClose }: { open: boolean; onClose:
       ) : (
         <p id="new-pet-weight-hint" className="mb-2 mt-1.5 text-xs text-ink-3">{t("pets.weightHint")}</p>
       )}
+      <div className="mb-3">
+        <FurField value={fur} onChange={setFur} labelClass="mb-1.5 mt-1 block text-sm font-bold text-ink" />
+      </div>
       {error && <p role="alert" className="text-[13px] font-semibold text-coral-dark">{error}</p>}
     </BottomSheet>
   );

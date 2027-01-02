@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document, Types } from "mongoose";
-import { PET_SIZES } from "@/lib/pets";
+import { FUR_TYPES, PET_SIZES } from "@/lib/pets";
 
 /**
  * A pawrent's pet (LL-052 "Meet your pet", review BO 19 Des P0-1 pet page).
@@ -41,6 +41,7 @@ export interface IPet extends Document {
   birthDate?: Date;
   weightKg?: number;
   size?: (typeof PET_SIZES)[number];
+  furType?: (typeof FUR_TYPES)[number];
   personality: string[];
   loves: string[];
   careful: string[];
@@ -79,6 +80,7 @@ const PetSchema = new Schema<IPet>(
     birthDate: { type: Date },
     weightKg: { type: Number, min: 0, max: 150 },
     size: { type: String, enum: PET_SIZES },
+    furType: { type: String, enum: FUR_TYPES },
     personality: { type: [String], default: [] },
     loves: { type: [String], default: [] },
     careful: { type: [String], default: [] },

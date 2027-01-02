@@ -13,13 +13,15 @@
  * throws and the page shows "cannot load right now".
  */
 import { revalidateTag, unstable_cache } from "next/cache";
-import { getBulooCustomerWithPets, getBulooGrooms, getBulooPublicPet, UI_TIMEOUT_MS, type BulooPet } from "@/lib/buloo";
+import { getBulooCustomerWithPets, getBulooGrooms, getBulooMemberships, getBulooPublicPet, getBulooUpcomingBookings, UI_TIMEOUT_MS, type BulooPet } from "@/lib/buloo";
 import type { BulooCustomer, BulooPublicPet } from "@/lib/buloo-map";
 
 export const bulooTags = {
   customer: (customerId: string) => `buloo:customer:${customerId}`,
   pets: (customerId: string) => `buloo:pets:${customerId}`,
     grooms: (petId: string) => `buloo:grooms:${petId}`,
+  bookings: (customerId: string) => `buloo:bookings:${customerId}`,
+  memberships: (customerId: string) => `buloo:memberships:${customerId}`,
   slug: (slug: string) => `buloo:slug:${slug}`,
 };
 
@@ -75,6 +77,38 @@ export const getGrooms = (customerId: string, petId: string) =>
     tags: [bulooTags.grooms(petId)],
     revalidate: REVALIDATE_S,
   })();
+
+/**
+ * Membership cards + benefits of one pet. The tag is per customer: an owner's
+ * card counts for all their pets. Buloo sends no event when a quota is used at
+ * the till without a booking, and Next first returns an expired entry, so an
+ * old copy is read again here (the old copy is only used when Buloo is down).
+ */
+export async function getMemberships(customerId: string, petId: string) {
+  const load = async () => ({ at: Date.now(), data: await getBulooMemberships(customerId, petId, UI_TIMEOUT_MS) });
+  const cached = await unstable_cache(load, ["buloo-memberships", customerId, petId], {
+    tags: [bulooTags.memberships(customerId)],
+    revalidate: REVALIDATE_S,
+  })();
+  if (Date.now() - cached.at <= REVALIDATE_S * 1000) return cached.data;
+  return load().then((r) => r.data, () => cached.data);
+}
+
+/**
+ * Bookings ahead. Buloo sends an event for a status change and a new date, but
+ * NOT for a new booking, so a copy older than a minute is read again here (the
+ * old copy is only used when Buloo is down).
+ */
+const BOOKINGS_FRESH_S = 60;
+export async function getUpcomingBookings(customerId: string) {
+  const load = async () => ({ at: Date.now(), data: await getBulooUpcomingBookings(customerId, UI_TIMEOUT_MS) });
+  const cached = await unstable_cache(load, ["buloo-bookings", customerId], {
+    tags: [bulooTags.bookings(customerId)],
+    revalidate: BOOKINGS_FRESH_S,
+  })();
+  if (Date.now() - cached.at <= BOOKINGS_FRESH_S * 1000) return cached.data;
+  return load().then((r) => r.data, () => cached.data);
+}
 
 /** pawship.id/<slug> (public, no login). A missing slug is cached as null too; the share route clears it. */
 export function getPublicPetBySlug(slug: string): Promise<BulooPublicPet | null> {

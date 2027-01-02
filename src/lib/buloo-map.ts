@@ -1,4 +1,5 @@
-import type { PetView, PetVisits } from "@/lib/pets";
+import type { FurType, PetView, PetVisits } from "@/lib/pets";
+import { BULOO_RULES } from "@/lib/buloo-rules";
 
 /**
  * Website ↔ Buloo field mapping (LL-046). Pure functions, no database or
@@ -91,6 +92,7 @@ export type BulooPet = {
   breed: { id: string; name: string } | null;
   birthDate: string | null;
   weightKg: number | null;
+  furType?: { id: string; name: string } | null;
   description?: string | null;
   clothingSize: { chestCm: number | null; neckCm: number | null; backCm: number | null; usualSize: string | null } | null;
   medical?: BulooMedical;
@@ -123,7 +125,7 @@ export type PetOptions = {
 };
 
 /** The website pet fields that are shared with Buloo (top-level keys, as in sanitizePetPatch). */
-export const SHARED_PET_FIELDS = ["name", "sex", "birthDate", "weightKg", "breed", "size", "measurements", "allergies", "severeAllergies", "vet"] as const;
+export const SHARED_PET_FIELDS = ["name", "sex", "birthDate", "weightKg", "breed", "furType", "size", "measurements", "allergies", "severeAllergies", "vet"] as const;
 
 export type WebVaccine = { name: string; given?: Date | string | null; due?: Date | string | null };
 
@@ -138,6 +140,7 @@ export type WebPet = {
   birthDate?: Date | string;
   weightKg?: number;
   size?: string;
+  furType?: FurType;
   allergies?: string[];
   severeAllergies?: string[];
   vet?: string;
@@ -177,6 +180,25 @@ export const findSpecies = (opts: PetOptions, species: "dog" | "cat") => opts.sp
 export const findBreed = (opts: PetOptions, speciesId: string | undefined, breed?: string) =>
   breed && speciesId ? opts.breeds.find((b) => b.speciesId === speciesId && norm(b.name) === norm(breed)) : undefined;
 
+/** Buloo coat option → website; an option the website does not offer → undefined. */
+export const toWebFur = (name?: string | null): FurType | undefined => {
+  const n = norm(name);
+  if (/panjang|long/.test(n)) return "long";
+  if (/pendek|short/.test(n)) return "short";
+  return undefined;
+};
+
+/** The Buloo option for a coat type: the preferred names first (BULOO_RULES), else any that means the same. */
+export const findFurType = (opts: PetOptions, fur?: FurType) => {
+  if (!fur) return undefined;
+  const list = opts.furTypes || [];
+  for (const name of BULOO_RULES.furTypeNames[fur]) {
+    const hit = list.find((f) => norm(f.name) === norm(name));
+    if (hit) return hit;
+  }
+  return list.find((f) => toWebFur(f.name) === fur);
+};
+
 const clothing = (pet: WebPet) => {
   const m = pet.measurements || {};
   return { chestCm: m.chestCm ?? null, neckCm: m.neckCm ?? null, backCm: m.backCm ?? null, usualSize: toBulooSize(pet.size) };
@@ -208,6 +230,7 @@ export function petCreateBody(pet: WebPet, opts: PetOptions): Record<string, unk
     sex: pet.sex ? toBulooSex(pet.sex) : undefined,
     birthDate: pet.birthDate ? ymd(pet.birthDate) : undefined,
     breed: breed?.id,
+    furType: findFurType(opts, pet.furType)?.id,
     description: pet.breed && !breed ? `Ras (dari website): ${pet.breed}` : undefined,
     clothingSize: hasClothing ? c : undefined,
   };
@@ -241,6 +264,7 @@ export function petPatchBody(pet: WebPet, changed: string[], opts: PetOptions | 
     body.breed = breed?.id ?? null;
     if (pet.breed && !breed) body.description = `Ras (dari website): ${pet.breed}`;
   }
+  if (has("furType") && opts) body.furType = findFurType(opts, pet.furType)?.id ?? null;
   if (has("size") || has("measurements")) body.clothingSize = clothing(pet);
   const allergy = has("allergies") || has("severeAllergies");
   if ((allergy || has("vet") || has("vaccines") || has("meds")) && currentMedical) {
@@ -269,6 +293,7 @@ export function sharedFieldsFromBuloo(bp: BulooPet): Record<string, unknown> {
     birthDate: bp.birthDate ? new Date(bp.birthDate) : undefined,
     weightKg: bp.weightKg && bp.weightKg > 0 && bp.weightKg <= 150 ? bp.weightKg : undefined,
     size: toWebSize(c?.usualSize),
+    furType: toWebFur(bp.furType?.name),
     "measurements.neckCm": c?.neckCm ?? undefined,
     "measurements.chestCm": c?.chestCm ?? undefined,
     "measurements.backCm": c?.backCm ?? undefined,
@@ -286,6 +311,7 @@ export function gapFields(local: WebPet, bp: BulooPet): string[] {
   if (local.sex && (!bp.sex || bp.sex === "unknown")) out.push("sex");
   if (local.breed && !bp.breed) out.push("breed");
   if (local.birthDate && !bp.birthDate) out.push("birthDate");
+  if (local.furType && !bp.furType) out.push("furType");
   if (local.weightKg && !bp.weightKg) out.push("weightKg");
   const m = local.measurements || {};
   const localClothing = m.chestCm || m.neckCm || m.backCm || local.size;
@@ -427,6 +453,7 @@ export function petViewFromBuloo(bp: BulooPet, share?: { views: number; signups:
     birthDate: bp.birthDate || undefined,
     weightKg: validWeight(bp.weightKg) ? bp.weightKg : undefined,
     size: toWebSize(c?.usualSize) as PetView["size"],
+    furType: toWebFur(bp.furType?.name),
     personality: a?.personality || [],
     loves: a?.loves || [],
     careful: a?.careful || [],
@@ -459,6 +486,17 @@ export function visitsFromBuloo(g: BulooGrooms): PetVisits {
     .map((x) => ({ id: x.bookingId, date: x.date, service: x.service || undefined, branch: x.branch?.name || undefined }));
   return { count: g.count ?? items.length, since: items.at(-1)?.date, items: items.slice(0, 20) };
 }
+
+/** `GET …/bookings?upcoming=true` items (only what "Next up" shows). */
+export type BulooBooking = {
+  id: string;
+  number?: string | null;
+  status: string;
+  scheduledAt: string | null;
+  branch?: { id: string; name: string | null } | null;
+  pet?: { id: string; name: string | null } | null;
+  service?: { name?: string | null } | null;
+};
 
 /** The website keys that live in Buloo's `appProfile` (the rest are pet fields / `medical`). */
 export const APP_PROFILE_FIELDS = ["personality", "loves", "careful", "food", "walks", "medsTime", "note"] as const;

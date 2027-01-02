@@ -28,6 +28,7 @@ import { createData, getById } from "@/lib/apiService";
 import { ProductData } from "@/lib/types/product";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useSession } from "next-auth/react";
+import { showEarnPoints } from "@/lib/rewards";
 import { useT } from "@/context/LanguageContext";
 import LoadingPage from "@/components/loading";
 import BottomSheet from "@/components/site/bottom-sheet";
@@ -1736,7 +1737,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
                           : t("co.btnAddress")
                         : t("co.btnOrder")}
                   </button>
-                  {status === "unauthenticated" && (
+                  {showEarnPoints(market, status) && (
                     <Link
                       href={`/login?callbackUrl=${isBuyNow ? "/buy-now" : "/cart"}`}
                       className="block text-center text-[12.5px] font-extrabold text-coral-dark"
@@ -1800,7 +1801,7 @@ export default function CheckoutView({ source }: CheckoutViewProps) {
         </p>
         <div className="grid gap-1 pb-2 text-center text-xs text-ink-3">
           <span>{t("cart.guest")}</span>
-          <b className="text-[12.5px] text-coral-dark">{t("cart.earnPoints")}</b>
+          {showEarnPoints(market, status) && <b className="text-[12.5px] text-coral-dark">{t("cart.earnPoints")}</b>}
           <span>{t("gate.foot")}</span>
         </div>
       </BottomSheet>
