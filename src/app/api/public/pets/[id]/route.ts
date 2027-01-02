@@ -11,7 +11,7 @@ import { deleteFileFromCloudinary } from "@/lib/helpers/cloudinary";
 import User from "@/lib/models/User";
 import { pushMyPetChange, refreshMyPet } from "@/lib/buloo";
 import { dataSource } from "@/lib/buloo-rules";
-import { bulooArchivePet, bulooUpdatePet, invalidFields } from "@/lib/buloo-pets";
+import { bulooArchivePet, bulooUpdatePet, invalidFields, membershipBlocksRemoval } from "@/lib/buloo-pets";
 
 /** BULOO_DATA_SOURCE=buloo: saves wait for Buloo (writes may take up to 25 s), so Vercel must not cut the function first */
 export const maxDuration = 30;
@@ -74,6 +74,9 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
     const r = await bulooArchivePet(session.user.id, id);
     return json(r.body, r.status);
   }
+  const mine = await Pet.findOne({ _id: id, ownerId: session.user.id }).select("bulooPetId").lean<{ bulooPetId?: string }>();
+  const blocked = mine?.bulooPetId ? await membershipBlocksRemoval(session.user.id, mine.bulooPetId) : null;
+  if (blocked) return json(blocked.body, blocked.status);
   const pet = await Pet.findOneAndDelete({ _id: id, ownerId: session.user.id });
   if (!pet) return json({ success: false, code: "not_found" }, 404);
   if (pet.photo?.publicId) await deleteFileFromCloudinary(pet.photo.publicId).catch(() => {});

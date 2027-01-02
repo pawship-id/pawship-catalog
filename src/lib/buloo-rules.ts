@@ -4,8 +4,8 @@
  * No database or network imports: also used by client components.
  */
 export const BULOO_RULES = {
-  /** 1. A pet with an active membership may be archived ("Hapus pet"). Buloo enforces this; the website only explains it. */
-  archiveWithActiveMembership: true,
+  /** 1. A pet with a running membership may NOT be removed ("Hapus pet"): Buloo answers 409 pet_has_active_membership, the website explains it. */
+  archiveWithActiveMembership: false,
   /** 2. BO refused "next due date only" (27 Dec 2026): every vaccine needs the date it was given, so the form asks for it. */
   vaccineNextDueOnly: false,
   /** 3. A phone change takes effect right after the OTP to the new number (no staff approval). */

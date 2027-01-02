@@ -11,8 +11,10 @@ import PetShareStat from "@/lib/models/PetShareStat";
 import { petPatchErrors, sanitizePetPatch, type PetFieldErrors, type PetView } from "@/lib/pets";
 import {
   BulooError,
+  UI_TIMEOUT_MS,
   archiveBulooPet,
   createBulooPet,
+  getBulooMemberships,
   getBulooPet,
   getPetOptions,
   patchBulooPet,
@@ -204,7 +206,30 @@ export async function bulooUpdatePet(userId: string, petId: string, input: any):
   }
 }
 
-/** DELETE /api/public/pets/:id → archive (P3). Open bookings → 409 with the booking numbers. */
+/** The 409 behind "this pet still has a membership" (same body in both data modes). */
+const hasMembership = (cards: { name?: string | null; until?: string | null }[]) =>
+  fail(409, "pet_has_active_membership", { memberships: cards.map((c) => ({ name: c.name || "Membership", until: c.until || undefined })) });
+
+/**
+ * BULOO_DATA_SOURCE=local: the website removes its own copy and Buloo is not
+ * asked, so the same rule is checked here first. Null = may be removed (also
+ * when Buloo cannot be read: a slow Buloo never blocks the website's own data).
+ */
+export async function membershipBlocksRemoval(userId: string, bulooPetId: string): Promise<Result | null> {
+  try {
+    const { customerId } = await myCustomerId(userId);
+    if (!customerId) return null;
+    // only the pet's own cards: an owner's card stays valid for the other pets
+    const own = (await getBulooMemberships(customerId, bulooPetId, UI_TIMEOUT_MS)).cards || [];
+    const running = own.filter((c) => c.status !== "cancelled" && c.status !== "expired");
+    return running.length ? hasMembership(running.map((c) => ({ name: c.plan?.name, until: c.endDate }))) : null;
+  } catch (e: any) {
+    console.warn("[buloo] membership check before removal:", e?.message || e);
+    return null;
+  }
+}
+
+/** DELETE /api/public/pets/:id → archive (P3). Open bookings or a running membership → 409 with the details. */
 export async function bulooArchivePet(userId: string, petId: string): Promise<Result> {
   const c = await customerOr(userId);
   if ("status" in c) return c;
@@ -216,6 +241,9 @@ export async function bulooArchivePet(userId: string, petId: string): Promise<Re
     if (e instanceof BulooError && e.code === "pet_has_open_booking") {
       const bookings = Array.isArray(e.details) ? (e.details as any[]).map((b) => ({ number: b.bookingNumber, scheduledAt: b.scheduledAt })) : [];
       return fail(409, "pet_has_open_booking", { bookings });
+    }
+    if (e instanceof BulooError && e.code === "pet_has_active_membership") {
+      return hasMembership(Array.isArray(e.details) ? (e.details as any[]).map((m) => ({ name: m.planName, until: m.endDate })) : []);
     }
     return fromBulooError(e);
   }

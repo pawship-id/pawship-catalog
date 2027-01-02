@@ -25,7 +25,7 @@ const entries = new Map<string, any>();
 
 const { default: User } = await import("../../src/lib/models/User.ts");
 (User as any).findById = () => ({ select: () => ({ lean: async () => ({ bulooCustomerId: CUSTOMER, role: "retail" }) }) });
-const { bulooUpdatePet } = await import("../../src/lib/buloo-pets.ts");
+const { bulooArchivePet, bulooUpdatePet, membershipBlocksRemoval } = await import("../../src/lib/buloo-pets.ts");
 const { getPets } = await import("../../src/lib/buloo-data.ts");
 const { getNextBookings } = await import("../../src/lib/data/bookings.ts");
 
@@ -33,6 +33,7 @@ let pet: any;
 let bookings: any[] = [];
 let bookingsDown = false;
 let putDown = false;
+let cards: any[] | "down" = [];
 let calls: { what: string; body: any }[];
 globalThis.fetch = (async (url: any, init: any = {}) => {
   const method = init.method || "GET";
@@ -41,6 +42,9 @@ globalThis.fetch = (async (url: any, init: any = {}) => {
   calls.push({ what: `${method} ${path}`, body });
   if (path === "/pet-options") return Response.json({ data: { species: [{ id: "s1", name: "Kucing" }], breeds: [], sizes: [], furTypes: [{ id: "f1", name: "Bulu panjang" }, { id: "f2", name: "Long Hair" }] } });
   if (path.includes("/bookings")) return bookingsDown ? Response.json({ code: "x" }, { status: 500 }) : Response.json({ data: { items: bookings } });
+  if (path.endsWith("/memberships")) return cards === "down" ? Response.json({ code: "x" }, { status: 500 }) : Response.json({ data: { petId: PET, cards, customerCards: [{ status: "active", plan: { name: "OWNER" } }] } });
+  if (path.endsWith("/archive") && cards.length)
+    return Response.json({ success: false, code: "pet_has_active_membership", details: [{ membershipId: "m1", number: "MBR-1", planName: "EXPLORER", endDate: "2027-01-24T16:59:59.999Z" }] }, { status: 409 });
   if (method === "PUT" && putDown) return Response.json({ code: "x" }, { status: 500 });
   if (method === "PATCH") Object.assign(pet, body);
   if (method === "PUT") pet.appProfile = body;
@@ -128,4 +132,26 @@ test("next up: this pawrent's pets only, soonest first; Buloo down is not 'nothi
   entries.clear();
   bookingsDown = true;
   assert.equal(await getNextBookings(USER, [PET]), "unavailable");
+});
+
+const BLOCKED = { success: false, code: "pet_has_active_membership", memberships: [{ name: "EXPLORER", until: "2027-01-24T16:59:59.999Z" }] };
+const running = (status: string) => ({ status, plan: { name: "EXPLORER" }, endDate: "2027-01-24T16:59:59.999Z" });
+
+test("remove a pet with a running membership: Buloo's 409 is passed on with plan and end date", async () => {
+  cards = [running("active")];
+  assert.deepEqual(await bulooArchivePet(USER, PET), { status: 409, body: BLOCKED });
+  cards = [];
+  assert.equal((await bulooArchivePet(USER, PET)).status, 200);
+});
+
+test("local mode: every running card blocks; ended cards, owner cards and a Buloo that is down do not", async () => {
+  for (const s of ["active", "scheduled", "paused", "awaiting_payment"]) {
+    cards = [running(s)];
+    assert.deepEqual(await membershipBlocksRemoval(USER, PET), { status: 409, body: BLOCKED }, s);
+  }
+  for (const c of [[running("expired")], [], "down"] as const) {
+    cards = c as any;
+    assert.equal(await membershipBlocksRemoval(USER, PET), null);
+  }
+  cards = [];
 });

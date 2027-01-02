@@ -95,7 +95,8 @@ export default function PetProfile({ initial }: { initial: PetView }) {
 
   const flash = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(""), 2200);
+    // long explanations (why a pet cannot be removed) need time to read
+    window.setTimeout(() => setToast((now) => (now === msg ? "" : now)), Math.max(2200, msg.length * 60));
   };
 
   const save: Save = async (patch) => {
@@ -165,6 +166,10 @@ export default function PetProfile({ initial }: { initial: PetView }) {
     switch (body?.code) {
       case "pet_has_open_booking":
         return t("pets.openBooking", { name: pet.name, bookings: (body.bookings || []).map((b: any) => b.number).filter(Boolean).join(", ") || "-" });
+      case "pet_has_active_membership": {
+        const cards = (body.memberships || []).map((m: any) => (m.until ? `${m.name} ${t("home.rw.until", { date: fmtDate(m.until) })}` : m.name)).join(", ");
+        return t("pets.activeMembership", { name: pet.name, cards: cards || "Membership" });
+      }
       case "vaccine_needs_date":
         return t("pets.vaccineNeedsDate", { list: (body.vaccines || []).join(", ") });
       case "invalid_fields":
@@ -412,7 +417,7 @@ export default function PetProfile({ initial }: { initial: PetView }) {
         role="status"
         aria-live="polite"
         className={cn(
-          "pointer-events-none fixed inset-x-0 bottom-28 z-50 mx-auto w-max rounded-full bg-ink px-4 py-2 text-sm font-bold text-white transition-opacity lg:bottom-10",
+          "pointer-events-none fixed inset-x-0 bottom-28 z-50 mx-auto w-max max-w-[min(calc(100%-2rem),480px)] rounded-[20px] bg-ink px-4 py-2 text-center text-sm font-bold text-white transition-opacity lg:bottom-10",
           toast ? "opacity-100" : "opacity-0",
         )}
       >

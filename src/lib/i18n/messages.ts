@@ -310,6 +310,7 @@ const en = {
   "pets.notLinked": "Your account is still being connected to Pawship's records. Please try again in a few minutes.",
   "pets.errBuloo": "Couldn't save right now. Your changes are still here, please try again.",
   "pets.openBooking": "{name} still has an upcoming booking ({bookings}). Cancel it first, then remove {name}.",
+  "pets.activeMembership": "{name} still has a running membership ({cards}). You can remove {name} once it ends, or ask the Pawship team to cancel it.",
   "pets.vaccineNeedsDate": "Add the date given for: {list}",
   "pets.photoReadErr": "This photo can't be read here. Please pick a JPG or PNG.",
   // LL-046: Buloo link on hold
@@ -1157,6 +1158,7 @@ const id: Record<MessageKey, string> = {
   "pets.notLinked": "Akunmu sedang disambungkan ke data Pawship. Coba lagi beberapa menit lagi.",
   "pets.errBuloo": "Belum bisa menyimpan. Isianmu masih ada, coba lagi.",
   "pets.openBooking": "{name} masih punya booking yang akan datang ({bookings}). Batalkan dulu, lalu hapus {name}.",
+  "pets.activeMembership": "{name} masih punya membership yang berjalan ({cards}). {name} baru bisa dihapus setelah membership-nya berakhir atau dibatalkan oleh tim Pawship.",
   "pets.vaccineNeedsDate": "Isi tanggal diberikan untuk vaksin: {list}",
   "pets.photoReadErr": "Foto ini tidak bisa dibaca di sini. Pilih foto JPG atau PNG.",
   // LL-046: Buloo link on hold
